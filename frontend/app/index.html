@@ -4373,13 +4373,13 @@ function openAddUrl(monitor) {
   $('#addUrlVm').innerHTML = '<option value="">None — it runs elsewhere</option>'
     + vms.map(v => `<option value="${v.id}">${escapeHtml(v.name)}</option>`).join('');
   $('#addUrlVm').value = monitor && monitor.vm_id ? monitor.vm_id : '';
-  // What a monitor is attached to decides which alert groups it inherits and
-  // which name it must be unique against, so moving one is a delete and a
-  // re-add rather than an edit.
-  $('#addUrlVm').disabled = !!monitor;
-  $('#addUrlVmHelp').textContent = monitor
-    ? 'Set when the monitor was created. To move it, delete it and add it again.'
-    : 'Attaching one lets the URL inherit that VM’s alert groups. Left unattached, failures email the admins.';
+  // Movable now. It has to be: a monitor InfraWatch attached by resolving
+  // its URL was never anybody's choice, and an automatic decision that
+  // cannot be undone is worse than no automatic decision.
+  $('#addUrlVm').disabled = false;
+  $('#addUrlVmHelp').textContent = monitor && monitor.vm_auto_matched
+    ? 'InfraWatch attached this: the URL resolves to that VM. Change it here to move or detach it.'
+    : 'Attaching one lets the URL inherit that VM’s alert groups. Left unattached, failures email the admins, and InfraWatch attaches it itself if the URL resolves to a VM you already watch.';
   $('#addUrlTitle').textContent = monitor ? 'Edit monitor' : 'Add a URL';
   $('#addUrlSubmit').textContent = monitor ? 'Save monitor' : 'Add monitor';
   $('#addUrlOverlay').style.display = 'flex';
@@ -4413,11 +4413,14 @@ $('#addUrlForm').addEventListener('submit', async e => {
     url: $('#addUrlUrl').value.trim(),
     expected_status: $('#addUrlStatus').value.trim() || null,
     interval_seconds: Number($('#addUrlInterval').value) || 60,
+    // Only read when editing; creating says where it belongs in the path.
+    vm_id: vmId || null,
   };
   btn.disabled = true;
   btn.textContent = editingUrlId ? 'Saving' + '\u2026' : 'Adding' + '\u2026';
   try {
-    // Creating goes under the VM when one is chosen; editing never moves it.
+    // Creating goes under the VM when one is chosen; editing moves it by
+    // sending vm_id, including to null, which detaches it.
     await api(editingUrlId ? `/url-monitors/${editingUrlId}`
               : vmId ? `/vms/${vmId}/url-monitors` : '/url-monitors', {
       method: editingUrlId ? 'PATCH' : 'POST',
@@ -5130,6 +5133,9 @@ function renderAllUrlMonitors() {
           </td>
           <td>${mon.vm_id
             ? `<button class="link" data-open-vm="${mon.vm_id}">${escapeHtml(mon.vm_name || '—')}</button>`
+              + (mon.vm_auto_matched
+                  ? '<div class="mon-sub" title="This URL resolves to that VM, so InfraWatch attached it. Edit the monitor to move or detach it.">matched automatically</div>'
+                  : '')
             : '<span class="cell-sub">not on a VM</span>'}</td>
           <td><span class="pill ${mon.check_from === 'agent' ? 'pending' : 'neutral'}">${mon.check_from}</span></td>
           <td>${mon.enabled

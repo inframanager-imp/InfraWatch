@@ -10,6 +10,7 @@ from ..database import get_db
 from ..models import UrlCheckSample, UrlMonitor, User, VM
 from ..security import get_current_user, require_admin
 from ..urlmonitor import run_check
+from ..vmmatch import match_vm
 
 router = APIRouter(tags=["url-monitors"])
 
@@ -59,6 +60,38 @@ def _uptime_by_day(db: Session, monitor_ids: list[str]) -> dict[str, dict[date, 
     for monitor_id, day_value, checks, successes in rows:
         out.setdefault(monitor_id, {})[_as_date(day_value)] = (int(checks), int(successes or 0))
     return out
+
+
+
+def _name_is_free(db: Session, name: str, vm_id: str | None, exclude_id: str | None) -> bool:
+    """A monitor's name has to be unique within whatever it is attached to.
+
+    Two different constraints -- one per VM, one across the monitors with no
+    VM -- so moving a monitor has to be checked against where it is going,
+    not where it came from.
+    """
+    query = db.query(UrlMonitor.id).filter(UrlMonitor.name == name)
+    query = (query.filter(UrlMonitor.vm_id.is_(None)) if vm_id is None
+             else query.filter(UrlMonitor.vm_id == vm_id))
+    if exclude_id:
+        query = query.filter(UrlMonitor.id != exclude_id)
+    return query.first() is None
+
+
+def _attach_matching_vm(db: Session, monitor: UrlMonitor) -> VM | None:
+    """Put a standalone monitor on the VM its URL resolves to, if one does.
+
+    Only ever called for a monitor nobody placed on a VM themselves. A name
+    already taken on the destination leaves it standalone rather than
+    failing the request: the monitor the operator asked for is more
+    important than the convenience this adds.
+    """
+    vm = match_vm(db, monitor.url)
+    if vm is None or not _name_is_free(db, monitor.name, vm.id, monitor.id):
+        return None
+    monitor.vm_id = vm.id
+    monitor.vm_auto_matched = True
+    return vm
 
 
 def _serialize(db: Session, monitor: UrlMonitor,
@@ -151,10 +184,21 @@ def create_standalone_monitor(payload: schemas.UrlMonitorIn,
     monitor = UrlMonitor(vm_id=None)
     _apply(monitor, payload)
     db.add(monitor)
+    db.flush()
+
+    # The URL may well point at a VM already in the fleet, in which case the
+    # monitor belongs with it: that is where its alert groups come from and
+    # where anyone looking at the VM would expect to find it.
+    matched = _attach_matching_vm(db, monitor)
+
     db.commit()
     db.refresh(monitor)
-    log_action(db, admin.email, "url_monitor.create", target=f"(no VM):{monitor.name}", detail=monitor.url)
-    return _serialize(db, monitor)
+    log_action(db, admin.email, "url_monitor.create",
+               target=f"{matched.name if matched else '(no VM)'}:{monitor.name}",
+               detail=monitor.url + (" (matched automatically)" if matched else ""))
+    out = _serialize(db, monitor)
+    out.vm_name = matched.name if matched else None
+    return out
 
 
 @router.get("/vms/{vm_id}/url-monitors", response_model=list[schemas.UrlMonitorOut])
@@ -189,22 +233,33 @@ def update_monitor(monitor_id: str, payload: schemas.UrlMonitorIn,
     monitor = db.query(UrlMonitor).filter(UrlMonitor.id == monitor_id).first()
     if not monitor:
         raise HTTPException(status_code=404, detail="Monitor not found")
-    clash = (
-        db.query(UrlMonitor)
-        .filter(UrlMonitor.vm_id == monitor.vm_id, UrlMonitor.name == payload.name.strip(),
-                UrlMonitor.id != monitor.id)
-        .first()
-    )
-    if clash:
+
+    # Where it is going, which may be where it already is. A monitor can be
+    # moved now, because one it was never asked to be attached to has to be
+    # detachable -- the automatic match would otherwise be irreversible.
+    destination = payload.vm_id or None
+    if destination is not None and destination != monitor.vm_id:
+        if not db.query(VM.id).filter(VM.id == destination).first():
+            raise HTTPException(status_code=400, detail="That VM does not exist")
+
+    if not _name_is_free(db, payload.name.strip(), destination, monitor.id):
         raise HTTPException(status_code=400, detail=(
-            "This VM already has a monitor with that name" if monitor.vm_id
+            "This VM already has a monitor with that name" if destination
             else "A standalone monitor with that name already exists"))
+
+    if destination != monitor.vm_id:
+        monitor.vm_id = destination
+        # Moved by hand, so it is no longer something InfraWatch decided --
+        # including when it is moved back to where the match put it.
+        monitor.vm_auto_matched = False
 
     _apply(monitor, payload)
     db.commit()
     db.refresh(monitor)
     log_action(db, admin.email, "url_monitor.update", target=monitor.name, detail=monitor.url)
-    return _serialize(db, monitor)
+    out = _serialize(db, monitor)
+    out.vm_name = monitor.vm.name if monitor.vm else None
+    return out
 
 
 @router.delete("/url-monitors/{monitor_id}", status_code=204)

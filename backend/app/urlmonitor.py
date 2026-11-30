@@ -1,7 +1,8 @@
 """Running one URL check, and the certificate inspection that goes with it.
 
-Deliberately stdlib-only (urllib + ssl): the backend has no HTTP client
-dependency and this does not justify adding one.
+The HTTP side is stdlib-only (urllib + ssl): the backend has no HTTP client
+dependency and this does not justify adding one. Reading a certificate the
+chain of which was not verified does need one -- see read_certificate.
 
 Nothing here touches the database. A check takes a plain dict of settings and
 returns a plain dict of results, so it can run in a worker thread while the
@@ -15,6 +16,9 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 from urllib.parse import urlparse
+
+from cryptography import x509
+from cryptography.x509.oid import NameOID
 
 DEFAULT_TIMEOUT = 10
 MAX_BODY_BYTES = 64 * 1024  # enough to match against; we are not storing pages
@@ -107,6 +111,58 @@ def inspect_certificate(url: str, timeout: int = DEFAULT_TIMEOUT) -> dict:
                 "cert_issuer": None, "cert_error": f"{type(e).__name__}: {e}"}
 
 
+def read_certificate(url: str, timeout: int = DEFAULT_TIMEOUT) -> dict:
+    """Expiry and issuer, without judging the chain.
+
+    For a host this server cannot verify -- a self-signed certificate, or an
+    intermediate the server never sends -- the operator has already said not
+    to fail the check over it. When that certificate dies is a different
+    question from whether it is trusted, and still worth answering.
+
+    Python returns an empty certificate when it has not validated one, which
+    is why the DER has to be asked for and parsed rather than read from
+    getpeercert() the way inspect_certificate does.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme != "https":
+        return {"cert_checked": False}
+
+    host = parsed.hostname or ""
+    port = parsed.port or 443
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    try:
+        with socket.create_connection((host, port), timeout=timeout) as raw:
+            with context.wrap_socket(raw, server_hostname=host) as tls:
+                der = tls.getpeercert(binary_form=True)
+        if not der:
+            return {"cert_checked": False}
+        cert = x509.load_der_x509_certificate(der)
+        # not_valid_after_utc is the current spelling and is timezone-aware;
+        # everything stored here is naive UTC, so the offset comes off.
+        expires = getattr(cert, "not_valid_after_utc", None)
+        expires = expires.replace(tzinfo=None) if expires else cert.not_valid_after
+        issuer = next(
+            (a.value for a in cert.issuer.get_attributes_for_oid(NameOID.ORGANIZATION_NAME)),
+            "",
+        )
+        return {
+            "cert_checked": True,
+            # Deliberately unknown rather than False: nobody checked.
+            "cert_valid": None,
+            "cert_expires_at": expires,
+            "cert_issuer": issuer or None,
+            "cert_error": None,
+        }
+    except (socket.timeout, TimeoutError, socket.gaierror, ConnectionError, OSError) as e:
+        return {"cert_checked": False, "cert_unreachable": f"{type(e).__name__}: {e}"}
+    except Exception as e:
+        # A certificate this cannot parse is not a reason to fail the check,
+        # which is the whole point of having verification switched off.
+        return {"cert_checked": False, "cert_unreachable": f"{type(e).__name__}: {e}"}
+
+
 def run_check(cfg: dict) -> dict:
     """Perform one check. Never raises -- a failed check is a result, not an error."""
     url = cfg["url"]
@@ -123,6 +179,10 @@ def run_check(cfg: dict) -> dict:
 
     if verify_tls:
         result.update(inspect_certificate(url, timeout))
+    else:
+        # Looked at, just not judged. Expiry still reported; an untrusted
+        # chain is not an error here, because that is what was asked for.
+        result.update(read_certificate(url, timeout))
 
     context = ssl.create_default_context()
     if not verify_tls:

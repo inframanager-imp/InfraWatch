@@ -325,6 +325,9 @@ class AlertGroupIn(BaseModel):
 class UrlMonitorIn(BaseModel):
     name: str
     url: str
+    # Honoured when editing: a VM id moves the monitor, null detaches it.
+    # Ignored when creating, where the route already says where it belongs.
+    vm_id: Optional[str] = None
     check_from: str = "server"
     method: str = "GET"
     expected_status: Optional[str] = "200-399"
@@ -342,6 +345,7 @@ class UrlMonitorIn(BaseModel):
 class UrlMonitorOut(BaseModel):
     id: str
     vm_id: Optional[str] = None   # null for a standalone monitor
+    vm_auto_matched: bool = False  # True when InfraWatch attached it, not a person
     name: str
     url: str
     check_from: str

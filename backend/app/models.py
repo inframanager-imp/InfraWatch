@@ -317,6 +317,12 @@ class UrlMonitor(Base):
     verify_tls = Column(Boolean, nullable=False, default=True)
     cert_warn_days = Column(String, nullable=True, default="30,14,7,1")
     enabled = Column(Boolean, nullable=False, default=True)
+    # True when InfraWatch attached this to its VM itself, by resolving the
+    # URL. Recorded rather than inferred, so the page can say why a monitor
+    # is where it is -- and so a later DNS change can be told from a choice
+    # somebody made on purpose.
+    vm_auto_matched = Column(Boolean, nullable=False,
+                             server_default=text("false"), default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     last_checked_at = Column(DateTime, nullable=True)

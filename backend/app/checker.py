@@ -52,7 +52,15 @@ def apply_result(db: Session, monitor: UrlMonitor, result: dict) -> None:
         monitor.cert_error = result.get("cert_error")
     elif result.get("cert_unreachable"):
         # Host was not reachable: clear any stale certificate verdict rather
-        # than leaving yesterday's reading to look like today's.
+        # than leaving yesterday's reading to look like today's. The expiry
+        # is kept, because that much was true the last time anyone could see.
+        monitor.cert_error = None
+    else:
+        # There is no certificate to speak of -- a plain http monitor, or one
+        # that used to be https and is not any more. Anything still on the row
+        # is a reading nothing maintains, which is worse than a blank.
+        monitor.cert_expires_at = None
+        monitor.cert_issuer = None
         monitor.cert_error = None
 
     db.add(UrlCheckSample(

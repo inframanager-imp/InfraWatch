@@ -1,3 +1,11 @@
+# Declared for docker-compose v1, which without it falls back to the legacy
+# version-1 file format -- where the top level is read as service names, so
+# "services" becomes a service and nothing below it parses. The v2 plugin
+# ignores this key, with a deprecation notice, and is otherwise unaffected.
+# 3.7 rather than a later minor: nothing here needs one, and older v1 builds
+# understand it.
+version: "3.7"
+
 services:
   db:
     image: postgres:16-alpine

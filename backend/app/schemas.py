@@ -322,6 +322,30 @@ class AlertGroupIn(BaseModel):
     emails: list[str] = []
 
 
+class VmMatchOut(BaseModel):
+    monitor_id: str
+    monitor_name: str
+    url: str
+    vm_id: str
+    vm_name: str
+    matched_by: str
+    blocked: Optional[str] = None  # why it cannot be attached, if it cannot
+
+
+class VmMatchPreview(BaseModel):
+    considered: int   # standalone monitors looked at
+    matches: list[VmMatchOut] = []
+
+
+class VmMatchApply(BaseModel):
+    monitor_ids: list[str] = []
+
+
+class VmMatchResult(BaseModel):
+    attached: int
+    skipped: int
+
+
 class UrlMonitorIn(BaseModel):
     name: str
     url: str

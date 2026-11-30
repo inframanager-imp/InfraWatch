@@ -1747,6 +1747,7 @@
             <button data-url-scope="all" aria-pressed="true">All</button>
             <button data-url-scope="problem" aria-pressed="false">Needs attention</button>
           </div>
+          <button class="btn" id="mapVmBtn" style="display:none" title="Find unattached URLs that run on a VM you already watch">Map to VMs</button>
           <button class="btn primary" id="addUrlBtn" style="display:none">+ Add URL</button>
         </div>
       </div>
@@ -2053,6 +2054,21 @@
       <div class="modal-actions">
         <button type="button" class="btn" id="logExportBufferBtn">Save what&rsquo;s on screen</button>
         <button type="button" class="btn primary" id="logExportRunBtn">Download</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="mapVmOverlay" style="display:none">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mapVmTitle">
+    <div class="modal-head"><h3 id="mapVmTitle">Map URLs to VMs</h3><button class="modal-close" id="mapVmClose" aria-label="Close">&#10005;</button></div>
+    <div class="modal-body">
+      <p class="modal-hint">Every URL not attached to a VM, resolved and checked against the addresses and hostnames your VMs are registered under. Attaching one changes which alert groups it inherits, so nothing moves until you say so.</p>
+      <div class="error-box" id="mapVmError" role="alert"></div>
+      <div id="mapVmBody"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="mapVmCancel">Cancel</button>
+        <button type="button" class="btn primary" id="mapVmApply">Attach</button>
       </div>
     </div>
   </div>
@@ -2515,6 +2531,7 @@ async function bootApp() {
   $('#addVmBtn').style.display = me.role === 'admin' ? 'inline-flex' : 'none';
   $('#navUsers').style.display = me.role === 'admin' ? 'flex' : 'none';
   $('#addUrlBtn').style.display = me.role === 'admin' ? 'inline-flex' : 'none';
+  $('#mapVmBtn').style.display = me.role === 'admin' ? 'inline-flex' : 'none';
   $('#navSettings').style.display = me.role === 'admin' ? 'flex' : 'none';
 
   environments = envs;
@@ -4435,6 +4452,89 @@ $('#addUrlForm').addEventListener('submit', async e => {
   } finally {
     btn.disabled = false;
     btn.textContent = editingUrlId ? 'Save monitor' : 'Add monitor';
+  }
+});
+
+
+/* ---------- mapping unattached URLs onto the VMs they run on ----------
+   Two steps on purpose. One click that silently re-routed the alerts of
+   thirty monitors would be a thing to undo one at a time. */
+let mapVmProposals = [];
+
+async function openMapVm() {
+  $('#mapVmError').classList.remove('show');
+  $('#mapVmBody').innerHTML = '<div class="help">Resolving every unattached URL\u2026</div>';
+  $('#mapVmApply').disabled = true;
+  $('#mapVmOverlay').style.display = 'flex';
+  try {
+    const found = await api('/url-monitors/vm-matches');
+    mapVmProposals = found.matches || [];
+    renderMapVm(found.considered || 0);
+  } catch (err) {
+    $('#mapVmBody').innerHTML = '';
+    $('#mapVmError').textContent = err.message;
+    $('#mapVmError').classList.add('show');
+  }
+}
+
+function renderMapVm(considered) {
+  const movable = mapVmProposals.filter(p => !p.blocked);
+  const blocked = mapVmProposals.filter(p => p.blocked);
+  if (mapVmProposals.length === 0) {
+    $('#mapVmBody').innerHTML = `<div class="help">Checked ${considered} unattached URL${considered === 1 ? '' : 's'}. None of them resolves to a VM in this fleet \u2014 a URL behind a load balancer resolves to the balancer, which is not a VM InfraWatch watches.</div>`;
+    $('#mapVmApply').disabled = true;
+    return;
+  }
+  $('#mapVmBody').innerHTML = `
+    <div class="help" style="margin-bottom:10px">${movable.length} of ${considered} unattached URL${considered === 1 ? '' : 's'} resolve to a VM you already watch.</div>
+    ${movable.map(p => `
+      <label class="checkbox-row">
+        <input type="checkbox" value="${escapeHtml(p.monitor_id)}" checked />
+        <span><b>${escapeHtml(p.monitor_name)}</b> <span class="cell-sub">\u2192 ${escapeHtml(p.vm_name)}</span>
+          <div class="group-emails">${escapeHtml(p.url)}</div>
+          <div class="cell-sub">matched by ${escapeHtml(p.matched_by)}</div></span>
+      </label>`).join('')}
+    ${blocked.length ? `<div class="help" style="margin-top:12px">${blocked.length} cannot be moved: ${blocked.map(p => escapeHtml(p.monitor_name) + ' \u2014 ' + escapeHtml(p.blocked)).join('; ')}</div>` : ''}`;
+  $('#mapVmApply').disabled = movable.length === 0;
+}
+
+function closeMapVm() { $('#mapVmOverlay').style.display = 'none'; }
+
+$('#mapVmBtn').addEventListener('click', openMapVm);
+$('#mapVmClose').addEventListener('click', closeMapVm);
+$('#mapVmCancel').addEventListener('click', closeMapVm);
+$('#mapVmOverlay').addEventListener('click', e => {
+  if (e.target === $('#mapVmOverlay')) closeMapVm();
+});
+
+$('#mapVmApply').addEventListener('click', async () => {
+  const btn = $('#mapVmApply');
+  const chosen = [...$('#mapVmBody').querySelectorAll('input[type=checkbox]')]
+    .filter(c => c.checked).map(c => c.value);
+  if (chosen.length === 0) return;
+  btn.disabled = true;
+  btn.textContent = 'Attaching\u2026';
+  try {
+    const done = await api('/url-monitors/vm-matches', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ monitor_ids: chosen }),
+    });
+    await loadAllUrlMonitors();
+    // The result stays in the dialog rather than closing it: the number
+    // attached is the answer to what was just asked, and a list that
+    // vanished would leave nothing saying what happened.
+    mapVmProposals = [];
+    $('#mapVmBody').innerHTML =
+      `<div class="help">${done.attached} monitor${done.attached === 1 ? '' : 's'} attached`
+      + `${done.skipped ? ', ' + done.skipped + ' skipped' : ''}. `
+      + `They now inherit their VM\u2019s alert groups.</div>`;
+  } catch (err) {
+    $('#mapVmError').textContent = err.message;
+    $('#mapVmError').classList.add('show');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Attach';
   }
 });
 

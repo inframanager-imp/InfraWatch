@@ -10,7 +10,7 @@ from ..database import get_db
 from ..models import UrlCheckSample, UrlMonitor, User, VM
 from ..security import get_current_user, require_admin
 from ..urlmonitor import run_check
-from ..vmmatch import match_vm
+from ..vmmatch import match_vm, propose_matches
 
 router = APIRouter(tags=["url-monitors"])
 
@@ -167,6 +167,66 @@ def list_all_monitors(db: Session = Depends(get_db), user: User = Depends(get_cu
         item.vm_name = monitor.vm.name if monitor.vm else None
         out.append(item)
     return out
+
+
+def _standalone(db: Session):
+    return db.query(UrlMonitor).filter(UrlMonitor.vm_id.is_(None)).order_by(UrlMonitor.name).all()
+
+
+def _with_blockers(db: Session, proposals: list[dict]) -> list[dict]:
+    """Mark the ones that match but cannot move.
+
+    A name already in use on the destination is the only one so far. Shown
+    rather than quietly dropped, because "nothing happened to this monitor"
+    is a question somebody will ask.
+    """
+    for proposal in proposals:
+        if not _name_is_free(db, proposal["monitor_name"], proposal["vm_id"],
+                             proposal["monitor_id"]):
+            proposal["blocked"] = "that VM already has a monitor with this name"
+    return proposals
+
+
+@router.get("/url-monitors/vm-matches", response_model=schemas.VmMatchPreview)
+def preview_vm_matches(db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """Which unattached monitors resolve to a VM in the fleet. Changes nothing.
+
+    Separate from applying it because attaching a monitor decides who gets
+    paged when it fails, and doing that to thirty of them on one click,
+    unseen, is not something to undo one at a time.
+    """
+    monitors = _standalone(db)
+    return {"considered": len(monitors),
+            "matches": _with_blockers(db, propose_matches(db, monitors))}
+
+
+@router.post("/url-monitors/vm-matches", response_model=schemas.VmMatchResult)
+def apply_vm_matches(payload: schemas.VmMatchApply, db: Session = Depends(get_db),
+                     admin: User = Depends(require_admin)):
+    """Attach the monitors named, to whichever VM they resolve to.
+
+    Takes monitor ids and works the match out again rather than trusting a
+    VM id from the caller: this endpoint decides where a monitor lands, and
+    a stale preview -- or a crafted request -- does not get to.
+    """
+    wanted = set(payload.monitor_ids or [])
+    if not wanted:
+        return {"attached": 0, "skipped": 0}
+
+    monitors = [m for m in _standalone(db) if m.id in wanted]
+    attached = 0
+    for proposal in propose_matches(db, monitors):
+        monitor = next(m for m in monitors if m.id == proposal["monitor_id"])
+        if not _name_is_free(db, monitor.name, proposal["vm_id"], monitor.id):
+            continue
+        monitor.vm_id = proposal["vm_id"]
+        monitor.vm_auto_matched = True
+        attached += 1
+        log_action(db, admin.email, "url_monitor.auto_attach",
+                   target=f"{proposal['vm_name']}:{monitor.name}",
+                   detail=f"matched by {proposal['matched_by']}")
+    db.commit()
+    return {"attached": attached, "skipped": len(wanted) - attached}
 
 
 @router.post("/url-monitors", response_model=schemas.UrlMonitorOut)

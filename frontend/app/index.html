@@ -2159,6 +2159,23 @@ let resolvedAlerts = null;   // history, fetched the first time it is asked for
 function activeAlerts(vmId) {
   return (alertsByVm[vmId] || []).filter(a => a.status === 'active' && !isSnoozed(a));
 }
+/* What a unit's row should say when its VM has stopped reporting.
+
+   "Running" is a claim about now, and nobody has heard from the VM since
+   whenever it went quiet -- the container may have been gone for a month.
+   Unknown is the honest answer, and it is a real state rather than a
+   hedge: Nagios has had it for twenty years for exactly this case.
+
+   The reading is not thrown away, only demoted. It is still the last thing
+   anyone knew, which is worth seeing; it just stops being asserted. CPU
+   and uptime go entirely, because unlike a status those read as live
+   measurements and there is no honest way to show a seven-week-old one. */
+function asLastKnown(unit, reporting) {
+  if (reporting) return unit;
+  return { ...unit, pill: 'neutral', state: 'unknown', was: unit.state,
+           cpu: null, started: null };
+}
+
 function vmHealth(vm) {
   if (vm.status === 'offline') return 'offline';
   if (vm.status === 'pending') return 'pending';
@@ -3046,21 +3063,34 @@ function renderDetail(id) {
 
   // One list for both kinds of unit -- what an operator cares about is "what
   // is this box running", not which subsystem happens to supervise it.
+  // Every row below is the agent's last word, not a live reading. While the
+  // VM is reporting those are the same thing; once it stops, they are not.
+  const reporting = vm.status === 'online';
+
   const units = [
-    ...data.containers.filter(c => c.monitor_enabled).map(c => ({
+    ...data.containers.filter(c => c.monitor_enabled).map(c => asLastKnown({
       glyph: '\u25A3', kind: 'Docker container', type: 'container', name: c.name,
       pill: /up/i.test(c.status || '') ? 'ok' : 'neutral',
       state: /up/i.test(c.status || '') ? 'running' : (c.status || 'stopped'),
       cpu: c.cpu_percent, logs: c.logs_enabled,
       started: /up/i.test(c.status || '') ? c.started_at : null,
-    })),
-    ...data.services.filter(s => s.monitor_enabled).map(s => ({
+    }, reporting)),
+    ...data.services.filter(s => s.monitor_enabled).map(s => asLastKnown({
       glyph: '\u2699', kind: 'systemd unit', type: 'service', name: s.name,
       pill: s.status === 'active' ? 'ok' : s.status === 'failed' ? 'crit' : 'neutral',
       state: s.status, cpu: null, logs: s.logs_enabled,
       started: s.status === 'active' ? s.started_at : null,
-    })),
+    }, reporting)),
   ];
+
+  // Said once, above the table. Twenty grey pills do not explain themselves;
+  // one sentence does, and it is the sentence the reader needs before they
+  // read anything else in it.
+  const staleNote = (!reporting && vm.last_heartbeat && units.length)
+    ? `<div class="note">${escapeHtml(vm.name)} stopped reporting `
+      + `${shortAgo(vm.last_heartbeat)} ago. These are the last readings its `
+      + `agent sent \u2014 not what is running now.</div>`
+    : '';
 
   $('#panelOverview').innerHTML = `
     <div class="section-head">
@@ -3077,6 +3107,7 @@ function renderDetail(id) {
       <h4>Monitored units</h4>
       <span class="glyph-legend">\u2699 = systemd unit · \u25A3 = Docker container</span>
     </div>
+    ${staleNote}
     ${units.length === 0
       ? `<div class="note">${(data.containers.length || data.services.length)
           ? 'Nothing on this VM is being monitored yet — switch Monitor on for a container or unit.'
@@ -3088,7 +3119,8 @@ function renderDetail(id) {
             <tr>
               <td class="unit-glyph">${u.glyph}<span class="visually-hidden">${u.kind}</span></td>
               <td class="cell-name">${escapeHtml(u.name)}</td>
-              <td><span class="pill ${u.pill}">${escapeHtml(u.state)}</span></td>
+              <td><span class="pill ${u.pill}">${escapeHtml(u.state)}</span>${
+                u.was ? `<div class="cell-sub">was ${escapeHtml(u.was)}</div>` : ''}</td>
               <td class="mono">${u.cpu != null ? u.cpu + '%' : '—'}</td>
               <td>${upSince(u.started)}</td>
               <td><button class="link" data-unit-logs="${u.type}" data-unit-name="${escapeHtml(u.name)}" ${u.logs ? '' : 'disabled'}>Logs</button></td>
@@ -5813,7 +5845,16 @@ async function renderResourceHistory(vmId, range) {
   }
   if (selectedVmId !== vmId) return; // VM switched away while this was in flight -- discard
   if (points.length === 0) {
-    $('#historyMetricGrid').innerHTML = '<div class="help">Not enough history yet — check back after a few more heartbeats.</div>';
+    // A VM that has stopped reporting is not going to send a few more
+    // heartbeats, and whatever it did send has aged out of retention. The
+    // old wording told the reader to wait for something that is not coming.
+    const quiet = vms.find(v => v.id === vmId);
+    $('#historyMetricGrid').innerHTML = (quiet && quiet.status !== 'online'
+        && quiet.last_heartbeat)
+      ? `<div class="help">No history to show: this VM stopped reporting ${
+          shortAgo(quiet.last_heartbeat)} ago, and what it had sent has since
+          passed out of retention.</div>`
+      : '<div class="help">Not enough history yet \u2014 check back after a few more heartbeats.</div>';
     return;
   }
   const liveVm = vms.find(v => v.id === vmId);

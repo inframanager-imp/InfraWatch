@@ -1,16 +1,14 @@
-<!-- The sidebar mark, rebuilt for a browser tab.
-
-     Two differences, both forced by 16 pixels. The faint back layer of the
-     cloud is gone, because at tab size a second near-white shape behind the
-     first is noise. And the bars carry a stroke in the tile colour, which
-     cuts a visible gap around them -- in the sidebar they are told apart
-     from the cloud by opacity, and opacity does not survive being drawn
-     this small.
-
-     A favicon inherits no colour from anything, so unlike the sidebar
-     version this one cannot use currentColor. The blue is the one the tab
-     icons use. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="InfraWatch">
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="InfraWatch">
+  <!-- The sidebar mark, redrawn for a browser tab. The cloud loses its faint
+       back layer and the bars gain a stroke in the tile colour, because at 16
+       pixels three near-white shapes merge into one. A favicon inherits no
+       colour, so the blue is fixed here rather than taken from currentColor. -->
   <rect width="64" height="64" rx="14" fill="#2563eb"/>
-  <g transform="translate(32 32) scale(0.92) translate(-27 -33.75)"><g fill="#fff"><path d="M31.5 15.5a12 12 0 0 1 11.6 8.8 8.5 8.5 0 0 1-1.3 16.9h-13a12.85 12.85 0 0 1 2.7-25.7Z" opacity=".5"/></g><g fill="#fff" stroke="#2563eb" stroke-width="3.5"><rect x="6" y="32" width="31" height="12" rx="3.5"/><rect x="6" y="47" width="31" height="12" rx="3.5"/></g></g>
+  <g transform="translate(32 32) scale(0.92) translate(-27 -33.75)">
+    <path d="M31.5 15.5a12 12 0 0 1 11.6 8.8 8.5 8.5 0 0 1-1.3 16.9h-13a12.85 12.85 0 0 1 2.7-25.7Z" fill="#fff" opacity=".5"/>
+    <g fill="#fff" stroke="#2563eb" stroke-width="3.5">
+      <rect x="6" y="32" width="31" height="12" rx="3.5"/>
+      <rect x="6" y="47" width="31" height="12" rx="3.5"/>
+    </g>
+  </g>
 </svg>

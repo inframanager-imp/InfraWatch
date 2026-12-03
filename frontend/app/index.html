@@ -2750,7 +2750,6 @@ function filteredVms() {
   return vms.filter(vm => {
     const h = vmHealth(vm);
     if (vmStatusFilter === 'down' && h !== 'offline') return false;
-    if (vmStatusFilter === 'degraded' && h !== 'degraded') return false;
     if (!q) return true;
     return [vm.name, vm.ip_address, vm.hostname, vm.environment.name]
       .some(v => v && String(v).toLowerCase().includes(q));
@@ -2758,14 +2757,10 @@ function filteredVms() {
 }
 
 function renderVmList() {
-  const counts = { all: vms.length, down: 0, degraded: 0 };
-  vms.forEach(vm => {
-    const h = vmHealth(vm);
-    if (h === 'offline') counts.down++;
-    if (h === 'degraded') counts.degraded++;
-  });
+  const counts = { all: vms.length, down: 0 };
+  vms.forEach(vm => { if (vmHealth(vm) === 'offline') counts.down++; });
   const chips = $('#vmStatusChips');
-  chips.innerHTML = [['all', 'All'], ['down', 'Down'], ['degraded', 'Degraded']]
+  chips.innerHTML = [['all', 'All'], ['down', 'Down']]
     .map(([k, label]) => `<button type="button" class="vm-chip" data-status-filter="${k}"
       aria-pressed="${vmStatusFilter === k}">${label} <b>${counts[k]}</b></button>`).join('');
   chips.querySelectorAll('[data-status-filter]').forEach(btn => {

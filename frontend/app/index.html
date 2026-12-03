@@ -822,14 +822,60 @@
 
   .tabs{ display:flex; gap:22px; padding:0 16px; border-bottom:1px solid var(--divider); overflow-x:auto; }
   .tab{
-    display:inline-flex; align-items:center; gap:6px; padding:12px 2px; font-size:12.5px;
+    display:inline-flex; align-items:center; gap:8px; padding:9px 2px; font-size:12.5px;
     font-weight:600; color:var(--muted); background:none; border:0;
     border-bottom:2px solid transparent; cursor:pointer; white-space:nowrap; margin-bottom:-1px;
   }
   .tab:hover{ color:var(--text); }
   .tab.active{ color:var(--accent-ink); border-bottom-color:var(--accent); }
-  .tab-count{ font-family:var(--mono); font-size:10.5px; font-weight:600; color:var(--crit-ink); }
-  .tab-glyph{ font-family:var(--mono); font-size:12px; }
+  /* The tab icons, from the supplied pack. Each tab carries its own tint as
+     a custom property; the tile is that colour at low opacity and the glyph
+     is the colour itself, which inverts to a solid tile with a white glyph
+     when the tab is the active one. color-mix against transparent means the
+     same rule holds on the light panel and the dark one. */
+  .tab[data-tab="overview"]{ --tint:#2563eb; }
+  .tab[data-tab="docker"]{ --tint:#0ea5e9; }
+  .tab[data-tab="logpaths"]{ --tint:#8b5cf6; }
+  .tab[data-tab="systemd"]{ --tint:#f59e0b; }
+  .tab[data-tab="urls"]{ --tint:#6366f1; }
+  .tab[data-tab="logs"]{ --tint:#14b8a6; }
+  .tab[data-tab="alerts"]{ --tint:#ef4444; }
+  .tab-icon{
+    display:inline-flex; align-items:center; justify-content:center; flex:none;
+    width:26px; height:26px; border-radius:8px;
+    background:color-mix(in oklab, var(--tint) 14%, transparent);
+    color:var(--tint);
+    transition:background .15s ease, color .15s ease;
+  }
+  .tab-icon svg{ width:15px; height:15px; }
+  .tab.active .tab-icon{ background:var(--tint); color:#fff; }
+  /* The glyph keeps its colour while the label greys out, so the row still
+     reads as a set of distinct places rather than a wall of grey. */
+  .tab:hover .tab-icon{ background:color-mix(in oklab, var(--tint) 22%, transparent); }
+  @media (prefers-reduced-motion:reduce){ .tab-icon{ transition:none; } }
+
+  /* A count belongs on the tab it counts, not in the sentence. */
+  .tab-count:not(:empty){
+    display:inline-flex; align-items:center; justify-content:center;
+    min-width:17px; height:17px; padding:0 5px; border-radius:999px;
+    background:var(--crit); color:#fff; font-family:var(--mono);
+    font-size:10px; font-weight:600; font-variant-numeric:tabular-nums;
+  }
+
+  /* The same icons, small, in front of a unit's name -- a container and a
+     unit are told apart by the picture rather than by reading the legend. */
+  .unit-icon{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:26px; height:26px; border-radius:8px;
+    background:color-mix(in oklab, var(--tint) 14%, transparent); color:var(--tint);
+  }
+  .unit-icon svg{ width:15px; height:15px; }
+  .unit-icon.container{ --tint:#0ea5e9; }
+  .unit-icon.service{ --tint:#f59e0b; }
+  /* The legend sets the same two beside their names, at the size of the
+     text they sit in rather than the size of a table row. */
+  .unit-icon.sm{ width:18px; height:18px; border-radius:6px; vertical-align:-5px; }
+  .unit-icon.sm svg{ width:11px; height:11px; }
   .tab-panel{ display:none; padding:16px; }
   .tab-panel.active{ display:block; }
 
@@ -902,7 +948,7 @@
   .mon-grid .span2{ grid-column:span 2; }
   @media (max-width:560px){ .mon-grid .span2{ grid-column:span 1; } }
 
-  .unit-glyph{ font-family:var(--mono); font-size:12px; color:var(--muted); }
+  .unit-glyph{ width:34px; }
   .log-path-row{ display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--divider); }
   .log-path-row:first-of-type{ border-top:0; }
   .log-path-row b{ font-size:12.5px; font-weight:600; }
@@ -1499,13 +1545,13 @@
             </div>
 
             <div class="tabs" role="tablist">
-              <button class="tab active" data-tab="overview">Overview</button>
-              <button class="tab" data-tab="docker"><span class="tab-glyph" aria-hidden="true">&#9635;</span> Docker</button>
-              <button class="tab" data-tab="logpaths"><span class="tab-glyph" aria-hidden="true">&#128196;</span> Custom logs</button>
-              <button class="tab" data-tab="systemd"><span class="tab-glyph" aria-hidden="true">&#9881;</span> Systemd</button>
-              <button class="tab" data-tab="urls">URLs <span class="tab-count" id="tabUrlCount"></span></button>
-              <button class="tab" data-tab="logs">Live logs</button>
-              <button class="tab" data-tab="alerts">Alerts <span class="tab-count" id="tabAlertCount"></span></button>
+              <button class="tab active" data-tab="overview"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span> Overview</button>
+              <button class="tab" data-tab="docker"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7.5 12 2.5 3 7.5v9l9 5 9-5z"/><path d="M3 7.5l9 5 9-5"/><path d="M12 12.5v9"/><path d="M7.5 5l9 5"/></svg></span> Docker</button>
+              <button class="tab" data-tab="logpaths"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2.5H7A2 2 0 0 0 5 4.5v15a2 2 0 0 0 2 2h4"/><path d="M14 2.5V7h4.5"/><path d="M18.5 7 14 2.5"/><path d="M18.5 7v3"/><path d="M9 11h5"/><path d="M9 15h3"/><path d="M19.4 13.6a1.5 1.5 0 0 1 2.1 2.1L16.5 20.7l-3 .8.8-3z"/></svg></span> Custom logs</button>
+              <button class="tab" data-tab="systemd"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span> Systemd</button>
+              <button class="tab" data-tab="urls"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5a14.5 14.5 0 0 1 0 19 14.5 14.5 0 0 1 0-19z"/></svg></span> URLs <span class="tab-count" id="tabUrlCount"></span></button>
+              <button class="tab" data-tab="logs"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="m6.5 9.5 3 2.5-3 2.5"/><path d="M11.5 15h5"/><circle cx="18" cy="7.5" r="1.4" fill="#22c55e" stroke="none"/></svg></span> Live logs</button>
+              <button class="tab" data-tab="alerts"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M19.5 2.5a6 6 0 0 1 2 4" /><path d="M4.5 2.5a6 6 0 0 0-2 4"/></svg></span> Alerts <span class="tab-count" id="tabAlertCount"></span></button>
             </div>
 
             <div class="tab-panel active" data-panel="overview" id="panelOverview"></div>
@@ -3069,14 +3115,14 @@ function renderDetail(id) {
 
   const units = [
     ...data.containers.filter(c => c.monitor_enabled).map(c => asLastKnown({
-      glyph: '\u25A3', kind: 'Docker container', type: 'container', name: c.name,
+      kind: 'Docker container', type: 'container', name: c.name,
       pill: /up/i.test(c.status || '') ? 'ok' : 'neutral',
       state: /up/i.test(c.status || '') ? 'running' : (c.status || 'stopped'),
       cpu: c.cpu_percent, logs: c.logs_enabled,
       started: /up/i.test(c.status || '') ? c.started_at : null,
     }, reporting)),
     ...data.services.filter(s => s.monitor_enabled).map(s => asLastKnown({
-      glyph: '\u2699', kind: 'systemd unit', type: 'service', name: s.name,
+      kind: 'systemd unit', type: 'service', name: s.name,
       pill: s.status === 'active' ? 'ok' : s.status === 'failed' ? 'crit' : 'neutral',
       state: s.status, cpu: null, logs: s.logs_enabled,
       started: s.status === 'active' ? s.started_at : null,
@@ -3105,7 +3151,7 @@ function renderDetail(id) {
 
     <div class="section-head">
       <h4>Monitored units</h4>
-      <span class="glyph-legend">\u2699 = systemd unit · \u25A3 = Docker container</span>
+      <span class="glyph-legend"><span class="unit-icon service sm">${UNIT_ICONS.service}</span> systemd unit · <span class="unit-icon container sm">${UNIT_ICONS.container}</span> Docker container</span>
     </div>
     ${staleNote}
     ${units.length === 0
@@ -3117,7 +3163,8 @@ function renderDetail(id) {
           <thead><tr><th><span class="visually-hidden">Kind</span></th><th>Name</th><th>Status</th><th>CPU</th><th>Up since</th><th><span class="visually-hidden">Logs</span></th></tr></thead>
           <tbody>${units.map(u => `
             <tr>
-              <td class="unit-glyph">${u.glyph}<span class="visually-hidden">${u.kind}</span></td>
+              <td class="unit-glyph"><span class="unit-icon ${u.type}">${
+                UNIT_ICONS[u.type]}</span><span class="visually-hidden">${u.kind}</span></td>
               <td class="cell-name">${escapeHtml(u.name)}</td>
               <td><span class="pill ${u.pill}">${escapeHtml(u.state)}</span>${
                 u.was ? `<div class="cell-sub">was ${escapeHtml(u.was)}</div>` : ''}</td>
@@ -3348,6 +3395,13 @@ document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', (
 // is a fixed-width level badge column (blank when no level is detected) —
 // that's what actually makes the viewer look like a grid instead of a
 // wall of text, without pretending we can parse a column we can't.
+/* The two unit kinds, from the same pack the tabs use. Inline because the
+   table is built as a string, and the colour comes from .unit-icon. */
+const UNIT_ICONS = {
+  container: '<svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7.5 12 2.5 3 7.5v9l9 5 9-5z"/><path d="M3 7.5l9 5 9-5"/><path d="M12 12.5v9"/><path d="M7.5 5l9 5"/></svg>',
+  service: '<svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
+};
+
 const LEVEL_PATTERN = /\b(ERROR|WARN(?:ING)?|INFO|DEBUG)\b/i;
 let liveLogsSocket = null;
 let liveLogsPaused = false;

@@ -596,15 +596,6 @@
   }
   .icon-btn:hover{ background:var(--raised); color:var(--text); }
   .icon-btn svg{ width:18px; height:18px; }
-  .icon-btn[disabled]{ opacity:.6; cursor:default; }
-  .icon-btn[disabled]:hover{ background:none; color:var(--muted); }
-  @keyframes refresh-spin{ to{ transform:rotate(360deg); } }
-  #refreshBtn.busy svg{ animation:refresh-spin .7s linear infinite; }
-  /* The spin is the only sign the button did anything. With motion turned
-     down it still has to say "working", so it dims instead of vanishing. */
-  @media (prefers-reduced-motion: reduce){
-    #refreshBtn.busy svg{ animation:none; opacity:.5; }
-  }
   .bell-badge{
     position:absolute; top:2px; right:2px; min-width:16px; height:16px; padding:0 4px;
     border-radius:99px; background:var(--crit); color:oklch(1 0 0);
@@ -827,7 +818,19 @@
   .detail-head-top{ display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
   /* Sits with the name rather than below the tab panels -- editing a VM is
      an action on the VM, not on whichever tab happens to be open. */
-  .detail-actions{ margin-left:auto; display:flex; gap:8px; flex:none; }
+  .detail-actions{ margin-left:auto; display:flex; align-items:center; gap:8px; flex:none; }
+  /* Empty for a read-only user, who still gets the Reload button; without
+     this the parent's gap would leave a step of air after it. */
+  #dtActions{ display:flex; gap:8px; }
+  #dtActions:empty{ display:none; }
+  @keyframes reload-spin{ to{ transform:rotate(360deg); } }
+  .reload-glyph{ display:inline-block; }
+  #vmReloadBtn.busy .reload-glyph{ animation:reload-spin .7s linear infinite; }
+  /* The spin is the only sign the button did anything, so with motion
+     turned down it dims rather than vanishing. */
+  @media (prefers-reduced-motion: reduce){
+    #vmReloadBtn.busy .reload-glyph{ animation:none; opacity:.45; }
+  }
   .detail-head-top h2{ margin:0; font-family:var(--mono); font-size:18px; font-weight:600; overflow-wrap:anywhere; }
   .detail-meta{ display:flex; gap:28px; flex-wrap:wrap; margin-top:14px; }
   .detail-meta .k{ font-family:var(--mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); }
@@ -1466,9 +1469,6 @@
         <div class="search-results" id="searchResults"></div>
       </div>
       <div class="topbar-actions">
-        <button class="icon-btn" id="refreshBtn" aria-label="Reload this page" title="Reload this page">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-        </button>
         <button class="icon-btn" id="bellBtn" aria-label="Active alerts">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>
           <span class="bell-badge" id="bellBadge"></span>
@@ -1550,7 +1550,12 @@
                 <h2 id="dtName">—</h2>
                 <span class="pill" id="dtStatus">—</span>
                 <span class="env-tag" id="dtEnv">—</span>
-                <div class="detail-actions" id="dtActions"></div>
+                <div class="detail-actions">
+                  <button class="btn small" id="vmReloadBtn" title="Re-read this VM from the server, without reloading the page">
+                    <span class="reload-glyph" aria-hidden="true">&#8635;</span> Reload
+                  </button>
+                  <div id="dtActions"></div>
+                </div>
               </div>
               <div class="detail-meta">
                 <div><div class="k">Hostname</div><div class="v" id="dtHost">—</div></div>
@@ -4447,10 +4452,7 @@ function renderUsers() {
 }
 
 const NAV_PAGES = ['overview', 'vms', 'awsLogs', 's3', 'urls', 'users', 'alerts', 'settings'];
-// Which one the reload button is pointed at. Overview is what boot opens.
-let currentView = 'overview';
 function showView(name) {
-  currentView = name;
   NAV_PAGES.forEach(p => {
     const capitalized = p.charAt(0).toUpperCase() + p.slice(1);
     $('#nav' + capitalized).classList.toggle('active', p === name);
@@ -4471,56 +4473,37 @@ $('#navAwsLogs').addEventListener('click', () => showView('awsLogs'));
 $('#navS3').addEventListener('click', () => showView('s3'));
 $('#navUrls').addEventListener('click', () => showView('urls'));
 
-/* ---------- reloading one page instead of the whole tab ----------
-   Each entry re-runs the fetch its screen was drawn from. Most are the same
-   call showView() makes on arrival, so there is one definition of what a
-   page is made of rather than two that can drift apart.
+/* ---------- reloading this VM, rather than the browser reloading everything ----------
+   loadVms() is the whole of it: the fleet and its alerts, and behind them
+   openVmDetail() for whichever VM is open, which is what the containers,
+   units, log sources and alert count on this screen are drawn from.
 
-   Nothing here touches the tab strip, the scroll position or a running log
-   stream, which is the entire point: those are what a browser reload costs
-   you. */
-const VIEW_REFRESH = {
-  // /vms and /alerts in one pair of requests: the tiles, the VM list, the
-  // fleet alert table, and -- through openVmDetail() behind it -- whichever
-  // detail tab happens to be open.
-  overview: () => loadVms(),
-  vms: () => loadVms(),
-  alerts: () => loadVms(),
-  users: () => loadUsers(),
-  urls: () => loadAllUrlMonitors(),
-  awsLogs: () => loadAwsAccounts(),
-  // What the page's own Refresh button does, folder included: on S3 a
-  // refresh means going back to AWS, not redrawing the cached listing.
-  s3: () => (s3Browse ? openS3Prefix(s3Browse.bucket, s3Browse.prefix) : loadS3(true)),
-  settings: async () => {
-    try { environments = await api('/environments'); } catch (e) { /* keep what we have */ }
-    await Promise.all([loadSmtpSettings(), loadAlertGroups()]);
-    renderEnvironments();
-  },
-};
+   Nothing here touches the tab strip, the scroll position or a running
+   log stream. That is the entire point -- those are what the browser's
+   own reload costs you. */
+let vmReloading = false;
 
-let refreshing = false;
-
-async function refreshCurrentView() {
-  const run = VIEW_REFRESH[currentView];
-  if (refreshing || !run) return;
-  const btn = $('#refreshBtn');
-  refreshing = true;
+async function reloadVmDetail() {
+  if (vmReloading || !selectedVmId) return;
+  const btn = $('#vmReloadBtn');
+  vmReloading = true;
   btn.classList.add('busy');
   btn.disabled = true;
-  // A refresh that finishes in 60ms is indistinguishable from a dead
-  // button. Hold the spin long enough to be seen whichever it was.
+  // A reload that lands in sixty milliseconds is indistinguishable from a
+  // button that does nothing. Hold the spin long enough to be seen.
   const seen = new Promise(done => setTimeout(done, 450));
-  // Every one of these reports its own failure on its own page; swallowing
-  // it here only stops a rejection leaving the button spinning for ever.
-  try { await run(); } catch (e) { /* reported by the page itself */ }
+  // loadVms() reports its own failures through the page it draws;
+  // swallowing the rejection here only stops it leaving the button
+  // spinning and disabled for ever.
+  try { await loadVms(); } catch (e) { /* surfaced by the page itself */ }
   await seen;
-  refreshing = false;
+  vmReloading = false;
   btn.classList.remove('busy');
   btn.disabled = false;
 }
 
-$('#refreshBtn').addEventListener('click', refreshCurrentView);
+$('#vmReloadBtn').addEventListener('click', reloadVmDetail);
+
 $('#addUrlBtn').addEventListener('click', openAddUrl);
 
 /* ---------- adding a URL from the fleet page ----------

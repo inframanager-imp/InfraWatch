@@ -687,13 +687,13 @@
     text-transform:uppercase; letter-spacing:.06em; white-space:nowrap;
   }
   .pill.ok,.pill.online,.pill.active,.pill.admin{ background:var(--ok-soft);      color:var(--ok-ink); }
-  .pill.warn,.pill.degraded,.pill.warning{        background:var(--warn-soft);    color:var(--warn-ink); }
+  .pill.warn,.pill.warning{                       background:var(--warn-soft);    color:var(--warn-ink); }
   .pill.crit,.pill.failed,.pill.critical{         background:var(--crit-soft);    color:var(--crit-ink); }
   .pill.neutral,.pill.offline,.pill.readonly,.pill.resolved,.pill.inactive{ background:var(--neutral-soft); color:var(--neutral-ink); }
   .pill.pending{ background:var(--accent-soft); color:var(--accent-ink); }
   .status-dot{ width:7px; height:7px; border-radius:50%; flex:none; }
   .status-dot.online{ background:var(--ok); }
-  .status-dot.degraded{ background:var(--warn); }
+  .status-dot.warn{ background:var(--warn); }
   .status-dot.offline{ background:var(--crit); }
   .status-dot.pending{ background:var(--neutral); }
   .env-tag{
@@ -823,12 +823,37 @@
      this the parent's gap would leave a step of air after it. */
   #dtActions{ display:flex; gap:8px; }
   #dtActions:empty{ display:none; }
+  /* Reload is the one action in this row you take often and can take
+     safely. Edit is neutral and Delete is red, so this is tinted: related
+     to them, clearly not another of them. The gradient is a single stop of
+     the accent over the surface, which is enough to lift it off a white
+     card without turning it into a primary button -- it is not the most
+     important thing on this screen, only the most used. */
+  #vmReloadBtn{
+    gap:7px; padding:5px 11px;
+    background:linear-gradient(180deg, var(--surface), var(--accent-soft));
+    border-color:color-mix(in oklab, var(--accent) 36%, var(--border));
+    color:var(--accent-ink);
+    box-shadow:0 1px 1px color-mix(in oklab, var(--accent) 9%, transparent);
+    transition:background .15s ease, border-color .15s ease, box-shadow .15s ease, transform .08s ease;
+  }
+  #vmReloadBtn:hover{
+    background:var(--accent-soft);
+    border-color:var(--accent);
+    box-shadow:0 2px 7px color-mix(in oklab, var(--accent) 20%, transparent);
+  }
+  #vmReloadBtn:active{ transform:translateY(1px); box-shadow:none; }
+  #vmReloadBtn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
   @keyframes reload-spin{ to{ transform:rotate(360deg); } }
-  .reload-glyph{ display:inline-block; }
+  .reload-glyph{ display:inline-flex; width:13px; height:13px; flex:none; }
+  .reload-glyph svg{ width:100%; height:100%; display:block; }
   #vmReloadBtn.busy .reload-glyph{ animation:reload-spin .7s linear infinite; }
   /* The spin is the only sign the button did anything, so with motion
-     turned down it dims rather than vanishing. */
+     turned down it dims rather than vanishing -- and the press and hover
+     stop moving, since neither carries information. */
   @media (prefers-reduced-motion: reduce){
+    #vmReloadBtn{ transition:none; }
+    #vmReloadBtn:active{ transform:none; }
     #vmReloadBtn.busy .reload-glyph{ animation:none; opacity:.45; }
   }
   .detail-head-top h2{ margin:0; font-family:var(--mono); font-size:18px; font-weight:600; overflow-wrap:anywhere; }
@@ -1552,7 +1577,7 @@
                 <span class="env-tag" id="dtEnv">—</span>
                 <div class="detail-actions">
                   <button class="btn small" id="vmReloadBtn" title="Re-read this VM from the server, without reloading the page">
-                    <span class="reload-glyph" aria-hidden="true">&#8635;</span> Reload
+                    <span class="reload-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01"/><path d="M20.5 3.5V9H15"/></svg></span> Reload
                   </button>
                   <div id="dtActions"></div>
                 </div>
@@ -2214,9 +2239,16 @@ const ICONS = {
 };
 
 /* ---------- fleet health model ----------
-   "Degraded" is not a backend status -- it is online while carrying at least
-   one unsnoozed active alert. Derived in one place so the overview tiles, the
-   list chips, the row dots and the detail pill can never disagree. */
+   A VM is reporting, or it has stopped, or it has never reported at all.
+   That is the whole model, and it is the only thing this pill was ever
+   able to say honestly: every one of those three is a fact the agent
+   established, not a reading of ours.
+
+   There used to be a fourth, "degraded", meaning online but carrying an
+   open alert. It sat next to three reported states looking exactly like a
+   fourth one, and nobody could tell from the screen that it was not. How
+   many alerts a VM is carrying is still right there in the Alerts tab and
+   its count, which says it plainly instead of encoding it as health. */
 /* Every VM's active alerts arrive in one request at sign-in, because the
    list cannot colour a row without them. Containers and units do not: those
    are only read once a VM is opened. */
@@ -2246,10 +2278,10 @@ function asLastKnown(unit, reporting) {
 function vmHealth(vm) {
   if (vm.status === 'offline') return 'offline';
   if (vm.status === 'pending') return 'pending';
-  return activeAlerts(vm.id).length ? 'degraded' : 'online';
+  return 'online';
 }
-const HEALTH_LABEL = { online: 'Online', degraded: 'Degraded', offline: 'Down', pending: 'Pending' };
-const HEALTH_PILL = { online: 'ok', degraded: 'warn', offline: 'crit', pending: 'neutral' };
+const HEALTH_LABEL = { online: 'Online', offline: 'Down', pending: 'Pending' };
+const HEALTH_PILL = { online: 'ok', offline: 'crit', pending: 'neutral' };
 
 /* Compact age for dense columns ("4s", "41m") -- timeAgo() stays the prose
    form used in sentences. Both correct for the backend's naive-UTC stamps. */
@@ -2691,7 +2723,7 @@ async function openVmDetail(id) {
 }
 
 function leastHealthyVmId() {
-  const rank = { offline: 0, degraded: 1, pending: 2, online: 3 };
+  const rank = { offline: 0, pending: 1, online: 2 };
   const sorted = [...vms].sort((a, b) => {
     const byHealth = rank[vmHealth(a)] - rank[vmHealth(b)];
     if (byHealth) return byHealth;
@@ -2704,10 +2736,12 @@ function leastHealthyVmId() {
 
 function renderStats() {
   const total = vms.length || 1;
-  const health = { online: 0, degraded: 0, offline: 0, pending: 0 };
+  const health = { online: 0, offline: 0, pending: 0 };
   vms.forEach(vm => { health[vmHealth(vm)]++; });
 
-  const attention = vms.filter(vm => ['offline', 'degraded'].includes(vmHealth(vm)));
+  // The tile beside this one counts alerts. This one is about VMs that
+  // have stopped talking, which is the thing no alert can tell you.
+  const attention = vms.filter(vm => vmHealth(vm) === 'offline');
   let open = 0, critical = 0;
   vms.forEach(vm => {
     const list = activeAlerts(vm.id);
@@ -2737,8 +2771,8 @@ function renderStats() {
     <div class="tile t-ok">
       <div class="label">Health</div>
       <div class="tile-figure"><b>${health.online}</b><span>healthy</span></div>
-      <div class="split-bar">${seg('ok', health.online)}${seg('warn', health.degraded)}${seg('crit', health.offline)}${seg('neutral', health.pending)}</div>
-      <div class="tile-note">${health.degraded} degraded · ${health.offline} down${health.pending ? ` · ${health.pending} pending` : ''}</div>
+      <div class="split-bar">${seg('ok', health.online)}${seg('crit', health.offline)}${seg('neutral', health.pending)}</div>
+      <div class="tile-note">${health.offline} down${health.pending ? ` · ${health.pending} pending` : ''}</div>
     </div>
     <div class="tile ${attention.length ? 't-warn' : ''}">
       <div class="label">Needs attention</div>
@@ -6031,7 +6065,7 @@ function renderOverviewExtras() {
     ? '<div class="empty-state">Nothing needs attention right now.</div>'
     : attention.slice(0, 6).map(a => `
       <div class="attn-row">
-        <span class="status-dot ${a.severity === 'crit' ? 'offline' : 'degraded'}" aria-hidden="true"></span>
+        <span class="status-dot ${a.severity === 'crit' ? 'offline' : 'warn'}" aria-hidden="true"></span>
         <span class="visually-hidden">${a.severity === 'crit' ? 'Critical' : 'Warning'}</span>
         <div class="attn-main">
           <div class="attn-name">${escapeHtml(a.vm.name)}</div>

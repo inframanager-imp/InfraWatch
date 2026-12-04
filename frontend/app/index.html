@@ -823,38 +823,62 @@
      this the parent's gap would leave a step of air after it. */
   #dtActions{ display:flex; gap:8px; }
   #dtActions:empty{ display:none; }
-  /* Reload is the one action in this row you take often and can take
-     safely. Edit is neutral and Delete is red, so this is tinted: related
-     to them, clearly not another of them. The gradient is a single stop of
-     the accent over the surface, which is enough to lift it off a white
-     card without turning it into a primary button -- it is not the most
-     important thing on this screen, only the most used. */
-  #vmReloadBtn{
+  /* ---- the three actions on a VM ----
+     One shape, three weights, because the three are not equal. Reload is
+     frequent and safe, so it carries the accent. Edit is occasional and
+     safe, so it is neutral and only lifts under the pointer. Delete
+     cannot be undone, so it stays quiet until you are actually pointing
+     at it: a destructive button that advertises itself is one people hit
+     by accident. */
+  .vm-action{
     gap:7px; padding:5px 11px;
+    background:linear-gradient(180deg, var(--surface), var(--raised));
+    box-shadow:0 1px 1px rgba(0,0,0,.05);
+    transition:background .15s ease, border-color .15s ease, box-shadow .15s ease,
+               color .15s ease, transform .08s ease;
+  }
+  .vm-action:active{ transform:translateY(1px); box-shadow:none; }
+  .vm-action:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .vm-action-icon{ display:inline-flex; width:13px; height:13px; flex:none; }
+  .vm-action-icon svg{ width:100%; height:100%; display:block; }
+
+  /* A single stop of the accent over the surface: enough to lift Reload
+     off a white card without making it a primary button. It is not the
+     most important thing on this screen, only the most used. */
+  #vmReloadBtn{
     background:linear-gradient(180deg, var(--surface), var(--accent-soft));
     border-color:color-mix(in oklab, var(--accent) 36%, var(--border));
     color:var(--accent-ink);
     box-shadow:0 1px 1px color-mix(in oklab, var(--accent) 9%, transparent);
-    transition:background .15s ease, border-color .15s ease, box-shadow .15s ease, transform .08s ease;
   }
   #vmReloadBtn:hover{
     background:var(--accent-soft);
     border-color:var(--accent);
     box-shadow:0 2px 7px color-mix(in oklab, var(--accent) 20%, transparent);
   }
-  #vmReloadBtn:active{ transform:translateY(1px); box-shadow:none; }
-  #vmReloadBtn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  #vmEditBtn:hover{
+    background:var(--raised);
+    border-color:color-mix(in oklab, var(--text) 24%, var(--border));
+    box-shadow:0 2px 7px rgba(0,0,0,.09);
+  }
+  /* Red on the label from the start, so it is never mistaken for Edit;
+     red on the surface only under the pointer, so it is never the thing
+     your eye lands on first. */
+  #vmDeleteBtn{ color:var(--crit-ink); }
+  #vmDeleteBtn:hover{
+    background:var(--crit-soft);
+    border-color:color-mix(in oklab, var(--crit) 48%, var(--border));
+    box-shadow:0 2px 7px color-mix(in oklab, var(--crit) 20%, transparent);
+  }
   @keyframes reload-spin{ to{ transform:rotate(360deg); } }
-  .reload-glyph{ display:inline-flex; width:13px; height:13px; flex:none; }
-  .reload-glyph svg{ width:100%; height:100%; display:block; }
-  #vmReloadBtn.busy .reload-glyph{ animation:reload-spin .7s linear infinite; }
+  #vmReloadBtn.busy .vm-action-icon{ animation:reload-spin .7s linear infinite; }
   /* The spin is the only sign the button did anything, so with motion
      turned down it dims rather than vanishing -- and the press and hover
      stop moving, since neither carries information. */
   @media (prefers-reduced-motion: reduce){
-    #vmReloadBtn{ transition:none; }
-    #vmReloadBtn:active{ transform:none; }
-    #vmReloadBtn.busy .reload-glyph{ animation:none; opacity:.45; }
+    .vm-action{ transition:none; }
+    .vm-action:active{ transform:none; }
+    #vmReloadBtn.busy .vm-action-icon{ animation:none; opacity:.45; }
   }
   .detail-head-top h2{ margin:0; font-family:var(--mono); font-size:18px; font-weight:600; overflow-wrap:anywhere; }
   .detail-meta{ display:flex; gap:28px; flex-wrap:wrap; margin-top:14px; }
@@ -1576,8 +1600,8 @@
                 <span class="pill" id="dtStatus">—</span>
                 <span class="env-tag" id="dtEnv">—</span>
                 <div class="detail-actions">
-                  <button class="btn small" id="vmReloadBtn" title="Re-read this VM from the server, without reloading the page">
-                    <span class="reload-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01"/><path d="M20.5 3.5V9H15"/></svg></span> Reload
+                  <button class="btn small vm-action" id="vmReloadBtn" title="Re-read this VM from the server, without reloading the page">
+                    <span class="vm-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01"/><path d="M20.5 3.5V9H15"/></svg></span> Reload
                   </button>
                   <div id="dtActions"></div>
                 </div>
@@ -3141,8 +3165,12 @@ function renderDetail(id) {
   $('#tabAlertCount').textContent = activeAlerts(vm.id).length || '';
 
   $('#dtActions').innerHTML = me.role === 'admin'
-    ? `<button class="btn small" id="vmEditBtn">Edit VM</button>
-       <button class="btn small danger" id="vmDeleteBtn">Delete VM</button>` : '';
+    ? `<button class="btn small vm-action" id="vmEditBtn">
+         <span class="vm-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4.5L19.3 9.2a2.12 2.12 0 0 0-3-3L5.5 17z"/><path d="M14.5 5.5l4 4"/></svg></span> Edit VM
+       </button>
+       <button class="btn small danger vm-action" id="vmDeleteBtn">
+         <span class="vm-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6h17"/><path d="M8.5 6V4.2A1.2 1.2 0 0 1 9.7 3h4.6a1.2 1.2 0 0 1 1.2 1.2V6"/><path d="M18.3 6l-.9 13.1a2 2 0 0 1-2 1.9H8.6a2 2 0 0 1-2-1.9L5.7 6"/><path d="M10 10.5v6M14 10.5v6"/></svg></span> Delete VM
+       </button>` : '';
   if (me.role === 'admin') {
     $('#vmEditBtn').addEventListener('click', () => openEditVmModal(vm));
     $('#vmDeleteBtn').addEventListener('click', async () => {

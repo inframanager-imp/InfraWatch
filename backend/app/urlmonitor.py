@@ -8,6 +8,7 @@ Nothing here touches the database. A check takes a plain dict of settings and
 returns a plain dict of results, so it can run in a worker thread while the
 event loop carries on -- see the checker loop in main.py.
 """
+import ipaddress
 import json
 import socket
 import ssl
@@ -22,6 +23,92 @@ from cryptography.x509.oid import NameOID
 
 DEFAULT_TIMEOUT = 10
 MAX_BODY_BYTES = 64 * 1024  # enough to match against; we are not storing pages
+
+# A monitor URL is operator-supplied and the check runs on the backend, so
+# without this gate a monitor is a request-forgery primitive: file:///... to
+# read the backend's own files (its env holds the JWT secret and SMTP
+# password), http://169.254.169.254/ for cloud credentials, or any
+# internal-only address on the host's network. The product's whole premise is
+# that the server never dials arbitrary hosts; this keeps that true.
+ALLOWED_SCHEMES = {"http", "https"}
+
+
+def _address_is_internal(ip_text: str) -> bool:
+    """Any address a monitor has no business reaching from the server."""
+    try:
+        ip = ipaddress.ip_address(ip_text)
+    except ValueError:
+        return True  # unparseable means we cannot clear it, so we do not
+    return (ip.is_private or ip.is_loopback or ip.is_link_local
+            or ip.is_multicast or ip.is_reserved or ip.is_unspecified)
+
+
+def guard_target(url: str) -> str | None:
+    """None if this URL is safe for the server to fetch, else why it is not.
+
+    Two gates. The scheme must be http or https, which alone rules out
+    file://, ftp:// and data:. Then the host must not resolve to an internal
+    address -- checked across every address it maps to, because which one the
+    connection picks is not ours to choose, and a name that maps to even one
+    internal address is refused.
+
+    A name that will not resolve at all is let through: the check itself will
+    report it as down, which is the honest result, and blocking it here would
+    turn a dead DNS entry into a different and more alarming error. The
+    residual this does not close is DNS rebinding between this lookup and the
+    socket's own -- closing that means pinning the resolved address into the
+    connection, a larger change than the operator-only exposure here justifies
+    today.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in ALLOWED_SCHEMES:
+        return ("only http and https can be monitored, not %r"
+                % (parsed.scheme or "a URL with no scheme"))
+    host = parsed.hostname
+    if not host:
+        return "the URL has no host"
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+    except socket.gaierror:
+        return None  # cannot resolve -> let the check report it as down
+    for info in infos:
+        if _address_is_internal(info[4][0]):
+            return "%s resolves to an internal address (%s)" % (host, info[4][0])
+    return None
+
+
+class _GuardedRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """A redirect is a fetch of a new URL, so it passes the same gate.
+
+    Without this, a public URL that 302s to file:/// or to an internal
+    address would walk straight past guard_target, which only saw the first
+    hop.
+    """
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        blocked = guard_target(newurl)
+        if blocked:
+            raise urllib.error.HTTPError(
+                newurl, code, "refused redirect: " + blocked, headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _guarded_opener(context: ssl.SSLContext) -> urllib.request.OpenerDirector:
+    """An opener carrying only the handlers a URL check needs.
+
+    Built from a bare OpenerDirector rather than build_opener() so that
+    FileHandler, FTPHandler and DataHandler are never installed at all --
+    scheme-gating already makes them unreachable, but an opener that simply
+    does not have them cannot be the thing a later change gets wrong.
+    """
+    opener = urllib.request.OpenerDirector()
+    opener.add_handler(urllib.request.ProxyHandler())
+    opener.add_handler(urllib.request.HTTPHandler())
+    opener.add_handler(urllib.request.HTTPSHandler(context=context))
+    opener.add_handler(urllib.request.HTTPDefaultErrorHandler())
+    opener.add_handler(_GuardedRedirectHandler())
+    opener.add_handler(urllib.request.HTTPErrorProcessor())
+    return opener
 
 
 def parse_expected(expected: str | None) -> list[tuple[int, int]]:
@@ -177,6 +264,14 @@ def run_check(cfg: dict) -> dict:
         "cert_issuer": None, "cert_error": None,
     }
 
+    # Before anything opens a socket -- the certificate inspection below
+    # connects too, so the gate has to come first or the very step meant to
+    # be protected would be the one that bypasses it.
+    blocked = guard_target(url)
+    if blocked:
+        result["error"] = "Refused: " + blocked
+        return result
+
     if verify_tls:
         result.update(inspect_certificate(url, timeout))
     else:
@@ -197,10 +292,11 @@ def run_check(cfg: dict) -> dict:
         request.add_header(name, value)
     request.add_header("User-Agent", "InfraWatch/1.0 (+url-monitor)")
 
+    opener = _guarded_opener(context)
     started = time.monotonic()
     body = ""
     try:
-        with urllib.request.urlopen(request, timeout=timeout, context=context) as resp:
+        with opener.open(request, timeout=timeout) as resp:
             code = resp.status
             if cfg.get("body_contains"):
                 body = resp.read(MAX_BODY_BYTES).decode("utf-8", "replace")

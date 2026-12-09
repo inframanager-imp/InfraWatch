@@ -3030,7 +3030,7 @@ function renderUrlMonitors(vmId) {
           <div class="cell-name">${escapeHtml(mon.name)}</div>
           <div class="mon-url">${escapeHtml(mon.url)}</div>
         </td>
-        <td><span class="pill ${mon.check_from === 'agent' ? 'pending' : 'neutral'}">${mon.check_from}</span></td>
+        <td><span class="pill neutral">${escapeHtml(mon.check_from)}</span></td>
         <td>${pill}${mon.last_error ? `<div class="mon-sub">${escapeHtml(mon.last_error)}</div>` : ''}</td>
         <td class="mono">${mon.last_code != null ? mon.last_code : '—'}</td>
         <td class="mono">${mon.last_response_ms != null ? mon.last_response_ms + ' ms' : '—'}</td>
@@ -3081,11 +3081,6 @@ function monitorFormHtml() {
         <div class="field">
           <label for="monName">Name</label>
           <input id="monName" class="input" value="${escapeHtml(val('name'))}" placeholder="Health check" />
-        </div>
-        <div class="field">
-          <label>Checked from</label>
-          ${seg('check_from', val('check_from', 'server'), [['server', 'Server'], ['agent', 'Agent']])}
-          <div class="help">Agent reaches localhost and private IPs on this VM.</div>
         </div>
         <div class="field">
           <label>Method</label>
@@ -4659,7 +4654,11 @@ async function reloadVmDetail() {
 
 $('#vmReloadBtn').addEventListener('click', reloadVmDetail);
 
-$('#addUrlBtn').addEventListener('click', openAddUrl);
+// Wrapped, not passed by reference: addEventListener hands the
+// handler a click Event, and openAddUrl reads its argument as the
+// monitor being edited -- so a bare reference opened the form in
+// 'Edit monitor' mode with 'undefined' prefilled in every field.
+$('#addUrlBtn').addEventListener('click', () => openAddUrl());
 
 /* ---------- adding a URL from the fleet page ----------
    A monitor does not need a VM. Some endpoints worth watching run where
@@ -5583,7 +5582,7 @@ function renderAllUrlMonitors() {
                   ? '<div class="mon-sub" title="This URL resolves to that VM, so InfraWatch attached it. Edit the monitor to move or detach it.">matched automatically</div>'
                   : '')
             : '<span class="cell-sub">not on a VM</span>'}</td>
-          <td><span class="pill ${mon.check_from === 'agent' ? 'pending' : 'neutral'}">${mon.check_from}</span></td>
+          <td><span class="pill neutral">${escapeHtml(mon.check_from)}</span></td>
           <td>${mon.enabled
             ? `<span class="pill ${MON_STATUS[mon.last_status] || 'neutral'}">${mon.last_status || 'pending'}</span>`
             : '<span class="pill neutral">paused</span>'}

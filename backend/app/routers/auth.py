@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from .. import schemas
+from .. import schemas, throttle
 from ..database import get_db
 from ..models import User
 from ..security import (create_access_token, create_download_ticket,
@@ -15,9 +15,26 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/login", response_model=schemas.Token)
 def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    # Checked before any password work: a throttled account does no bcrypt and
+    # a correct guess cannot slip through mid-cooldown. Keyed by the submitted
+    # email, so one account under attack never locks anyone else out.
+    wait = throttle.retry_after(form.username)
+    if wait:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed sign-in attempts. Try again later.",
+            headers={"Retry-After": str(wait)},
+        )
+
     user = db.query(User).filter(User.email == form.username).first()
     if not user or not verify_password(form.password, user.password_hash):
+        # Record against the email that was tried, whether or not it exists, so
+        # guessing a real account's password is what the window counts.
+        throttle.record_failure(form.username)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
+
+    # A correct sign-in wipes the account's failure history.
+    throttle.clear(form.username)
     # Recorded on the credential check, not on every authenticated request --
     # this is "last signed in", not "last seen".
     user.last_login_at = datetime.utcnow()

@@ -121,8 +121,12 @@ def _serialize(db: Session, monitor: UrlMonitor,
 
 
 def _apply(monitor: UrlMonitor, payload: schemas.UrlMonitorIn) -> None:
-    if payload.check_from not in ("server", "agent"):
-        raise HTTPException(status_code=400, detail='check_from must be "server" or "agent"')
+    # check_from and the URL scheme are validated on the schema now
+    # (server-only, http/https); the real SSRF gate is guard_target() at
+    # check time. These stay as a backstop for any caller that reaches
+    # _apply by another path.
+    if payload.check_from != "server":
+        raise HTTPException(status_code=400, detail="check_from must be 'server'")
     if not payload.url.lower().startswith(("http://", "https://")):
         raise HTTPException(status_code=400, detail="URL must start with http:// or https://")
     if payload.interval_seconds < 15:

@@ -440,8 +440,31 @@ class UrlMonitorIn(BaseModel):
     # Honoured when editing: a VM id moves the monitor, null detaches it.
     # Ignored when creating, where the route already says where it belongs.
     vm_id: Optional[str] = None
+    # Only server-side checks run (see checker.py). Agent-side was offered in
+    # the UI but nothing ever executed it, so a monitor set to "agent" sat at
+    # "pending" forever -- the field is pinned here until that is built.
     check_from: str = "server"
     method: str = "GET"
+
+    @field_validator("url")
+    @classmethod
+    def _http_only(cls, v: str) -> str:
+        # Immediate feedback at save time; the real security gate is
+        # guard_target() at check time, which also re-checks DNS and
+        # redirects. This just spares the operator a monitor that will only
+        # ever report "Refused".
+        scheme = (v or "").split("://", 1)[0].lower() if "://" in (v or "") else ""
+        if scheme not in ("http", "https"):
+            raise ValueError("URL must start with http:// or https://")
+        return v
+
+    @field_validator("check_from")
+    @classmethod
+    def _server_only(cls, v: str) -> str:
+        if v != "server":
+            raise ValueError("check_from must be 'server'; agent-side checks "
+                             "are not implemented yet")
+        return v
     expected_status: Optional[str] = "200-399"
     body_contains: Optional[str] = None
     headers: Optional[str] = None

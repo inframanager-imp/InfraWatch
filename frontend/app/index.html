@@ -965,11 +965,15 @@
   }
   .trend-svg{ flex:1; min-width:0; height:60px; }
   .chart-stats{ display:flex; gap:14px; margin-top:9px; font-family:var(--mono); font-size:10px; color:var(--muted); flex-wrap:wrap; }
-  /* Filesystems get a wider column than the scalar metrics: a mount path
-     is long, and wrapping "/var/lib/docker/overlay2" mid-path to fit three
-     across makes it unreadable. */
-  .disk-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:18px; }
-  @media (max-width:1100px){ .disk-grid{ grid-template-columns:minmax(0,1fr); } }
+  /* One card per row. On the Overview tab three-up is right, because
+     those cards are a summary and seeing all three at once is the point.
+     Here each card is the subject, and the full panel width is what
+     makes a near-flat series or a long mount path readable. */
+  .metrics-stack{ display:grid; grid-template-columns:minmax(0,1fr); gap:14px; margin-bottom:18px; }
+  /* Wider needs taller: a 60px chart stretched across the panel is a
+     letterbox, and the vertical detail is the part being read. */
+  .metrics-stack .trend-svg{ height:104px; }
+  .metrics-stack .chart-axis{ width:52px; font-size:10px; }
   .disk-mount{
     font-family:var(--mono); font-size:12px; font-weight:600;
     overflow-wrap:anywhere;
@@ -1697,9 +1701,9 @@
                 </div>
               </div>
               <div id="metricsNote"></div>
-              <div class="metric-grid" id="metricsSystemGrid"><div class="cell-sub">Loading\u2026</div></div>
+              <div class="metrics-stack" id="metricsSystemGrid"><div class="cell-sub">Loading…</div></div>
               <div class="section-head"><h4>Filesystems</h4><span class="help" id="metricsDiskNote"></span></div>
-              <div class="disk-grid" id="metricsDiskGrid"></div>
+              <div class="metrics-stack" id="metricsDiskGrid"></div>
             </div>
             <div class="tab-panel" data-panel="urls" id="panelUrls"></div>
 

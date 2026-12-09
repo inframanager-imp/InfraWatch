@@ -6,6 +6,7 @@ this module only reads and prunes.
 """
 from datetime import datetime, timedelta
 
+from sqlalchemy import DateTime, func, literal
 from sqlalchemy.orm import Session
 
 from .models import MetricSample
@@ -32,35 +33,56 @@ def bucketed_history(db: Session, vm_id: str, range_key: str):
     charting -- averages whatever samples land in each bucket. A bucket with
     no samples is simply omitted (a freshly added VM has fewer points on the
     wider ranges, not zero-filled ones -- the frontend handles a short or
-    empty series rather than this pretending data exists)."""
+    empty series rather than this pretending data exists).
+
+    Averaged by the database rather than by loading the samples. A VM
+    heartbeating every thirty seconds has twenty thousand rows inside the
+    seven-day window, and all of them were being read, instantiated as ORM
+    objects and then collapsed into twenty-eight numbers. The work the
+    caller actually wants is twenty-eight averages, so that is what the
+    query returns -- the same fix the URL-monitor uptime counts needed, and
+    the reason the composite index on (vm_id, recorded_at) exists.
+
+    The bucket index is integer division on elapsed seconds rather than
+    date_trunc, because these buckets are arbitrary widths -- five minutes,
+    six hours -- that line up with no calendar unit. Timestamps subtract to
+    an interval in SQL, which keeps the arithmetic in the database and out
+    of reach of the naive-datetime timezone trap on the Python side.
+    """
     window, bucket_count = RANGE_SPECS[range_key]
     since = datetime.utcnow() - window
     bucket_seconds = window.total_seconds() / bucket_count
 
-    samples = (
-        db.query(MetricSample)
+    elapsed = func.extract("epoch", MetricSample.recorded_at - literal(since, DateTime))
+    # The clamp matches the Python it replaces: a sample landing exactly on
+    # the far edge belongs to the last bucket, not to one past the end.
+    bucket = func.least(func.floor(elapsed / bucket_seconds), bucket_count - 1)
+
+    rows = (
+        db.query(
+            bucket.label("bucket"),
+            func.avg(MetricSample.cpu_percent).label("cpu_percent"),
+            func.avg(MetricSample.mem_percent).label("mem_percent"),
+            func.avg(MetricSample.disk_percent).label("disk_percent"),
+        )
         .filter(MetricSample.vm_id == vm_id, MetricSample.recorded_at >= since)
-        .order_by(MetricSample.recorded_at)
+        .group_by(bucket)
+        .order_by(bucket)
         .all()
     )
 
-    buckets = {}
-    for s in samples:
-        elapsed = (s.recorded_at - since).total_seconds()
-        idx = min(int(elapsed // bucket_seconds), bucket_count - 1)
-        buckets.setdefault(idx, []).append(s)
+    # avg() ignores NULLs and is itself NULL when every sample in the bucket
+    # was NULL, which is the same "no reading" the old code expressed by
+    # returning None from an empty list.
+    def rounded(value):
+        return round(float(value), 1) if value is not None else None
 
-    def avg(bucket_samples, attr):
-        vals = [getattr(s, attr) for s in bucket_samples if getattr(s, attr) is not None]
-        return round(sum(vals) / len(vals), 1) if vals else None
-
-    points = []
-    for idx in sorted(buckets):
-        bucket_samples = buckets[idx]
-        points.append({
-            "t": since + timedelta(seconds=(idx + 0.5) * bucket_seconds),
-            "cpu_percent": avg(bucket_samples, "cpu_percent"),
-            "mem_percent": avg(bucket_samples, "mem_percent"),
-            "disk_percent": avg(bucket_samples, "disk_percent"),
-        })
-    return points
+    return [
+        {
+            "t": since + timedelta(seconds=(int(idx) + 0.5) * bucket_seconds),
+            "cpu_percent": rounded(cpu),
+            "mem_percent": rounded(mem),
+            "disk_percent": rounded(disk),
+        }
+        for idx, cpu, mem, disk in rows
+    ]

@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 class Token(BaseModel):
@@ -258,14 +258,62 @@ class ResourceSettingBulkUpdate(BaseModel):
     value: bool
 
 
+class DiskIn(BaseModel):
+    """One mounted filesystem, as the agent sees it.
+
+    Rates rather than counters for I/O: a counter resets to zero on reboot
+    and draws a cliff through the middle of a chart. The agent does the
+    differencing because only the agent knows whether the counter it just
+    read belongs to the same boot as the previous one.
+    """
+    mount: str
+    usage_percent: Optional[float] = None
+    total_bytes: Optional[int] = None
+    free_bytes: Optional[int] = None
+    read_bps: Optional[float] = None
+    write_bps: Optional[float] = None
+
+    @field_validator("usage_percent")
+    @classmethod
+    def _within_a_hundred_percent(cls, value):
+        if value is None:
+            return None
+        return max(0.0, min(100.0, float(value)))
+
+    @field_validator("read_bps", "write_bps")
+    @classmethod
+    def _not_negative(cls, value):
+        # A negative rate means the counter went backwards, which the agent
+        # is supposed to suppress; drop it rather than chart a dip.
+        return None if value is None or value < 0 else float(value)
+
+
 class HeartbeatIn(BaseModel):
     name: str
     token: str
     cpu_percent: Optional[float] = None
     mem_percent: Optional[float] = None
     disk_percent: Optional[float] = None
+    # Everything below arrived with the fuller metric set. All optional, so
+    # an agent that predates it validates unchanged and keeps reporting.
+    swap_percent: Optional[float] = None
+    load_avg_1: Optional[float] = None
+    uptime_seconds: Optional[int] = None
+    net_in_bps: Optional[float] = None
+    net_out_bps: Optional[float] = None
+    # Capped here as well as in the agent: the cap in the agent protects the
+    # fleet from a pathological box, and the cap here protects the server
+    # from an agent that is not ours.
+    disks: list[DiskIn] = Field(default_factory=list, max_length=64)
     containers: list[ContainerIn] = []
     services: list[ServiceIn] = []
+
+    @field_validator("swap_percent")
+    @classmethod
+    def _swap_within_a_hundred_percent(cls, value):
+        if value is None:
+            return None
+        return max(0.0, min(100.0, float(value)))
 
     @field_validator("cpu_percent", "mem_percent", "disk_percent")
     @classmethod

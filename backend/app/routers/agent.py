@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from .. import schemas
 from ..alerts import evaluate_heartbeat_alerts
 from ..database import SessionLocal, get_db
-from ..models import Container, MetricSample, ResourceSetting, Service, VM
+from ..models import Container, DiskSample, MetricSample, ResourceSetting, Service, VM
 from ..notifications import alert_summary, send_alert_notification
 from ..recipients import recipients_for_vm
 from ..security import verify_password
@@ -56,7 +56,23 @@ def heartbeat(payload: schemas.HeartbeatIn, background_tasks: BackgroundTasks, d
     db.add(MetricSample(
         vm_id=vm.id, recorded_at=now,
         cpu_percent=payload.cpu_percent, mem_percent=payload.mem_percent, disk_percent=payload.disk_percent,
+        swap_percent=payload.swap_percent, load_avg_1=payload.load_avg_1,
+        net_in_bps=payload.net_in_bps, net_out_bps=payload.net_out_bps,
+        uptime_seconds=payload.uptime_seconds,
     ))
+
+    # Appended, not replaced: unlike containers and services, these are a
+    # time series rather than an inventory. An agent that reports no disks
+    # writes no rows and leaves the ones it wrote before alone, so a
+    # temporary read failure on the VM leaves a gap rather than erasing
+    # history. Stamped with the same `now` as the scalar sample so the two
+    # land in the same rollup bucket.
+    for d in payload.disks:
+        db.add(DiskSample(
+            vm_id=vm.id, mount=d.mount, recorded_at=now,
+            usage_percent=d.usage_percent, total_bytes=d.total_bytes,
+            free_bytes=d.free_bytes, read_bps=d.read_bps, write_bps=d.write_bps,
+        ))
 
     # Full replace each heartbeat — simplest correct approach at this scale;
     # revisit with a diff/upsert if container/service counts grow large.

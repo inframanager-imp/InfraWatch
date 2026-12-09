@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import DateTime, func, literal
 from sqlalchemy.orm import Session
 
-from .models import MetricSample
+from .models import DiskSample, MetricSample
 
 METRIC_RETENTION_DAYS = 8  # a bit more than the longest UI range (7d), so
                            # that range's oldest edge is never half-empty
@@ -22,8 +22,17 @@ RANGE_SPECS = {
 
 
 def prune_old_metric_samples(db: Session) -> int:
+    """Drop raw samples past retention -- both kinds.
+
+    disk_samples is pruned on the same cutoff as metric_samples because it
+    is written by the same heartbeat and read by the same charts, and a
+    table that only ever grows is the one way this feature could quietly
+    fill a disk. It is the larger of the two by however many filesystems a
+    VM has mounted, so it is the one that matters.
+    """
     cutoff = datetime.utcnow() - timedelta(days=METRIC_RETENTION_DAYS)
     deleted = db.query(MetricSample).filter(MetricSample.recorded_at < cutoff).delete(synchronize_session=False)
+    deleted += db.query(DiskSample).filter(DiskSample.recorded_at < cutoff).delete(synchronize_session=False)
     db.commit()
     return deleted
 

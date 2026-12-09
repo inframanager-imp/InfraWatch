@@ -115,6 +115,8 @@ _SRC_END = "\nPYEOF\n"
 
 # Delta state between heartbeats, for CPU %.
 _last_cpu = None
+_last_net = None       # (when, bytes in, bytes out) of the previous heartbeat
+_last_disk_io = None   # major:minor -> (when, bytes read, bytes written)
 
 # Live-log-streaming state: stream_id -> subprocess.Popen. Guards concurrent
 # writes to the single shared websocket, since multiple stream threads can
@@ -188,6 +190,198 @@ def read_disk_percent():
         return round(usage.used / usage.total * 100, 1)
     except Exception:
         return None
+
+
+def read_swap_percent():
+    # None rather than 0 on a box with no swap: "none configured" and
+    # "configured and empty" are different facts and chart differently.
+    try:
+        info = {}
+        with open("/proc/meminfo") as f:
+            for line in f:
+                key, _, rest = line.partition(":")
+                info[key] = int(rest.strip().split()[0])
+        total, free = info.get("SwapTotal"), info.get("SwapFree")
+        if not total:
+            return None
+        return round((1 - free / total) * 100, 1)
+    except Exception:
+        return None
+
+
+def read_load_avg_1():
+    try:
+        with open("/proc/loadavg") as f:
+            return round(float(f.read().split()[0]), 2)
+    except Exception:
+        return None
+
+
+def read_uptime_seconds():
+    try:
+        with open("/proc/uptime") as f:
+            return int(float(f.read().split()[0]))
+    except Exception:
+        return None
+
+
+# Interfaces whose traffic is not the VM talking to the world. On a Docker
+# host the veth pairs carry the same bytes as the bridge and would count
+# them two or three times over.
+_VIRTUAL_IFACE_PREFIXES = (
+    "lo", "veth", "docker", "br-", "virbr", "tun", "tap", "cni", "flannel",
+    "cali", "kube", "dummy", "bond-slave", "ifb", "nflog", "nfqueue",
+)
+
+
+def _is_physical_iface(name):
+    return not any(name.startswith(p) for p in _VIRTUAL_IFACE_PREFIXES)
+
+
+def read_network_bps():
+    """Bytes per second in and out, summed over real interfaces.
+
+    A rate, not a counter: the server stores what it is given, and a
+    counter would reset to zero on reboot and draw a cliff. Returns
+    (None, None) on the first heartbeat, when there is nothing to diff
+    against, and after a counter goes backwards -- which is what a reboot
+    or an interface being recreated looks like from here.
+    """
+    global _last_net
+    try:
+        total_in = total_out = 0
+        with open("/proc/net/dev") as f:
+            for line in f.readlines()[2:]:
+                name, _, rest = line.partition(":")
+                name = name.strip()
+                if not _is_physical_iface(name):
+                    continue
+                parts = rest.split()
+                total_in += int(parts[0])
+                total_out += int(parts[8])
+        now = time.time()
+        if _last_net is None:
+            _last_net = (now, total_in, total_out)
+            return None, None
+        prev_t, prev_in, prev_out = _last_net
+        _last_net = (now, total_in, total_out)
+        elapsed = now - prev_t
+        if elapsed <= 0 or total_in < prev_in or total_out < prev_out:
+            return None, None
+        return (round((total_in - prev_in) / elapsed, 1),
+                round((total_out - prev_out) / elapsed, 1))
+    except Exception:
+        return None, None
+
+
+# Filesystems that are not storage: reporting them as disks would bury the
+# two mounts anyone cares about under forty snap images.
+_PSEUDO_FSTYPES = {
+    "proc", "sysfs", "devtmpfs", "devpts", "tmpfs", "ramfs", "cgroup",
+    "cgroup2", "securityfs", "pstore", "bpf", "autofs", "mqueue", "hugetlbfs",
+    "debugfs", "tracefs", "fusectl", "configfs", "squashfs", "overlay",
+    "nsfs", "binfmt_misc", "efivarfs", "rpc_pipefs", "selinuxfs", "fuse.gvfsd-fuse",
+}
+# A fleet-wide cap, so one pathological box cannot post a thousand rows
+# every thirty seconds.
+_MAX_DISKS = 24
+
+
+def _read_diskstats():
+    """major:minor -> (bytes read, bytes written) since boot."""
+    out = {}
+    try:
+        with open("/proc/diskstats") as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) < 10:
+                    continue
+                key = parts[0] + ":" + parts[1]
+                # Sectors are 512 bytes here regardless of the device's own
+                # sector size -- the kernel normalises them in this file.
+                out[key] = (int(parts[5]) * 512, int(parts[9]) * 512)
+    except Exception:
+        pass
+    return out
+
+
+def read_disks():
+    """One entry per mounted filesystem worth charting.
+
+    Mount points come from mountinfo rather than /proc/mounts because it
+    carries the device's major:minor, which is the only reliable way to
+    line a mount up with its I/O counters -- matching on device name
+    breaks on LVM, mapper and bind mounts.
+    """
+    global _last_disk_io
+    entries = []
+    stats = _read_diskstats()
+    now = time.time()
+    seen_devices = {}
+    try:
+        with open("/proc/self/mountinfo") as f:
+            lines = f.readlines()
+    except Exception:
+        return []
+
+    for line in lines:
+        try:
+            left, _, right = line.partition(" - ")
+            fields = left.split()
+            dev_id, mountpoint = fields[2], fields[4]
+            fstype = right.split()[0] if right else ""
+            if fstype in _PSEUDO_FSTYPES or fstype.startswith("fuse."):
+                continue
+            # A single-file bind mount is not a disk. Docker makes three of
+            # them in every container (/etc/hosts and friends) and WSL adds
+            # /init; each would otherwise be reported as a filesystem with
+            # the whole host disk's size behind it.
+            if not os.path.isdir(mountpoint):
+                continue
+            # Bind mounts and containers' own views repeat a device under
+            # several paths; the shortest path is the one a person means.
+            prev = seen_devices.get(dev_id)
+            if prev is not None and len(prev) <= len(mountpoint):
+                continue
+            # mountinfo escapes spaces and friends as octal.
+            mountpoint = mountpoint.replace("\\040", " ").replace("\\011", "\t")
+            usage = shutil.disk_usage(mountpoint)
+            if usage.total == 0:
+                continue
+            seen_devices[dev_id] = mountpoint
+            entries.append({
+                "mount": mountpoint,
+                "usage_percent": round(usage.used / usage.total * 100, 1),
+                "total_bytes": usage.total,
+                "free_bytes": usage.free,
+                "_dev": dev_id,
+            })
+        except Exception:
+            continue
+
+    # Deduplicate by device, keeping the shortest mount point for each.
+    best = {}
+    for e in entries:
+        cur = best.get(e["_dev"])
+        if cur is None or len(e["mount"]) < len(cur["mount"]):
+            best[e["_dev"]] = e
+    entries = sorted(best.values(), key=lambda e: e["mount"])[:_MAX_DISKS]
+
+    previous = _last_disk_io or {}
+    current = {}
+    for e in entries:
+        dev = e.pop("_dev")
+        counters = stats.get(dev)
+        if counters is not None:
+            current[dev] = (now, counters[0], counters[1])
+            prev = previous.get(dev)
+            if prev:
+                elapsed = now - prev[0]
+                if elapsed > 0 and counters[0] >= prev[1] and counters[1] >= prev[2]:
+                    e["read_bps"] = round((counters[0] - prev[1]) / elapsed, 1)
+                    e["write_bps"] = round((counters[1] - prev[2]) / elapsed, 1)
+    _last_disk_io = current
+    return entries
 
 
 def iso_utc(epoch):
@@ -942,12 +1136,22 @@ def check_for_update(server):
 
 
 def send_heartbeat(server, token, name):
+    net_in, net_out = read_network_bps()
     payload = {
         "name": name,
         "token": token,
         "cpu_percent": read_cpu_percent(),
         "mem_percent": read_mem_percent(),
         "disk_percent": read_disk_percent(),
+        # Everything below is optional on the server, so an agent talking to
+        # a server that predates it is accepted unchanged -- which is what
+        # makes rolling this out one VM at a time safe.
+        "swap_percent": read_swap_percent(),
+        "load_avg_1": read_load_avg_1(),
+        "uptime_seconds": read_uptime_seconds(),
+        "net_in_bps": net_in,
+        "net_out_bps": net_out,
+        "disks": read_disks(),
         "containers": collect_containers(),
         "services": collect_services(),
     }
@@ -961,7 +1165,7 @@ def send_heartbeat(server, token, name):
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
             resp.read()
-        print(f"heartbeat ok: {len(payload['containers'])} containers, {len(payload['services'])} services")
+        print(f"heartbeat ok: {len(payload['containers'])} containers, {len(payload['services'])} services, {len(payload['disks'])} disks")
     except urllib.error.URLError as e:
         print(f"heartbeat failed: {e}", file=sys.stderr)
 

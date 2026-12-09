@@ -958,6 +958,7 @@
   .metric-card-top .v.s-ok{ color:var(--ok-ink); }
   .metric-card-top .v.s-warn{ color:var(--warn-ink); }
   .metric-card-top .v.s-crit{ color:var(--crit-ink); }
+  .metric-card-right{ display:flex; align-items:baseline; gap:10px; }
   .chart-wrap{ display:flex; gap:6px; }
   .chart-axis{
     flex:none; width:26px; display:flex; flex-direction:column; justify-content:space-between;
@@ -974,6 +975,42 @@
      letterbox, and the vertical detail is the part being read. */
   .metrics-stack .trend-svg{ height:104px; }
   .metrics-stack .chart-axis{ width:52px; font-size:10px; }
+  /* The plot is its own positioned box so the hover crosshair and dot
+     can be absolutely placed against the drawing area rather than against
+     the card, which also carries the axis gutter. */
+  .chart-plot{ position:relative; flex:1; min-width:0; display:flex; }
+  .chart-cross{ position:absolute; top:0; bottom:0; width:1px; background:var(--muted); opacity:.45; pointer-events:none; }
+  .chart-dot{
+    position:absolute; width:8px; height:8px; border-radius:50%;
+    background:var(--accent); border:2px solid var(--surface);
+    transform:translate(-50%,-50%); pointer-events:none;
+  }
+  /* Times under the plot, positioned at the point they label rather than
+     spread evenly: the two are not the same once the first and last
+     labels are pulled inside the edges. */
+  .chart-xaxis{
+    position:relative; height:13px; margin-top:3px;
+    font-family:var(--mono); font-size:9px; color:var(--muted);
+  }
+  .metrics-stack .chart-xaxis{ margin-left:58px; font-size:10px; height:14px; }
+  .chart-xaxis span{ position:absolute; top:0; white-space:nowrap; transform:translateX(-50%); }
+  .chart-xaxis span.x-first{ transform:none; }
+  .chart-xaxis span.x-last{ transform:translateX(-100%); }
+  .metrics-tip{
+    position:fixed; z-index:60; pointer-events:none;
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--r-sm);
+    box-shadow:0 6px 20px rgba(0,0,0,.18); padding:6px 9px;
+    font-family:var(--mono); font-size:11px; color:var(--ink); white-space:nowrap;
+  }
+  .metrics-tip .tip-when{ color:var(--muted); font-size:10px; display:block; margin-bottom:3px; }
+  .metrics-tip b{ font-variant-numeric:tabular-nums; margin-left:6px; }
+  /* Average / Peak. Sits in the card header beside the headline number,
+     so it reads as a property of this chart and not of the tab. */
+  .card-select{
+    font-family:var(--mono); font-size:10px; color:var(--ink);
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--r-sm); padding:2px 5px; cursor:pointer;
+  }
   .disk-mount{
     font-family:var(--mono); font-size:12px; font-weight:600;
     overflow-wrap:anywhere;
@@ -1693,6 +1730,9 @@
               <div class="section-head">
                 <h4>System</h4>
                 <div class="seg" id="metricsRangePills">
+                  <button type="button" data-range="5m" aria-pressed="false">5m</button>
+                  <button type="button" data-range="10m" aria-pressed="false">10m</button>
+                  <button type="button" data-range="30m" aria-pressed="false">30m</button>
                   <button type="button" data-range="1h" aria-pressed="false">1h</button>
                   <button type="button" data-range="24h" aria-pressed="true">24h</button>
                   <button type="button" data-range="7d" aria-pressed="false">7d</button>
@@ -2349,10 +2389,19 @@ const HEALTH_PILL = { online: 'ok', offline: 'crit', pending: 'neutral' };
 
 /* Compact age for dense columns ("4s", "41m") -- timeAgo() stays the prose
    form used in sentences. Both correct for the backend's naive-UTC stamps. */
+/* The backend stamps rows with a naive UTC datetime, which serialises
+   without a zone suffix -- and a bare "2026-12-09T12:30:00" is parsed by
+   JS as local time, silently shifting every reading by the browser's UTC
+   offset. Harmless while nothing displayed an instant; not harmless now
+   that the charts label their X axis. */
+function utcDate(isoString) {
+  const withZone = /[Zz]|[+-]\d\d:\d\d$/.test(isoString) ? isoString : isoString + 'Z';
+  return new Date(withZone);
+}
+
 function shortAgo(isoString) {
   if (!isoString) return '—';
-  const withZone = /[Zz]|[+-]\d\d:\d\d$/.test(isoString) ? isoString : isoString + 'Z';
-  const s = Math.max(0, Math.floor((Date.now() - new Date(withZone).getTime()) / 1000));
+  const s = Math.max(0, Math.floor((Date.now() - utcDate(isoString).getTime()) / 1000));
   if (s < 60) return s + 's';
   if (s < 3600) return Math.floor(s / 60) + 'm';
   if (s < 86400) return Math.floor(s / 3600) + 'h';
@@ -2364,8 +2413,7 @@ function shortAgo(isoString) {
    do the subtraction. The exact instant is in the tooltip. */
 function startedEpoch(isoString) {
   if (!isoString) return 0;
-  const withZone = /[Zz]|[+-]\d\d:\d\d$/.test(isoString) ? isoString : isoString + 'Z';
-  return new Date(withZone).getTime();
+  return utcDate(isoString).getTime();
 }
 
 function upSince(isoString) {
@@ -6099,54 +6147,6 @@ async function renderResourceHistory(vmId, range) {
   }).join('');
 }
 
-/* ---------------------------------------------------------------- Metrics
-   A chart for a series that is not a percentage: bytes per second, load
-   average. historyChartBlock pins its scale to 0-100 on purpose, because
-   percentages are comparable between cards and auto-scaling would make a
-   one-percent wobble look like a crisis. Rates have no such ceiling, so
-   these scale to the data -- and say what the top of the axis means,
-   since without that a rate chart is just a shape. */
-function rateChartBlock(values, fmt, axisFmt) {
-  const label = axisFmt || fmt;
-  const W = 280, H = 64, PAD = 4;
-  const peak = Math.max(...values, 0);
-  // A flat-zero series still needs a scale, or every point lands on the
-  // baseline and the card looks broken rather than quiet.
-  const max = peak > 0 ? peak * 1.15 : 1;
-  const xy = (i, v) => ({
-    x: PAD + (i / Math.max(values.length - 1, 1)) * (W - PAD * 2),
-    y: PAD + (1 - v / max) * (H - PAD * 2),
-  });
-  const pts = values.map((v, i) => xy(i, v));
-  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i], p1 = pts[i + 1];
-    const mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2;
-    d += ` Q ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
-  }
-  d += ` L ${pts[pts.length - 1].x.toFixed(1)} ${pts[pts.length - 1].y.toFixed(1)}`;
-  const area = d + ` L ${pts[pts.length - 1].x.toFixed(1)} ${H - PAD} L ${pts[0].x.toFixed(1)} ${H - PAD} Z`;
-  const last = pts[pts.length - 1];
-  const gridLines = [0, 0.5, 1].map(f =>
-    `<line x1="${PAD}" y1="${(PAD + (1 - f) * (H - PAD * 2)).toFixed(1)}" x2="${W - PAD}" y2="${(PAD + (1 - f) * (H - PAD * 2)).toFixed(1)}" stroke="var(--divider)" stroke-width="1"/>`
-  ).join('');
-  const gid = 'rg' + Math.random().toString(36).slice(2, 8);
-  return `
-    <div class="chart-wrap">
-      <div class="chart-axis"><span>${escapeHtml(label(max))}</span><span>${escapeHtml(label(max / 2))}</span><span>0</span></div>
-      <svg class="trend-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-hidden="true">
-        <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="var(--accent)" stop-opacity=".26"/>
-          <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
-        </linearGradient></defs>
-        ${gridLines}
-        <path d="${area}" fill="url(#${gid})" stroke="none"/>
-        <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
-        <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="2.4" fill="var(--accent)"/>
-      </svg>
-    </div>`;
-}
-
 function formatRate(bytesPerSecond) {
   return formatBytes(bytesPerSecond) + '/s';
 }
@@ -6191,26 +6191,198 @@ const METRICS_SCALARS = [
 
 let metricsRange = '24h';
 
+/* ------------------------------------------------ the Metrics tab chart
+   One implementation for this tab, in place of the two the Overview uses.
+   Three things it does that those do not, each of which only starts to
+   matter once the chart is the subject rather than a summary:
+
+   - the Y axis fits the series. The Overview pins percentages to 0-100 so
+     its three cards compare directly. Here a CPU that lives between 1%
+     and 5% all week is the thing being read, and on a 0-100 axis that is
+     a flat line along the floor. The cost is real and worth stating: a
+     one-percent wobble now fills the card, so read the axis, not the
+     shape. The axis label is why it is drawn large.
+   - the X axis is labelled. A chart with no time on it can show a spike
+     but not when the spike happened, which is the question.
+   - hovering reads out the exact instant and value under the cursor.
+
+   Each chart's series is kept in metricsSeries rather than in data
+   attributes: the hover handler wants numbers and Dates, and
+   round-tripping those through HTML is a parse step and an escaping bug
+   waiting to happen. */
+const CHART_W = 280, CHART_H = 104, CHART_PAD = 4;
+const metricsSeries = {};
+let metricsChartSeq = 0;
+
+/* Chart ids are handed out forever but the registry must not be: a tab
+   left open and re-rendered every range change would accumulate one entry
+   per card per render. Each full render starts from empty. */
+function resetMetricsSeries() {
+  Object.keys(metricsSeries).forEach(k => { delete metricsSeries[k]; });
+}
+
+/* Four formats, chosen by how much time the chart covers. The middle two
+   exist because of the default range: 24h reaches back across midnight,
+   and an axis reading "01:19 pm ... 12:19 pm" gives the reader no way to
+   tell those are different days. Anything spanning more than about half
+   a day carries the date. */
+function metricsTimeAxisFmt(times) {
+  const span = times.length > 1 ? (times[times.length - 1] - times[0]) : 0;
+  const HOUR = 3600 * 1000;
+  if (span <= 20 * 60 * 1000) {
+    return d => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+  if (span <= 14 * HOUR) {
+    return d => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  if (span <= 4 * 24 * HOUR) {
+    return d => d.toLocaleDateString([], { month: 'short', day: 'numeric' })
+      + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  return d => d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+function metricsXTicks(times) {
+  if (!times.length) return '';
+  const fmt = metricsTimeAxisFmt(times);
+  const n = times.length;
+  const want = Math.min(5, n);
+  const seen = {};
+  const out = [];
+  for (let k = 0; k < want; k++) {
+    const i = want === 1 ? 0 : Math.round(k * (n - 1) / (want - 1));
+    if (seen[i]) continue;
+    seen[i] = true;
+    const frac = n === 1 ? 0.5 : i / (n - 1);
+    // The plot is inset by PAD at both ends, so the first point does not
+    // sit at 0% of the box and a tick placed there would not line up.
+    const pct = ((CHART_PAD + frac * (CHART_W - CHART_PAD * 2)) / CHART_W) * 100;
+    const cls = i === 0 ? ' class="x-first"' : (i === n - 1 ? ' class="x-last"' : '');
+    out.push(`<span${cls} style="left:${pct.toFixed(2)}%">${escapeHtml(fmt(times[i]))}</span>`);
+  }
+  return out.join('');
+}
+
+function percentAxis(v) {
+  if (v === 0) return '0%';
+  return (v < 10 ? v.toFixed(1) : String(Math.round(v))) + '%';
+}
+
+function metricsChart(times, values, opts) {
+  const o = opts || {};
+  const fmt = o.fmt || (v => String(v));
+  const axisFmt = o.axisFmt || fmt;
+  const W = CHART_W, H = CHART_H, PAD = CHART_PAD;
+  const peak = Math.max.apply(null, values.concat([0]));
+  // Headroom so the peak is not welded to the top edge. Percentages stop
+  // at 100: a 99% disk should read as nearly full, not have the axis
+  // invent room above it that cannot exist.
+  let max = peak > 0 ? peak * 1.12 : (o.percent ? 5 : 1);
+  if (o.percent) max = Math.min(max, 100);
+  const ypos = v => PAD + (1 - v / max) * (H - PAD * 2);
+  const xpos = i => PAD + (i / Math.max(values.length - 1, 1)) * (W - PAD * 2);
+  const pts = values.map((v, i) => ({ x: xpos(i), y: ypos(v) }));
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i], p1 = pts[i + 1];
+    d += ` Q ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} ${((p0.x + p1.x) / 2).toFixed(1)} ${((p0.y + p1.y) / 2).toFixed(1)}`;
+  }
+  const lastPt = pts[pts.length - 1];
+  d += ` L ${lastPt.x.toFixed(1)} ${lastPt.y.toFixed(1)}`;
+  const area = d + ` L ${lastPt.x.toFixed(1)} ${H - PAD} L ${pts[0].x.toFixed(1)} ${H - PAD} Z`;
+  const grid = [0, 0.5, 1].map(f => {
+    const gy = (PAD + (1 - f) * (H - PAD * 2)).toFixed(1);
+    return `<line x1="${PAD}" y1="${gy}" x2="${W - PAD}" y2="${gy}" stroke="var(--divider)" stroke-width="1"/>`;
+  }).join('');
+  // The alert threshold is drawn only when the axis actually reaches it.
+  // Pinned to the top of a chart topping out at 6% it would read as "this
+  // VM is at its limit", which is the opposite of the truth.
+  let threshold = '';
+  if (o.percent && max >= RESOURCE_ALERT_THRESHOLD) {
+    const ty = ypos(RESOURCE_ALERT_THRESHOLD).toFixed(1);
+    threshold = `<line x1="${PAD}" y1="${ty}" x2="${W - PAD}" y2="${ty}" stroke="var(--crit)" stroke-width="1" stroke-dasharray="3,3" opacity="0.55"/>`;
+  }
+  const id = 'mc' + (++metricsChartSeq);
+  metricsSeries[id] = { times, values, max, fmt, label: o.label || '' };
+  return `
+    <div class="chart-wrap" data-chart="${id}">
+      <div class="chart-axis"><span>${escapeHtml(axisFmt(max))}</span><span>${escapeHtml(axisFmt(max / 2))}</span><span>${escapeHtml(axisFmt(0))}</span></div>
+      <div class="chart-plot">
+        <svg class="trend-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-hidden="true">
+          <defs><linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--accent)" stop-opacity=".26"/>
+            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+          </linearGradient></defs>
+          ${grid}${threshold}
+          <path d="${area}" fill="url(#g${id})" stroke="none"/>
+          <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="1.8" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="${lastPt.x.toFixed(1)}" cy="${lastPt.y.toFixed(1)}" r="2.6" fill="var(--accent)"/>
+        </svg>
+        <div class="chart-cross" hidden></div>
+        <div class="chart-dot" hidden></div>
+      </div>
+    </div>
+    <div class="chart-xaxis">${metricsXTicks(times)}</div>`;
+}
+
+/* Average or peak, per chart. Only offered where a peak actually exists:
+   the API carries a per-bucket maximum for CPU, memory and disk usage and
+   not for swap, load or the network rates, and a toggle that silently
+   showed the mean under the label "Peak" would be worse than no toggle.
+
+   What "peak" means is the same on every range -- the highest single
+   agent sample inside the bucket -- because the rollup tiers carry the
+   maximum up from the raw samples rather than taking the maximum of the
+   averages. That is the whole reason to look at it on a 90-day chart,
+   where one point is three days of mean. */
+const metricsPeakMode = {};
+
+function peakToggle(key) {
+  const mode = metricsPeakMode[key] === 'peak' ? 'peak' : 'avg';
+  return `<select class="card-select" data-peak="${escapeHtml(key)}" aria-label="Average or peak">`
+    + `<option value="avg"${mode === 'avg' ? ' selected' : ''}>Average</option>`
+    + `<option value="peak"${mode === 'peak' ? ' selected' : ''}>Peak</option>`
+    + `</select>`;
+}
+
+const SCALAR_MAX_KEY = { cpu_percent: 'cpu_max', mem_percent: 'mem_max' };
+
 function metricsScalarCard(metric, points) {
-  const vals = points.map(p => p[metric.key]).filter(v => v !== null && v !== undefined);
-  if (vals.length === 0) return '';
+  const maxKey = SCALAR_MAX_KEY[metric.key];
+  const mode = maxKey && metricsPeakMode[metric.key] === 'peak' ? 'peak' : 'avg';
+  const times = [], avgVals = [], peakVals = [];
+  points.forEach(p => {
+    const v = p[metric.key];
+    if (v === null || v === undefined) return;
+    const pk = maxKey ? p[maxKey] : null;
+    times.push(utcDate(p.t));
+    avgVals.push(v);
+    peakVals.push(pk === null || pk === undefined ? v : pk);
+  });
+  if (!avgVals.length) return '';
+  const vals = mode === 'peak' ? peakVals : avgVals;
   const current = vals[vals.length - 1];
-  const min = Math.min(...vals), max = Math.max(...vals);
-  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const min = Math.min.apply(null, vals);
+  const avg = avgVals.reduce((a, b) => a + b, 0) / avgVals.length;
+  const peak = Math.max.apply(null, peakVals);
   const show = metric.kind === 'percent' ? (v => v.toFixed(1) + '%') : metric.fmt;
-  // Peak matters more the wider the range: on a ninety-day chart each point
-  // is a three-day average, and the spike that caused the outage is only
-  // visible because the rollup kept the maximum alongside the mean.
-  const maxKey = { cpu_percent: 'cpu_max', mem_percent: 'mem_max' }[metric.key];
-  const peaks = maxKey ? points.map(p => p[maxKey]).filter(v => v !== null && v !== undefined) : [];
-  const peak = peaks.length ? Math.max(...peaks) : max;
   const tone = metric.kind === 'percent'
     ? (current >= 85 ? 's-crit' : current >= 65 ? 's-warn' : 's-ok') : '';
-  const chart = metric.kind === 'percent'
-    ? historyChartBlock(vals) : rateChartBlock(vals, metric.fmt, metric.axisFmt);
+  const chart = metricsChart(times, vals, {
+    percent: metric.kind === 'percent',
+    fmt: show,
+    axisFmt: metric.kind === 'percent' ? percentAxis : metric.axisFmt,
+    label: metric.label,
+  });
   return `
     <div class="metric-card">
-      <div class="metric-card-top"><span class="k">${metric.label}</span><span class="v ${tone}">${escapeHtml(show(current))}</span></div>
+      <div class="metric-card-top">
+        <span class="k">${metric.label}</span>
+        <span class="metric-card-right">
+          ${maxKey ? peakToggle(metric.key) : ''}
+          <span class="v ${tone}">${escapeHtml(show(current))}</span>
+        </span>
+      </div>
       ${chart}
       <div class="chart-stats">
         <span>Min <b>${escapeHtml(show(min))}</b></span>
@@ -6221,28 +6393,45 @@ function metricsScalarCard(metric, points) {
 }
 
 function metricsDiskCard(series, latestByMount) {
-  const vals = series.points.map(p => p.usage_percent).filter(v => v !== null && v !== undefined);
+  const key = 'disk:' + series.mount;
+  const mode = metricsPeakMode[key] === 'peak' ? 'peak' : 'avg';
+  const times = [], avgVals = [], peakVals = [];
+  series.points.forEach(p => {
+    const v = p.usage_percent;
+    if (v === null || v === undefined) return;
+    const pk = p.usage_max;
+    times.push(utcDate(p.t));
+    avgVals.push(v);
+    peakVals.push(pk === null || pk === undefined ? v : pk);
+  });
   const now = latestByMount[series.mount];
   const current = now && now.usage_percent !== null && now.usage_percent !== undefined
-    ? now.usage_percent : (vals.length ? vals[vals.length - 1] : null);
+    ? now.usage_percent : (avgVals.length ? avgVals[avgVals.length - 1] : null);
   if (current === null) return '';
   const tone = current >= 85 ? 's-crit' : current >= 65 ? 's-warn' : 's-ok';
   const fillClass = current >= 85 ? 'fill-crit' : current >= 65 ? 'fill-warn' : 'fill-ok';
-  const peaks = series.points.map(p => p.usage_max).filter(v => v !== null && v !== undefined);
-  const peak = peaks.length ? Math.max(...peaks) : (vals.length ? Math.max(...vals) : current);
+  const peak = peakVals.length ? Math.max.apply(null, peakVals) : current;
   const size = now && now.total_bytes
     ? `${formatBytes(now.free_bytes)} free of ${formatBytes(now.total_bytes)}` : '';
   const io = now && (now.read_bps !== null || now.write_bps !== null)
     ? `<span>Read <b>${escapeHtml(formatRate(now.read_bps || 0))}</b></span>`
       + `<span>Write <b>${escapeHtml(formatRate(now.write_bps || 0))}</b></span>` : '';
+  const vals = mode === 'peak' ? peakVals : avgVals;
+  const chart = vals.length
+    ? metricsChart(times, vals, { percent: true, fmt: v => v.toFixed(1) + '%',
+                                  axisFmt: percentAxis, label: series.mount })
+    : '<div class="help" style="margin-top:8px">No history for this range yet.</div>';
   return `
     <div class="metric-card">
       <div class="metric-card-top">
         <span class="disk-mount">${escapeHtml(series.mount)}</span>
-        <span class="v ${tone}">${current.toFixed(1)}%</span>
+        <span class="metric-card-right">
+          ${vals.length ? peakToggle(key) : ''}
+          <span class="v ${tone}">${current.toFixed(1)}%</span>
+        </span>
       </div>
       ${size ? `<div class="metric-sub">${escapeHtml(size)}</div>` : ''}
-      ${vals.length ? historyChartBlock(vals) : '<div class="help" style="margin-top:8px">No history for this range yet.</div>'}
+      ${chart}
       <div class="mount-row">
         <span class="k">now</span>
         <span class="meter"><div class="${fillClass}" style="width:${Math.min(current, 100)}%"></div></span>
@@ -6270,6 +6459,7 @@ async function renderMetricsTab(vmId, range) {
   }
   if (selectedVmId !== vmId) return;  // switched away mid-flight -- discard
 
+  resetMetricsSeries();
   const cards = METRICS_SCALARS.map(m => metricsScalarCard(m, points)).filter(Boolean);
   grid.innerHTML = cards.length
     ? cards.join('')
@@ -6311,7 +6501,92 @@ function wireMetricsTab(vmId) {
       renderMetricsTab(vmId, metricsRange);
     });
   });
+  wireMetricsHover();
+  wireMetricsControls();
   renderMetricsTab(vmId, metricsRange);
+}
+
+/* Hover readout. Bound to the document once rather than to each chart:
+   every range change replaces the cards wholesale, so per-element
+   listeners would need rebinding on each render, and renderDetail already
+   runs twice per VM selection -- double-bound handlers are exactly the
+   bug that costs an afternoon. */
+function metricsTipWhen(d) {
+  return d.toLocaleString([], { month: 'short', day: 'numeric',
+                                hour: '2-digit', minute: '2-digit' });
+}
+
+function wireMetricsHover() {
+  if (wireMetricsHover.bound) return;
+  wireMetricsHover.bound = true;
+  const tip = document.createElement('div');
+  tip.className = 'metrics-tip';
+  tip.hidden = true;
+  document.body.appendChild(tip);
+  let shownIn = null;
+
+  function hide() {
+    tip.hidden = true;
+    if (!shownIn) return;
+    const cross = shownIn.querySelector('.chart-cross');
+    const dot = shownIn.querySelector('.chart-dot');
+    if (cross) cross.hidden = true;
+    if (dot) dot.hidden = true;
+    shownIn = null;
+  }
+
+  document.addEventListener('mousemove', ev => {
+    const wrap = ev.target instanceof Element
+      ? ev.target.closest('.chart-wrap[data-chart]') : null;
+    const series = wrap ? metricsSeries[wrap.dataset.chart] : null;
+    const plot = wrap ? wrap.querySelector('.chart-plot') : null;
+    if (!series || !plot || !series.values.length) { hide(); return; }
+    if (shownIn && shownIn !== wrap) hide();
+    shownIn = wrap;
+
+    const r = plot.getBoundingClientRect();
+    const inset = r.width * (CHART_PAD / CHART_W);
+    const span = r.width - inset * 2;
+    const n = series.values.length;
+    let i = n === 1 ? 0
+      : Math.round(((ev.clientX - r.left - inset) / (span || 1)) * (n - 1));
+    i = Math.max(0, Math.min(n - 1, i));
+    const x = inset + (n === 1 ? span / 2 : (i / (n - 1)) * span);
+    const y = (CHART_PAD + (1 - series.values[i] / series.max) * (CHART_H - CHART_PAD * 2))
+      / CHART_H * r.height;
+
+    const cross = wrap.querySelector('.chart-cross');
+    const dot = wrap.querySelector('.chart-dot');
+    if (cross) { cross.hidden = false; cross.style.left = x.toFixed(1) + 'px'; }
+    if (dot) {
+      dot.hidden = false;
+      dot.style.left = x.toFixed(1) + 'px';
+      dot.style.top = y.toFixed(1) + 'px';
+    }
+    tip.innerHTML = `<span class="tip-when">${escapeHtml(metricsTipWhen(series.times[i]))}</span>`
+      + `${escapeHtml(series.label)}<b>${escapeHtml(series.fmt(series.values[i]))}</b>`;
+    tip.hidden = false;
+    // Flip to the left of the cursor near the right edge, so the readout
+    // never hangs off the window where it cannot be read.
+    const w = tip.offsetWidth;
+    const px = ev.clientX + 14 + w > window.innerWidth ? ev.clientX - 14 - w : ev.clientX + 14;
+    tip.style.left = Math.max(4, px) + 'px';
+    tip.style.top = Math.max(4, ev.clientY - tip.offsetHeight - 10) + 'px';
+  });
+  document.addEventListener('mouseleave', hide);
+  window.addEventListener('scroll', hide, true);
+}
+
+function wireMetricsControls() {
+  if (wireMetricsControls.bound) return;
+  wireMetricsControls.bound = true;
+  document.addEventListener('change', ev => {
+    const sel = ev.target instanceof Element
+      ? ev.target.closest('.card-select[data-peak]') : null;
+    if (!sel) return;
+    metricsPeakMode[sel.dataset.peak] = sel.value;
+    if (selectedVmId) renderMetricsTab(selectedVmId, metricsRange);
+  });
 }
 
 function wireResourceHistory(vmId) {

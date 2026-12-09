@@ -31,6 +31,13 @@ METRIC_RETENTION_DAYS = 8  # a bit more than the longest raw-backed UI range
 # wide can actually show -- more points would be invisible detail paid for
 # in bytes over the wire.
 RANGE_SPECS = {
+    # The short end is bounded by the agent, not by us: it pushes every
+    # thirty seconds, so a bucket narrower than that is an empty bucket.
+    # 5m is the shortest range where every bucket holds a sample, which is
+    # why there is no 1m -- two points is a line segment, not a chart.
+    "5m": (timedelta(minutes=5), 10, None),  # 30-sec buckets, 1 sample each
+    "10m": (timedelta(minutes=10), 20, None),  # 30-sec buckets
+    "30m": (timedelta(minutes=30), 30, None),  # 1-min buckets
     "1h": (timedelta(hours=1), 12, None),    # 5-min buckets
     "24h": (timedelta(hours=24), 24, None),  # 1-hour buckets
     "7d": (timedelta(days=7), 28, None),     # 6-hour buckets

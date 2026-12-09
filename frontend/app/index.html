@@ -902,6 +902,7 @@
   .tab[data-tab="docker"]{ --tint:#0ea5e9; }
   .tab[data-tab="logpaths"]{ --tint:#8b5cf6; }
   .tab[data-tab="systemd"]{ --tint:#f59e0b; }
+  .tab[data-tab="metrics"]{ --tint:#10b981; }
   .tab[data-tab="urls"]{ --tint:#6366f1; }
   .tab[data-tab="logs"]{ --tint:#14b8a6; }
   .tab[data-tab="alerts"]{ --tint:#ef4444; }
@@ -964,6 +965,24 @@
   }
   .trend-svg{ flex:1; min-width:0; height:60px; }
   .chart-stats{ display:flex; gap:14px; margin-top:9px; font-family:var(--mono); font-size:10px; color:var(--muted); flex-wrap:wrap; }
+  /* Filesystems get a wider column than the scalar metrics: a mount path
+     is long, and wrapping "/var/lib/docker/overlay2" mid-path to fit three
+     across makes it unreadable. */
+  .disk-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:18px; }
+  @media (max-width:1100px){ .disk-grid{ grid-template-columns:minmax(0,1fr); } }
+  .disk-mount{
+    font-family:var(--mono); font-size:12px; font-weight:600;
+    overflow-wrap:anywhere;
+  }
+  .metric-sub{ font-family:var(--mono); font-size:10px; color:var(--muted); margin-top:2px; }
+  /* A single number with nothing to plot -- uptime, and the I/O rates
+     under each disk. Same card, no chart. */
+  .stat-card-value{ font-family:var(--mono); font-size:19px; font-weight:650; margin-top:6px; }
+  .metrics-note{
+    border:1px solid var(--border); border-radius:var(--r-lg);
+    padding:12px 14px; margin-bottom:16px; color:var(--muted); font-size:12px;
+    background:var(--raised);
+  }
   .chart-stats b{ color:var(--text); font-weight:600; }
   .meter{ height:6px; border-radius:99px; background:var(--divider); overflow:hidden; }
   .meter div{ height:100%; border-radius:99px; }
@@ -1619,6 +1638,7 @@
               <button class="tab" data-tab="docker"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7.5 12 2.5 3 7.5v9l9 5 9-5z"/><path d="M3 7.5l9 5 9-5"/><path d="M12 12.5v9"/><path d="M7.5 5l9 5"/></svg></span> Docker</button>
               <button class="tab" data-tab="logpaths"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2.5H7A2 2 0 0 0 5 4.5v15a2 2 0 0 0 2 2h4"/><path d="M14 2.5V7h4.5"/><path d="M18.5 7 14 2.5"/><path d="M18.5 7v3"/><path d="M9 11h5"/><path d="M9 15h3"/><path d="M19.4 13.6a1.5 1.5 0 0 1 2.1 2.1L16.5 20.7l-3 .8.8-3z"/></svg></span> Custom logs</button>
               <button class="tab" data-tab="systemd"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span> Systemd</button>
+              <button class="tab" data-tab="metrics"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 13h4l2.5-7 4 14 2.5-7h6"/></svg></span> Metrics</button>
               <button class="tab" data-tab="urls"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5a14.5 14.5 0 0 1 0 19 14.5 14.5 0 0 1 0-19z"/></svg></span> URLs <span class="tab-count" id="tabUrlCount"></span></button>
               <button class="tab" data-tab="logs"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="m6.5 9.5 3 2.5-3 2.5"/><path d="M11.5 15h5"/><circle cx="18" cy="7.5" r="1.4" fill="#22c55e" stroke="none"/></svg></span> Live logs</button>
               <button class="tab" data-tab="alerts"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M19.5 2.5a6 6 0 0 1 2 4" /><path d="M4.5 2.5a6 6 0 0 0-2 4"/></svg></span> Alerts <span class="tab-count" id="tabAlertCount"></span></button>
@@ -1665,6 +1685,22 @@
               </div>
             </div>
 
+            <div class="tab-panel" data-panel="metrics" id="panelMetrics">
+              <div class="section-head">
+                <h4>System</h4>
+                <div class="seg" id="metricsRangePills">
+                  <button type="button" data-range="1h" aria-pressed="false">1h</button>
+                  <button type="button" data-range="24h" aria-pressed="true">24h</button>
+                  <button type="button" data-range="7d" aria-pressed="false">7d</button>
+                  <button type="button" data-range="30d" aria-pressed="false">30d</button>
+                  <button type="button" data-range="90d" aria-pressed="false">90d</button>
+                </div>
+              </div>
+              <div id="metricsNote"></div>
+              <div class="metric-grid" id="metricsSystemGrid"><div class="cell-sub">Loading\u2026</div></div>
+              <div class="section-head"><h4>Filesystems</h4><span class="help" id="metricsDiskNote"></span></div>
+              <div class="disk-grid" id="metricsDiskGrid"></div>
+            </div>
             <div class="tab-panel" data-panel="urls" id="panelUrls"></div>
 
             <div class="tab-panel" data-panel="logs">
@@ -3291,6 +3327,11 @@ function renderDetail(id) {
   });
 
   wireResourceHistory(id);
+  // The Metrics tab's panel is rebuilt with the rest of the detail view, so
+  // its pills need re-binding here too. It fetches on wiring rather than on
+  // first click: the tab is one of several, and someone who opens it wants to
+  // read it, not wait for it.
+  wireMetricsTab(id);
 
   // Reset the form between VMs so an edit left open on one does not reappear
   // over another VM's monitors.
@@ -6052,6 +6093,221 @@ async function renderResourceHistory(vmId, range) {
         ${sparse}
       </div>`;
   }).join('');
+}
+
+/* ---------------------------------------------------------------- Metrics
+   A chart for a series that is not a percentage: bytes per second, load
+   average. historyChartBlock pins its scale to 0-100 on purpose, because
+   percentages are comparable between cards and auto-scaling would make a
+   one-percent wobble look like a crisis. Rates have no such ceiling, so
+   these scale to the data -- and say what the top of the axis means,
+   since without that a rate chart is just a shape. */
+function rateChartBlock(values, fmt, axisFmt) {
+  const label = axisFmt || fmt;
+  const W = 280, H = 64, PAD = 4;
+  const peak = Math.max(...values, 0);
+  // A flat-zero series still needs a scale, or every point lands on the
+  // baseline and the card looks broken rather than quiet.
+  const max = peak > 0 ? peak * 1.15 : 1;
+  const xy = (i, v) => ({
+    x: PAD + (i / Math.max(values.length - 1, 1)) * (W - PAD * 2),
+    y: PAD + (1 - v / max) * (H - PAD * 2),
+  });
+  const pts = values.map((v, i) => xy(i, v));
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i], p1 = pts[i + 1];
+    const mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2;
+    d += ` Q ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+  }
+  d += ` L ${pts[pts.length - 1].x.toFixed(1)} ${pts[pts.length - 1].y.toFixed(1)}`;
+  const area = d + ` L ${pts[pts.length - 1].x.toFixed(1)} ${H - PAD} L ${pts[0].x.toFixed(1)} ${H - PAD} Z`;
+  const last = pts[pts.length - 1];
+  const gridLines = [0, 0.5, 1].map(f =>
+    `<line x1="${PAD}" y1="${(PAD + (1 - f) * (H - PAD * 2)).toFixed(1)}" x2="${W - PAD}" y2="${(PAD + (1 - f) * (H - PAD * 2)).toFixed(1)}" stroke="var(--divider)" stroke-width="1"/>`
+  ).join('');
+  const gid = 'rg' + Math.random().toString(36).slice(2, 8);
+  return `
+    <div class="chart-wrap">
+      <div class="chart-axis"><span>${escapeHtml(label(max))}</span><span>${escapeHtml(label(max / 2))}</span><span>0</span></div>
+      <svg class="trend-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-hidden="true">
+        <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--accent)" stop-opacity=".26"/>
+          <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+        </linearGradient></defs>
+        ${gridLines}
+        <path d="${area}" fill="url(#${gid})" stroke="none"/>
+        <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+        <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="2.4" fill="var(--accent)"/>
+      </svg>
+    </div>`;
+}
+
+function formatRate(bytesPerSecond) {
+  return formatBytes(bytesPerSecond) + '/s';
+}
+
+/* The same number for a 26px gutter: magnitude only, no unit. "1.6M"
+   beside a chart headed "911 KB/s" is unambiguous, and "839 KB/s" there
+   wraps onto two lines and stops lining up with the gridline it labels. */
+function compactRate(bytesPerSecond) {
+  const n = bytesPerSecond || 0;
+  if (n >= 1024 * 1024 * 1024) return (n / (1024 * 1024 * 1024)).toFixed(1) + 'G';
+  if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + 'M';
+  if (n >= 1024) return Math.round(n / 1024) + 'K';
+  return String(Math.round(n));
+}
+
+function formatUptime(seconds) {
+  if (seconds === null || seconds === undefined) return '\u2014';
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor((seconds % 86400) / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+}
+
+/* The scalar cards. Percentages share the fixed 0-100 scale so they can be
+   compared at a glance; rates get their own. A metric the agent never sent
+   is left out entirely rather than drawn empty -- six blank cards tell the
+   reader the page is broken, and the note above the grid tells them the
+   truth instead. */
+const METRICS_SCALARS = [
+  { key: 'cpu_percent', label: 'CPU', kind: 'percent' },
+  { key: 'mem_percent', label: 'Memory', kind: 'percent' },
+  { key: 'swap_percent', label: 'Swap', kind: 'percent' },
+  { key: 'load_avg_1', label: 'Load (1m)', kind: 'rate',
+    fmt: v => v.toFixed(2), axisFmt: v => v.toFixed(1) },
+  { key: 'net_in_bps', label: 'Network in', kind: 'rate',
+    fmt: formatRate, axisFmt: compactRate },
+  { key: 'net_out_bps', label: 'Network out', kind: 'rate',
+    fmt: formatRate, axisFmt: compactRate },
+];
+
+let metricsRange = '24h';
+
+function metricsScalarCard(metric, points) {
+  const vals = points.map(p => p[metric.key]).filter(v => v !== null && v !== undefined);
+  if (vals.length === 0) return '';
+  const current = vals[vals.length - 1];
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const show = metric.kind === 'percent' ? (v => v.toFixed(1) + '%') : metric.fmt;
+  // Peak matters more the wider the range: on a ninety-day chart each point
+  // is a three-day average, and the spike that caused the outage is only
+  // visible because the rollup kept the maximum alongside the mean.
+  const maxKey = { cpu_percent: 'cpu_max', mem_percent: 'mem_max' }[metric.key];
+  const peaks = maxKey ? points.map(p => p[maxKey]).filter(v => v !== null && v !== undefined) : [];
+  const peak = peaks.length ? Math.max(...peaks) : max;
+  const tone = metric.kind === 'percent'
+    ? (current >= 85 ? 's-crit' : current >= 65 ? 's-warn' : 's-ok') : '';
+  const chart = metric.kind === 'percent'
+    ? historyChartBlock(vals) : rateChartBlock(vals, metric.fmt, metric.axisFmt);
+  return `
+    <div class="metric-card">
+      <div class="metric-card-top"><span class="k">${metric.label}</span><span class="v ${tone}">${escapeHtml(show(current))}</span></div>
+      ${chart}
+      <div class="chart-stats">
+        <span>Min <b>${escapeHtml(show(min))}</b></span>
+        <span>Avg <b>${escapeHtml(show(avg))}</b></span>
+        <span>${maxKey ? 'Peak' : 'Max'} <b>${escapeHtml(show(peak))}</b></span>
+      </div>
+    </div>`;
+}
+
+function metricsDiskCard(series, latestByMount) {
+  const vals = series.points.map(p => p.usage_percent).filter(v => v !== null && v !== undefined);
+  const now = latestByMount[series.mount];
+  const current = now && now.usage_percent !== null && now.usage_percent !== undefined
+    ? now.usage_percent : (vals.length ? vals[vals.length - 1] : null);
+  if (current === null) return '';
+  const tone = current >= 85 ? 's-crit' : current >= 65 ? 's-warn' : 's-ok';
+  const fillClass = current >= 85 ? 'fill-crit' : current >= 65 ? 'fill-warn' : 'fill-ok';
+  const peaks = series.points.map(p => p.usage_max).filter(v => v !== null && v !== undefined);
+  const peak = peaks.length ? Math.max(...peaks) : (vals.length ? Math.max(...vals) : current);
+  const size = now && now.total_bytes
+    ? `${formatBytes(now.free_bytes)} free of ${formatBytes(now.total_bytes)}` : '';
+  const io = now && (now.read_bps !== null || now.write_bps !== null)
+    ? `<span>Read <b>${escapeHtml(formatRate(now.read_bps || 0))}</b></span>`
+      + `<span>Write <b>${escapeHtml(formatRate(now.write_bps || 0))}</b></span>` : '';
+  return `
+    <div class="metric-card">
+      <div class="metric-card-top">
+        <span class="disk-mount">${escapeHtml(series.mount)}</span>
+        <span class="v ${tone}">${current.toFixed(1)}%</span>
+      </div>
+      ${size ? `<div class="metric-sub">${escapeHtml(size)}</div>` : ''}
+      ${vals.length ? historyChartBlock(vals) : '<div class="help" style="margin-top:8px">No history for this range yet.</div>'}
+      <div class="mount-row">
+        <span class="k">now</span>
+        <span class="meter"><div class="${fillClass}" style="width:${Math.min(current, 100)}%"></div></span>
+        <span class="n">${current.toFixed(1)}%</span>
+      </div>
+      <div class="chart-stats"><span>Peak <b>${peak.toFixed(1)}%</b></span>${io}</div>
+    </div>`;
+}
+
+async function renderMetricsTab(vmId, range) {
+  const grid = $('#metricsSystemGrid');
+  if (!grid) return;
+  let points, disks, latest;
+  try {
+    [points, disks, latest] = await Promise.all([
+      api('/vms/' + vmId + '/metrics?range=' + range),
+      api('/vms/' + vmId + '/disk-metrics?range=' + range),
+      api('/vms/' + vmId + '/disks'),
+    ]);
+  } catch (err) {
+    if (selectedVmId !== vmId) return;
+    grid.innerHTML = `<div class="help">Could not load metrics: ${escapeHtml(err.message)}</div>`;
+    $('#metricsDiskGrid').innerHTML = '';
+    return;
+  }
+  if (selectedVmId !== vmId) return;  // switched away mid-flight -- discard
+
+  const cards = METRICS_SCALARS.map(m => metricsScalarCard(m, points)).filter(Boolean);
+  grid.innerHTML = cards.length
+    ? cards.join('')
+    : '<div class="help">Nothing reported for this range.</div>';
+
+  // An agent that has not picked up the newer installer still sends the
+  // original three numbers, so the cards are not empty -- but swap, load,
+  // network and disks are all missing, and saying why beats leaving the
+  // reader to wonder what they did wrong.
+  const hasFuller = points.some(p =>
+    p.net_in_bps !== null || p.load_avg_1 !== null || p.swap_percent !== null);
+  $('#metricsNote').innerHTML = (!hasFuller && points.length)
+    ? '<div class="metrics-note">This VM is reporting CPU, memory and root-disk only. '
+      + 'Swap, load, network and per-filesystem figures appear once its agent picks up '
+      + 'the current installer, which it checks for on its own.</div>'
+    : '';
+
+  const latestByMount = {};
+  (latest || []).forEach(d => { latestByMount[d.mount] = d; });
+  const diskCards = (disks || []).map(s => metricsDiskCard(s, latestByMount)).filter(Boolean);
+  $('#metricsDiskGrid').innerHTML = diskCards.join('');
+  $('#metricsDiskNote').textContent = diskCards.length
+    ? `${diskCards.length} mounted ${diskCards.length === 1 ? 'filesystem' : 'filesystems'}, fullest first`
+    : 'No filesystems reported yet.';
+
+  const uptime = [...points].reverse().find(p => p.uptime_seconds !== null
+    && p.uptime_seconds !== undefined);
+  if (uptime) {
+    $('#metricsDiskNote').textContent += ` \u00b7 up ${formatUptime(uptime.uptime_seconds)}`;
+  }
+}
+
+function wireMetricsTab(vmId) {
+  document.querySelectorAll('#metricsRangePills button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#metricsRangePills button').forEach(b =>
+        b.setAttribute('aria-pressed', String(b === btn)));
+      metricsRange = btn.dataset.range;
+      renderMetricsTab(vmId, metricsRange);
+    });
+  });
+  renderMetricsTab(vmId, metricsRange);
 }
 
 function wireResourceHistory(vmId) {

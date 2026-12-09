@@ -5481,6 +5481,55 @@ function monitorNeedsAttention(mon) {
   return Math.floor((parseServerDate(mon.cert_expires_at) - Date.now()) / 86400000) <= 30;
 }
 
+let urlSort = { key: null, dir: 'asc' };
+
+/* Status and certificate sort by urgency, not alphabetically. On a page
+   whose whole job is "is anything broken", a Status column that puts
+   "down" between "0 ms" and "paused" because d comes after p is sorting
+   the letters rather than the meaning. Ascending therefore means worst
+   first, which is also what someone clicking that header is asking for. */
+const MON_STATUS_RANK = mon => !mon.enabled ? 4
+  : mon.last_status === 'down' ? 0
+  : mon.last_status === 'slow' ? 1
+  : mon.last_status === 'up' ? 3 : 2;   // anything else is pending
+
+/* Days until the certificate expires, with a broken one ahead of every
+   number -- a cert that failed to validate is more urgent than one with
+   a day left. No certificate information at all stays empty, so it sorts
+   last in both directions like every other missing value. */
+const MON_CERT_RANK = mon => mon.cert_error ? -1
+  : mon.cert_expires_at
+    ? Math.floor((parseServerDate(mon.cert_expires_at) - Date.now()) / 86400000)
+    : null;
+
+const monAccessors = {
+  name: mon => mon.name,
+  vm: mon => mon.vm_name,
+  from: mon => mon.check_from,
+  status: MON_STATUS_RANK,
+  code: mon => mon.last_code,
+  response: mon => mon.last_response_ms,
+  cert: MON_CERT_RANK,
+  uptime: mon => mon.uptime_7d,
+  checked: mon => mon.last_checked_at
+    ? parseServerDate(mon.last_checked_at).getTime() : null,
+};
+
+// Delegated, because the table is rebuilt on every render -- binding to
+// the headers themselves would stack a fresh listener on each one each
+// time. Same reason as the S3 table above.
+$('#allUrlsBody').addEventListener('click', e => {
+  const th = e.target.closest('[data-sort-key]');
+  if (!th) return;
+  if (urlSort.key === th.dataset.sortKey) {
+    urlSort.dir = urlSort.dir === 'asc' ? 'desc' : 'asc';
+  } else {
+    urlSort.key = th.dataset.sortKey;
+    urlSort.dir = 'asc';
+  }
+  renderAllUrlMonitors();
+});
+
 async function loadAllUrlMonitors() {
   try {
     allMonitors = await api('/url-monitors');
@@ -5499,7 +5548,8 @@ function renderAllUrlMonitors() {
     ? `${allMonitors.length} monitor${allMonitors.length === 1 ? '' : 's'} · ${down} down · ${attention} needing attention`
     : 'No monitors configured yet';
 
-  const list = urlScope === 'problem' ? allMonitors.filter(monitorNeedsAttention) : allMonitors;
+  const filtered = urlScope === 'problem' ? allMonitors.filter(monitorNeedsAttention) : allMonitors;
+  const list = sortList(filtered, urlSort, monAccessors);
   if (list.length === 0) {
     $('#allUrlsBody').innerHTML = `<div class="empty-state">${allMonitors.length === 0
       ? 'No URL monitors yet — add one here, or from a VM\'s URLs tab.'
@@ -5510,8 +5560,15 @@ function renderAllUrlMonitors() {
   $('#allUrlsBody').innerHTML = `
     <div class="table-scroll"><table>
       <thead><tr>
-        <th>Name · URL</th><th>VM</th><th>From</th><th>Status</th><th>Code</th>
-        <th>Response</th><th>Certificate</th><th>7-day uptime</th><th>Last check</th>
+        <th class="sortable-th" data-sort-key="name">Name · URL<span class="sort-arrow">&#8645;</span></th>
+        <th class="sortable-th" data-sort-key="vm">VM<span class="sort-arrow">&#8645;</span></th>
+        <th class="sortable-th" data-sort-key="from">From<span class="sort-arrow">&#8645;</span></th>
+        <th class="sortable-th" data-sort-key="status">Status<span class="sort-arrow">&#8645;</span></th>
+        <th class="sortable-th" data-sort-key="code">Code<span class="sort-arrow">&#8645;</span></th>
+        <th class="sortable-th" data-sort-key="response">Response<span class="sort-arrow">&#8645;</span></th>
+        <th class="sortable-th" data-sort-key="cert">Certificate<span class="sort-arrow">&#8645;</span></th>
+        <th class="sortable-th" data-sort-key="uptime">7-day uptime<span class="sort-arrow">&#8645;</span></th>
+        <th class="sortable-th" data-sort-key="checked">Last check<span class="sort-arrow">&#8645;</span></th>
         <th><span class="visually-hidden">Actions</span></th>
       </tr></thead>
       <tbody>${list.map(mon => `
@@ -5541,6 +5598,7 @@ function renderAllUrlMonitors() {
             <button class="btn small" data-delete-url="${mon.id}">Delete</button>` : ''}</td>
         </tr>`).join('')}</tbody>
     </table></div>`;
+  updateSortIndicators('#allUrlsBody table', urlSort);
 
   $('#allUrlsBody').querySelectorAll('[data-edit-url]').forEach(btn => {
     btn.addEventListener('click', () =>

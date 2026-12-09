@@ -1,4 +1,5 @@
 import asyncio
+import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,6 +13,7 @@ from .database import SessionLocal
 from .logfolders import ScanUnavailable, apply_scan, folders_for_sync, scan_folder
 from .streams import agent_sockets
 from .metrics import prune_old_metric_samples
+from .rollups import ROLLUP_INTERVAL_SECONDS, build_rollups, prune_rollups
 from .notifications import alert_summary, send_alert_notification
 from .recipients import recipients_for_vm
 from .routers import (
@@ -22,6 +24,11 @@ from .routers import (
 )
 from .settings_store import smtp_config
 from .seed import seed
+
+# The background loops are the only code here with nobody to return an
+# error to, so a failure in one has to be written down or it is simply
+# lost.
+logger = logging.getLogger(__name__)
 
 # Schema is owned by Alembic (see alembic/), applied via `alembic upgrade
 # head` in the container entrypoint before this app starts — not by
@@ -90,6 +97,28 @@ async def _offline_sweep_loop():
                     )
         except Exception:
             pass
+        finally:
+            db.close()
+
+
+async def _rollup_loop():
+    """Summarise finished buckets into the coarser tiers, and drop tiers
+    past their retention.
+
+    Its own task rather than a passenger on the offline sweep: that loop
+    swallows exceptions, so a failure here would silently cost that tick
+    its alert e-mails too. Nothing reads these tables yet -- the charts
+    still read raw samples -- so the worst a failure here can do today is
+    leave a gap in history that the next pass re-covers anyway.
+    """
+    while True:
+        await asyncio.sleep(ROLLUP_INTERVAL_SECONDS)
+        db = SessionLocal()
+        try:
+            await asyncio.to_thread(build_rollups, db)
+            await asyncio.to_thread(prune_rollups, db)
+        except Exception:
+            logger.exception("rollup pass failed")
         finally:
             db.close()
 
@@ -163,6 +192,7 @@ async def on_startup():
     asyncio.create_task(_offline_sweep_loop())
     asyncio.create_task(_url_check_loop())
     asyncio.create_task(_folder_sync_loop())
+    asyncio.create_task(_rollup_loop())
 
 
 @app.exception_handler(DataError)

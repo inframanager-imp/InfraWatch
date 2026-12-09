@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import (Boolean, Column, DateTime, Float, ForeignKey, Index, Integer,
-                        String, Text, UniqueConstraint, text)
+from sqlalchemy import (BigInteger, Boolean, Column, DateTime, Float, ForeignKey,
+                        Index, Integer, String, Text, UniqueConstraint, text)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
@@ -63,6 +63,9 @@ class VM(Base):
     resource_settings = relationship("ResourceSetting", back_populates="vm", cascade="all, delete-orphan")
     alerts = relationship("Alert", back_populates="vm", cascade="all, delete-orphan")
     metric_samples = relationship("MetricSample", back_populates="vm", cascade="all, delete-orphan")
+    disk_samples = relationship("DiskSample", back_populates="vm", cascade="all, delete-orphan")
+    metric_rollups = relationship("MetricRollup", back_populates="vm", cascade="all, delete-orphan")
+    disk_rollups = relationship("DiskRollup", back_populates="vm", cascade="all, delete-orphan")
     alert_groups = relationship("VMAlertGroup", back_populates="vm", cascade="all, delete-orphan")
     url_monitors = relationship("UrlMonitor", back_populates="vm", cascade="all, delete-orphan")
 
@@ -207,8 +210,119 @@ class MetricSample(Base):
     cpu_percent = Column(Float, nullable=True)
     mem_percent = Column(Float, nullable=True)
     disk_percent = Column(Float, nullable=True)
+    # Added for the fuller metric set. Nullable because an agent that has
+    # not self-updated yet sends none of them, and its charts must keep
+    # working rather than start reporting zero.
+    swap_percent = Column(Float, nullable=True)
+    load_avg_1 = Column(Float, nullable=True)
+    net_in_bps = Column(Float, nullable=True)   # bytes/sec, agent-side delta
+    net_out_bps = Column(Float, nullable=True)
+    uptime_seconds = Column(BigInteger, nullable=True)
 
     vm = relationship("VM", back_populates="metric_samples")
+
+
+class DiskSample(Base):
+    """One row per mounted filesystem per heartbeat.
+
+    A table rather than a JSON blob hanging off MetricSample. The blob is
+    cheaper to write and answers "show me this VM's disks" just as well,
+    but it cannot answer "which VMs have a disk over ninety percent"
+    without reading every row of every VM -- and that is the question a
+    monitoring tool exists to answer. Rows are narrow and the index earns
+    its keep immediately.
+
+    mount is the path as the agent sees it: "/" or "/var" on Linux, a drive
+    letter such as "C:" on Windows.
+    """
+    __tablename__ = "disk_samples"
+
+    id = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
+    vm_id = Column(UUID(as_uuid=False), ForeignKey("vms.id"), nullable=False)
+    mount = Column(String, nullable=False)
+    recorded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    usage_percent = Column(Float, nullable=True)
+    total_bytes = Column(BigInteger, nullable=True)
+    free_bytes = Column(BigInteger, nullable=True)
+    read_bps = Column(Float, nullable=True)   # bytes/sec, agent-side delta
+    write_bps = Column(Float, nullable=True)
+
+    vm = relationship("VM", back_populates="disk_samples")
+
+    __table_args__ = (
+        # How the charts read it: one VM's disks over a window.
+        Index("ix_disk_samples_vm_recorded", "vm_id", "recorded_at"),
+        # And how a single disk's own series is read.
+        Index("ix_disk_samples_vm_mount_recorded", "vm_id", "mount", "recorded_at"),
+    )
+
+
+class MetricRollup(Base):
+    """A tier of pre-averaged scalar metrics.
+
+    Kept apart from metric_samples rather than marked with a tier column on
+    it, so that no existing query can average a raw sample together with a
+    summary of a thousand of them by forgetting a filter. The raw table goes
+    on meaning exactly what it meant before this table existed.
+
+    Each row also carries max alongside avg: averaging a day down to one
+    number hides the spike that is the only reason anyone looks at a
+    hundred-and-twenty-day chart.
+    """
+    __tablename__ = "metric_rollups"
+
+    id = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
+    vm_id = Column(UUID(as_uuid=False), ForeignKey("vms.id"), nullable=False)
+    tier = Column(String, nullable=False)          # "10m" | "1h" | "6h"
+    bucket_start = Column(DateTime, nullable=False)
+    sample_count = Column(Integer, nullable=False, default=0)
+
+    cpu_avg = Column(Float, nullable=True)
+    cpu_max = Column(Float, nullable=True)
+    mem_avg = Column(Float, nullable=True)
+    mem_max = Column(Float, nullable=True)
+    disk_avg = Column(Float, nullable=True)
+    disk_max = Column(Float, nullable=True)
+    swap_avg = Column(Float, nullable=True)
+    load_avg_1_avg = Column(Float, nullable=True)
+    net_in_avg = Column(Float, nullable=True)
+    net_out_avg = Column(Float, nullable=True)
+    uptime_max = Column(BigInteger, nullable=True)
+
+    vm = relationship("VM", back_populates="metric_rollups")
+
+    __table_args__ = (
+        # The rollup job inserts with ON CONFLICT DO NOTHING against this,
+        # which is what makes re-running it over an overlapping window
+        # harmless -- and it is the index the chart reads by.
+        UniqueConstraint("vm_id", "tier", "bucket_start", name="uq_metric_rollup"),
+        Index("ix_metric_rollups_tier_bucket", "tier", "bucket_start"),
+    )
+
+
+class DiskRollup(Base):
+    """The same tiers, per mounted filesystem."""
+    __tablename__ = "disk_rollups"
+
+    id = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
+    vm_id = Column(UUID(as_uuid=False), ForeignKey("vms.id"), nullable=False)
+    mount = Column(String, nullable=False)
+    tier = Column(String, nullable=False)
+    bucket_start = Column(DateTime, nullable=False)
+    sample_count = Column(Integer, nullable=False, default=0)
+
+    usage_avg = Column(Float, nullable=True)
+    usage_max = Column(Float, nullable=True)
+    free_bytes_min = Column(BigInteger, nullable=True)
+    read_avg = Column(Float, nullable=True)
+    write_avg = Column(Float, nullable=True)
+
+    vm = relationship("VM", back_populates="disk_rollups")
+
+    __table_args__ = (
+        UniqueConstraint("vm_id", "mount", "tier", "bucket_start", name="uq_disk_rollup"),
+        Index("ix_disk_rollups_tier_bucket", "tier", "bucket_start"),
+    )
 
 
 class UserVMAccess(Base):

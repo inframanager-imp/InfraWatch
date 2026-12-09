@@ -250,6 +250,46 @@ class MetricPointOut(BaseModel):
     cpu_percent: Optional[float]
     mem_percent: Optional[float]
     disk_percent: Optional[float]
+    # Added with the fuller metric set. Given defaults so that adding them
+    # is a widening of the response and not a change of shape: a browser
+    # still holding the previous page keeps working across the deploy, and
+    # a VM whose agent has not self-updated simply reports nulls.
+    cpu_max: Optional[float] = None
+    mem_max: Optional[float] = None
+    disk_max: Optional[float] = None
+    swap_percent: Optional[float] = None
+    load_avg_1: Optional[float] = None
+    net_in_bps: Optional[float] = None
+    net_out_bps: Optional[float] = None
+    uptime_seconds: Optional[int] = None
+
+
+class DiskPointOut(BaseModel):
+    t: datetime
+    usage_percent: Optional[float] = None
+    usage_max: Optional[float] = None
+    free_bytes: Optional[int] = None
+    total_bytes: Optional[int] = None
+    read_bps: Optional[float] = None
+    write_bps: Optional[float] = None
+
+
+class DiskSeriesOut(BaseModel):
+    """One filesystem's history. Grouped by mount because that is how it
+    is drawn -- one chart per disk -- and a flat list would only mean the
+    frontend regrouping it."""
+    mount: str
+    points: list[DiskPointOut]
+
+
+class DiskLatestOut(BaseModel):
+    mount: str
+    usage_percent: Optional[float] = None
+    total_bytes: Optional[int] = None
+    free_bytes: Optional[int] = None
+    read_bps: Optional[float] = None
+    write_bps: Optional[float] = None
+    recorded_at: datetime
 
 
 class ResourceSettingBulkUpdate(BaseModel):

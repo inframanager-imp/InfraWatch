@@ -1,17 +1,21 @@
 """Rollup tiers: the thing that makes a hundred and twenty days affordable.
 
 A VM heartbeating every thirty seconds writes 2,880 rows a day. Keeping
-that raw for 120 days is 345,000 rows per VM, times every mounted disk --
+that raw for 90 days is 260,000 rows per VM, times every mounted disk --
 tens of millions on a modest fleet, to draw charts a few hundred pixels
 wide. So raw samples are summarised into progressively coarser tiers and
 then deleted, and each chart range reads the coarsest tier that still has
 more points than the chart has pixels.
 
-    tier   width    kept      a 120-day chart reads this one
+    tier   width    kept      a 90-day chart reads this one
     raw    30s      48h *
     10m    10 min   14 days
     1h     1 hour   60 days
-    6h     6 hours  120 days  <--
+    6h     6 hours  90 days  <--
+
+Ninety rather than the hundred and twenty first discussed: the user chose
+it, and nothing here depends on the number -- a tier's retention is one
+field, so changing it later costs a line and a deploy.
 
     * not yet: raw retention is still eight days and stays there until the
       charts read these tiers. See METRIC_RETENTION_DAYS in metrics.py.
@@ -20,7 +24,7 @@ Each tier is built from the one above it, not from raw, so the expensive
 scan happens once. Averaging an average is only honest if it is weighted,
 which is what sample_count is for; maxima need no weighting and stay exact,
 which is the point of keeping them -- a day averaged to a single number
-hides the spike that is the only reason anyone opens a 120-day chart.
+hides the spike that is the only reason anyone opens a 90-day chart.
 
 Written as INSERT ... SELECT so the rows never travel into Python, and as
 ON CONFLICT DO NOTHING so that re-running over a window already rolled up
@@ -51,7 +55,7 @@ class Tier:
 TIERS = [
     Tier("10m", timedelta(minutes=10), None, timedelta(days=14), 6),
     Tier("1h", timedelta(hours=1), "10m", timedelta(days=60), 3),
-    Tier("6h", timedelta(hours=6), "1h", timedelta(days=120), 2),
+    Tier("6h", timedelta(hours=6), "1h", timedelta(days=90), 2),
 ]
 
 # Bucket starts align to multiples of the width since the epoch rather than

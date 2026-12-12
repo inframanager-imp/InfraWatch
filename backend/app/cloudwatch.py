@@ -91,6 +91,7 @@ def forget(connection_id: str) -> None:
             _sessions.pop(key, None)
     _ecs_cache.pop(str(connection_id), None)
     _ecs_detail_cache.pop(str(connection_id), None)
+    _ecs_tasks_cache.pop(str(connection_id), None)
 
 
 def check_connection(connection) -> dict:
@@ -395,6 +396,7 @@ def _task_def_log_group(ecs, task_definition: str | None) -> str | None:
 # still not free, hence a cache rather than a live call per page view.
 _ECS_DETAIL_TTL = 30
 _ecs_detail_cache: dict[str, tuple[float, list[dict]]] = {}
+_ecs_tasks_cache: dict[str, tuple[float, list[dict]]] = {}
 
 
 def _ecs_revision(arn: str | None) -> int | None:
@@ -575,6 +577,53 @@ def describe_ecs_tasks(connection, cluster: str, service: str) -> list[dict]:
     # Running first; among stopped, most recently stopped first.
     rows.sort(key=lambda r: (r.get("lastStatus") != "RUNNING",
                              r.get("stoppedMins") if r.get("stoppedMins") is not None else 0))
+    return rows
+
+
+def describe_ecs_all_tasks(connection, force: bool = False) -> list[dict]:
+    """Every task across every service in the account, one flat list for the
+    single-page task table. Lists tasks per cluster (not per service) so it is
+    one pass, and takes each task's service from its `group` (service:NAME).
+    Running tasks first, then the most recently stopped (stopped capped per
+    cluster). Reuses the assumed-role session; raises CloudWatchError if ECS
+    cannot be read. force=True bypasses the 30s cache (the Refresh button)."""
+    key = str(connection.id)
+    now = time.monotonic()
+    cached = _ecs_tasks_cache.get(key)
+    if not force and cached and cached[0] > now:
+        return cached[1]
+
+    session = session_for(connection)               # may raise CloudWatchError
+    rows: list[dict] = []
+    try:
+        ecs = session.client("ecs", config=_CLIENT_CONFIG)
+        for cluster_page in ecs.get_paginator("list_clusters").paginate():
+            for cluster_arn in cluster_page.get("clusterArns", []):
+                run_arns: list[str] = []
+                for page in ecs.get_paginator("list_tasks").paginate(
+                        cluster=cluster_arn, desiredStatus="RUNNING"):
+                    run_arns.extend(page.get("taskArns", []))
+                stop_arns: list[str] = []
+                for page in ecs.get_paginator("list_tasks").paginate(
+                        cluster=cluster_arn, desiredStatus="STOPPED"):
+                    stop_arns.extend(page.get("taskArns", []))
+                    if len(stop_arns) >= 50:
+                        break
+                arns = run_arns + stop_arns[:50]
+                for chunk in (arns[i:i + 100] for i in range(0, len(arns), 100)):
+                    if not chunk:
+                        continue
+                    desc = ecs.describe_tasks(cluster=cluster_arn, tasks=chunk)
+                    for task in desc.get("tasks", []):
+                        row = _task_row(task)
+                        grp = task.get("group") or ""
+                        row["service"] = grp[len("service:"):] if grp.startswith("service:") else (grp or None)
+                        rows.append(row)
+    except (ClientError, BotoCoreError) as e:
+        raise CloudWatchError(_friendly(e)) from e
+    rows.sort(key=lambda r: ((r.get("service") or "").lower(), r.get("lastStatus") != "RUNNING",
+                             r.get("stoppedMins") if r.get("stoppedMins") is not None else 0))
+    _ecs_tasks_cache[key] = (now + _ECS_DETAIL_TTL, rows)
     return rows
 
 

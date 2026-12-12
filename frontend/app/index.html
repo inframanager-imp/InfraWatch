@@ -1104,6 +1104,13 @@
   .svc-table tbody tr:hover{ background:var(--raised); }
   .svc-table td.mono{ font-family:var(--mono); font-size:11.5px; font-variant-numeric:tabular-nums; }
   .svc-table td.reason{ max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .svc-toolbar-right{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .svc-table th.sortable{ cursor:pointer; user-select:none; }
+  .svc-table th.sortable:hover{ color:var(--text); }
+  .svc-table th .sort-arrow{ margin-left:5px; font-size:11px; opacity:.35; }
+  .svc-table th.sortable:hover .sort-arrow{ opacity:.7; }
+  .svc-table th.active{ color:var(--text); }
+  .svc-table th.active .sort-arrow{ opacity:1; color:var(--accent); }
   .group-list{ position:relative; max-height:calc(100vh - 300px); max-height:calc(100dvh - 300px); overflow-y:auto; }
   .lg-row{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:10px 14px;
     border:0; border-top:1px solid var(--divider); background:none; color:inherit; cursor:pointer; }
@@ -2009,18 +2016,20 @@
 
         <section class="panel" id="awsServicesPanel" style="display:none">
           <div class="panel-head">
-            <h2>ECS services</h2>
+            <h2>ECS tasks</h2>
             <span class="count" id="awsSvcCount"></span>
             <button class="btn small" id="awsSvcRefreshBtn" title="Re-read ECS from AWS instead of the cached listing" style="margin-left:auto">&#8635; Refresh</button>
           </div>
-          <div id="awsSvcEmpty" class="help" style="padding:16px">Pick an account to see its ECS services, task health, and the image each one is running.</div>
+          <div id="awsSvcEmpty" class="help" style="padding:16px">Pick an account to see every ECS task across its services — status, health, uptime and placement.</div>
           <div id="awsSvcBody" style="display:none">
             <div class="svc-toolbar">
               <div class="svc-summary" id="awsSvcSummary"></div>
-              <input class="input" id="awsSvcFilter" placeholder="Filter services" style="max-width:240px" />
+              <div class="svc-toolbar-right">
+                <label class="svc-more"><input type="checkbox" id="awsTaskMore"> More columns</label>
+                <input class="input" id="awsSvcFilter" placeholder="Filter tasks or service" style="max-width:220px" />
+              </div>
             </div>
-            <div class="svc-grid" id="awsSvcGrid"></div>
-            <div id="awsSvcTasks" style="display:none"></div>
+            <div id="awsAllTasksWrap"></div>
           </div>
         </section>
         </div>
@@ -5366,7 +5375,6 @@ function displayName(g) {
    via the same assumed role as the log reader; swap buildMockServices() for
    an `api('/aws-log-accounts/' + id + '/ecs-services')` call then. */
 let awsMode = 'logs';
-let awsServices = [];
 
 document.querySelectorAll('#awsModeToggle [data-aws-mode]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -5432,7 +5440,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAwsDrop
 function applyAwsMode() {
   const services = awsMode === 'services';
   $('#awsPageSub').textContent = services
-    ? 'ECS service health — task counts, running image and last deploy, per account'
+    ? 'Every ECS task across all services — status, health, uptime and placement'
     : 'CloudWatch log groups, read with a role in each account';
   $('#awsLayout').classList.toggle('mode-services', services);
   $('#awsLayout').classList.toggle('mode-logs', !services);
@@ -5454,13 +5462,6 @@ function applyAwsMode() {
   syncAwsSelectorLabels();
 }
 
-function svcStatus(s) {
-  if (s.desired > 0 && s.running === 0) return { cls: 's-crit', pill: 'crit', label: 'Down' };
-  if (s.deployState === 'IN_PROGRESS' || s.pending > 0) return { cls: 's-warn', pill: 'pending', label: 'Deploying' };
-  if (s.running < s.desired) return { cls: 's-warn', pill: 'warn', label: 'Degraded' };
-  return { cls: '', pill: 'ok', label: 'Steady' };
-}
-
 function agoText(mins) {
   if (mins < 60) return mins + 'm ago';
   if (mins < 60 * 24) return Math.round(mins / 60) + 'h ago';
@@ -5477,39 +5478,9 @@ function uptimeText(mins) {
   return 'up ' + d + 'd' + (h ? ' ' + h + 'h' : '');
 }
 
-async function loadAwsServices(id, fresh) {
-  closeAwsTasks();                                  // leave any drill-down
-  $('#awsSvcEmpty').style.display = 'none';
-  $('#awsSvcBody').style.display = 'block';
-  $('#awsSvcSummary').innerHTML = '';
-  $('#awsSvcCount').textContent = '';
-  const btn = $('#awsSvcRefreshBtn'); if (btn) btn.disabled = true;
-  $('#awsSvcGrid').innerHTML = '<div class="help" style="padding:8px 2px">Loading ECS services…</div>';
-  try {
-    const services = await api('/aws-log-accounts/' + id + '/ecs-services' + (fresh ? '?fresh=1' : ''));
-    if (awsSelectedAccount !== id || awsMode !== 'services') return;   // selection moved on
-    awsServices = services;
-    if (!services.length) {
-      $('#awsSvcGrid').innerHTML = '<div class="help" style="padding:8px 2px">No ECS services found in this account.</div>';
-      $('#awsSvcCount').textContent = '0';
-      return;
-    }
-    renderAwsServices();
-  } catch (err) {
-    if (awsSelectedAccount !== id) return;
-    awsServices = [];
-    // Most likely the role can't read ECS yet -- show why, don't blow up.
-    $('#awsSvcGrid').innerHTML = '<div class="help" style="padding:8px 2px">'
-      + escapeHtml(err.message || 'Could not load ECS services.') + '</div>';
-    $('#awsSvcCount').textContent = '';
-  } finally {
-    const b = $('#awsSvcRefreshBtn'); if (b) b.disabled = false;
-  }
-}
-
-// ---- Per-service task drill-down ----
+// ---- Flat task table: every task across every service, one page ----
 let awsTasks = [];
-let awsTaskView = null;   // { cluster, service } while drilled in
+let awsSort = { key: 'service', dir: 1 };   // dir: 1 asc, -1 desc
 
 function taskStatusPill(s) {
   const m = { RUNNING: 'ok', PENDING: 'pending', STOPPED: 'crit',
@@ -5526,150 +5497,140 @@ function fmtCpuMem(cpu, mem) {
   return escapeHtml((cpu || '?') + ' / ' + (mem || '?'));
 }
 
-async function openAwsTasks(cluster, service) {
-  awsTaskView = { cluster, service };
-  $('#awsSvcGrid').style.display = 'none';
-  const tb = document.querySelector('#awsSvcBody .svc-toolbar'); if (tb) tb.style.display = 'none';
-  const box = $('#awsSvcTasks');
-  box.style.display = 'block';
-  box.innerHTML = `
-    <div class="svc-tasks-head">
-      <button class="btn small" id="awsTasksBack">&#8592; Services</button>
-      <h3>${escapeHtml(service)}</h3>
-      <label class="svc-more"><input type="checkbox" id="awsTaskMore"> More columns</label>
-      <button class="btn small" id="awsTasksRefresh" title="Re-read tasks from AWS" style="margin-left:auto">&#8635; Refresh</button>
-    </div>
-    <div id="awsTaskTableWrap"></div>`;
-  await loadAwsTasks();
-}
+// Each column: how to sort it (val) and how to draw its cell (cell).
+const TASK_COLS = [
+  { key: 'service',      label: 'Service',   val: t => (t.service || '').toLowerCase(),
+    cell: t => `<td>${t.service ? escapeHtml(t.service) : '&mdash;'}</td>` },
+  { key: 'taskId',       label: 'Task',      val: t => (t.taskId || '').toLowerCase(),
+    cell: t => `<td class="mono" title="${escapeHtml(t.taskId || '')}">${escapeHtml((t.taskId || '').slice(0, 12))}</td>` },
+  { key: 'lastStatus',   label: 'Status',    val: t => t.lastStatus || '',
+    cell: t => `<td>${taskStatusPill(t.lastStatus)}</td>` },
+  { key: 'healthStatus', label: 'Health',    val: t => t.healthStatus || '',
+    cell: t => `<td>${taskHealthPill(t.healthStatus)}</td>` },
+  { key: 'uptimeMins',   label: 'Uptime',    num: true, val: t => t.uptimeMins == null ? -1 : t.uptimeMins,
+    cell: t => `<td>${t.lastStatus === 'STOPPED' ? '&mdash;' : (t.uptimeMins == null ? '&mdash;' : uptimeText(t.uptimeMins))}</td>` },
+  { key: 'taskDefRev',   label: 'Task def',  num: true, val: t => t.taskDefRev == null ? -1 : t.taskDefRev,
+    cell: t => `<td class="mono">${t.taskDefRev == null ? '&mdash;' : 'rev ' + t.taskDefRev}</td>` },
+  { key: 'cpu',          label: 'CPU / Mem', num: true, val: t => parseInt(t.cpu, 10) || 0,
+    cell: t => `<td class="mono">${fmtCpuMem(t.cpu, t.memory)}</td>` },
+  { key: 'az',           label: 'AZ',        val: t => (t.az || '').toLowerCase(),
+    cell: t => `<td>${t.az ? escapeHtml(t.az) : '&mdash;'}</td>` },
+];
+const TASK_STOP_COLS = [
+  { key: 'stoppedMins',   label: 'Stopped', num: true, val: t => t.stoppedMins == null ? Infinity : t.stoppedMins,
+    cell: t => `<td>${t.stoppedMins == null ? '&mdash;' : agoText(t.stoppedMins)}</td>` },
+  { key: 'stoppedReason', label: 'Reason',  val: t => (t.stoppedReason || '').toLowerCase(),
+    cell: t => `<td class="reason" title="${escapeHtml(t.stoppedReason || '')}">${t.stoppedReason ? escapeHtml(t.stoppedReason) : '&mdash;'}</td>` },
+];
+const TASK_MORE_COLS = [
+  { key: 'privateIp',        label: 'Private IP', val: t => t.privateIp || '',
+    cell: t => `<td class="mono">${t.privateIp ? escapeHtml(t.privateIp) : '&mdash;'}</td>` },
+  { key: 'launchType',       label: 'Launch',     val: t => t.launchType || '',
+    cell: t => `<td>${t.launchType ? escapeHtml(t.launchType) : '&mdash;'}</td>` },
+  { key: 'capacityProvider', label: 'Capacity',   val: t => t.capacityProvider || '',
+    cell: t => `<td>${t.capacityProvider ? escapeHtml(t.capacityProvider) : '&mdash;'}</td>` },
+  { key: 'startedBy',        label: 'Started by', val: t => t.startedBy || '',
+    cell: t => `<td class="mono" title="${escapeHtml(t.startedBy || '')}">${t.startedBy ? escapeHtml(t.startedBy) : '&mdash;'}</td>` },
+];
 
-function closeAwsTasks() {
-  awsTaskView = null;
-  const box = $('#awsSvcTasks');
-  if (box) { box.style.display = 'none'; box.innerHTML = ''; }
-  const grid = $('#awsSvcGrid'); if (grid) grid.style.display = '';
-  const tb = document.querySelector('#awsSvcBody .svc-toolbar'); if (tb) tb.style.display = '';
-}
-
-async function loadAwsTasks() {
-  if (!awsTaskView || !awsSelectedAccount) return;
-  const { cluster, service } = awsTaskView;
-  const acct = awsSelectedAccount;
-  const wrap = $('#awsTaskTableWrap');
-  const rb = $('#awsTasksRefresh'); if (rb) rb.disabled = true;
-  if (wrap) wrap.innerHTML = '<div class="help" style="padding:10px 2px">Loading tasks…</div>';
-  try {
-    const tasks = await api('/aws-log-accounts/' + acct + '/ecs-services/tasks'
-      + '?cluster=' + encodeURIComponent(cluster) + '&service=' + encodeURIComponent(service));
-    // Bail if the user navigated away while we were loading.
-    if (!awsTaskView || awsTaskView.service !== service || awsSelectedAccount !== acct) return;
-    awsTasks = tasks;
-    renderAwsTasks();
-  } catch (err) {
-    if ($('#awsTaskTableWrap')) $('#awsTaskTableWrap').innerHTML =
-      '<div class="help" style="padding:10px 2px">' + escapeHtml(err.message || 'Could not load tasks.') + '</div>';
-  } finally {
-    const b = $('#awsTasksRefresh'); if (b) b.disabled = false;
-  }
-}
-
-function renderAwsTasks() {
-  const wrap = $('#awsTaskTableWrap');
-  if (!wrap) return;
-  if (!awsTasks.length) {
-    wrap.innerHTML = '<div class="help" style="padding:10px 2px">No tasks found for this service.</div>';
-    return;
-  }
+function activeTaskCols() {
   const more = $('#awsTaskMore') && $('#awsTaskMore').checked;
   const anyStopped = awsTasks.some(t => t.lastStatus === 'STOPPED');
-  const cols = ['Task', 'Status', 'Health', 'Uptime', 'Task def', 'CPU / Mem', 'AZ'];
-  if (anyStopped) cols.push('Stopped', 'Reason');
-  if (more) cols.push('Private IP', 'Launch', 'Capacity', 'Started by');
-  const head = cols.map(c => `<th>${c}</th>`).join('');
-  const body = awsTasks.map(t => {
-    const cells = [
-      `<td class="mono" title="${escapeHtml(t.taskId || '')}">${escapeHtml((t.taskId || '').slice(0, 12))}</td>`,
-      `<td>${taskStatusPill(t.lastStatus)}</td>`,
-      `<td>${taskHealthPill(t.healthStatus)}</td>`,
-      `<td>${t.lastStatus === 'STOPPED' ? '&mdash;' : (t.uptimeMins == null ? '&mdash;' : uptimeText(t.uptimeMins))}</td>`,
-      `<td class="mono">${t.taskDefRev == null ? '&mdash;' : 'rev ' + t.taskDefRev}</td>`,
-      `<td class="mono">${fmtCpuMem(t.cpu, t.memory)}</td>`,
-      `<td>${t.az ? escapeHtml(t.az) : '&mdash;'}</td>`,
-    ];
-    if (anyStopped) {
-      cells.push(`<td>${t.stoppedMins == null ? '&mdash;' : agoText(t.stoppedMins)}</td>`);
-      cells.push(`<td class="reason" title="${escapeHtml(t.stoppedReason || '')}">${t.stoppedReason ? escapeHtml(t.stoppedReason) : '&mdash;'}</td>`);
+  let cols = TASK_COLS.slice();
+  if (anyStopped) cols = cols.concat(TASK_STOP_COLS);       // only when something stopped
+  if (more) cols = cols.concat(TASK_MORE_COLS);
+  return cols;
+}
+
+async function loadAwsServices(id, fresh) {
+  $('#awsSvcEmpty').style.display = 'none';
+  $('#awsSvcBody').style.display = 'block';
+  $('#awsSvcSummary').innerHTML = '';
+  $('#awsSvcCount').textContent = '';
+  const btn = $('#awsSvcRefreshBtn'); if (btn) btn.disabled = true;
+  $('#awsAllTasksWrap').innerHTML = '<div class="help" style="padding:8px 2px">Loading ECS tasks…</div>';
+  try {
+    const tasks = await api('/aws-log-accounts/' + id + '/ecs-tasks' + (fresh ? '?fresh=1' : ''));
+    if (awsSelectedAccount !== id || awsMode !== 'services') return;   // selection moved on
+    awsTasks = tasks;
+    if (!tasks.length) {
+      $('#awsAllTasksWrap').innerHTML = '<div class="help" style="padding:8px 2px">No ECS tasks found in this account.</div>';
+      $('#awsSvcCount').textContent = '0';
+      return;
     }
-    if (more) {
-      cells.push(`<td class="mono">${t.privateIp ? escapeHtml(t.privateIp) : '&mdash;'}</td>`);
-      cells.push(`<td>${t.launchType ? escapeHtml(t.launchType) : '&mdash;'}</td>`);
-      cells.push(`<td>${t.capacityProvider ? escapeHtml(t.capacityProvider) : '&mdash;'}</td>`);
-      cells.push(`<td class="mono" title="${escapeHtml(t.startedBy || '')}">${t.startedBy ? escapeHtml(t.startedBy) : '&mdash;'}</td>`);
-    }
-    return `<tr>${cells.join('')}</tr>`;
+    renderAllTasks();
+  } catch (err) {
+    if (awsSelectedAccount !== id) return;
+    awsTasks = [];
+    // Most likely the role can't read ECS yet -- show why, don't blow up.
+    $('#awsAllTasksWrap').innerHTML = '<div class="help" style="padding:8px 2px">'
+      + escapeHtml(err.message || 'Could not load ECS tasks.') + '</div>';
+    $('#awsSvcCount').textContent = '';
+  } finally {
+    const b = $('#awsSvcRefreshBtn'); if (b) b.disabled = false;
+  }
+}
+
+function renderAllTasks() {
+  const wrap = $('#awsAllTasksWrap');
+  if (!wrap) return;
+  $('#awsSvcCount').textContent = awsTasks.length || '';
+
+  // Summary: running / stopped tasks and how many distinct services.
+  const running = awsTasks.filter(t => t.lastStatus === 'RUNNING').length;
+  const stopped = awsTasks.filter(t => t.lastStatus === 'STOPPED').length;
+  const svcCount = new Set(awsTasks.map(t => t.service || '')).size;
+  $('#awsSvcSummary').innerHTML =
+    `<span class="pill ok">${running} running</span>` +
+    (stopped ? `<span class="pill crit">${stopped} stopped</span>` : '') +
+    `<span class="pill muted">${svcCount} service${svcCount === 1 ? '' : 's'}</span>`;
+
+  const cols = activeTaskCols();
+  if (!cols.some(c => c.key === awsSort.key)) awsSort = { key: 'service', dir: 1 };
+  const col = cols.find(c => c.key === awsSort.key);
+
+  const q = ($('#awsSvcFilter').value || '').trim().toLowerCase();
+  let list = awsTasks.filter(t => !q
+    || (t.service || '').toLowerCase().includes(q)
+    || (t.taskId || '').toLowerCase().includes(q)
+    || (t.lastStatus || '').toLowerCase().includes(q));
+
+  list = list.slice().sort((a, b) => {
+    const av = col.val(a), bv = col.val(b);
+    if (col.num) return (av - bv) * awsSort.dir;
+    const as = String(av), bs = String(bv);
+    return (as < bs ? -1 : as > bs ? 1 : 0) * awsSort.dir;
+  });
+
+  if (!list.length) { wrap.innerHTML = '<div class="help" style="padding:8px 2px">No tasks match.</div>'; return; }
+
+  const head = cols.map(c => {
+    const active = c.key === awsSort.key;
+    const arrow = active ? (awsSort.dir === 1 ? '&uarr;' : '&darr;') : '&updownarrow;';
+    return `<th class="sortable${active ? ' active' : ''}" data-sort="${c.key}" title="Sort by ${c.label}">${c.label}<span class="sort-arrow">${arrow}</span></th>`;
   }).join('');
+  const body = list.map(t => `<tr>${cols.map(c => c.cell(t)).join('')}</tr>`).join('');
   wrap.innerHTML = `<div class="svc-table-scroll"><table class="svc-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
-function renderAwsServices() {
-  const q = ($('#awsSvcFilter').value || '').trim().toLowerCase();
-  const list = awsServices.filter(s => !q || s.name.toLowerCase().includes(q) || s.image.toLowerCase().includes(q));
-  $('#awsSvcCount').textContent = awsServices.length || '';
-
-  // Fleet summary: how many services are healthy vs need a look.
-  const down = awsServices.filter(s => svcStatus(s).pill === 'crit').length;
-  const busy = awsServices.filter(s => { const p = svcStatus(s).pill; return p === 'warn' || p === 'pending'; }).length;
-  const ok = awsServices.length - down - busy;
-  $('#awsSvcSummary').innerHTML =
-    `<span class="pill ok">${ok} steady</span>` +
-    (busy ? `<span class="pill warn">${busy} attention</span>` : '') +
-    (down ? `<span class="pill crit">${down} down</span>` : '');
-
-  const grid = $('#awsSvcGrid');
-  if (list.length === 0) { grid.innerHTML = '<div class="help" style="padding:8px 2px">No services match.</div>'; return; }
-  grid.innerHTML = list.map(s => {
-    const st = svcStatus(s);
-    const runCls = s.running === 0 && s.desired > 0 ? 'c-crit' : s.running < s.desired ? 'c-warn' : '';
-    const penCls = s.pending > 0 ? 'c-warn' : '';
-    return `
-    <div class="svc-card ${st.cls}">
-      <div class="svc-card-head">
-        <span class="svc-name">${escapeHtml(s.name)}</span>
-        <span class="pill ${st.pill}">${st.label}</span>
-      </div>
-      <div class="svc-counts">
-        <div class="svc-count ${runCls}"><b>${s.running}</b><span>running</span></div>
-        <div class="svc-count"><b>${s.desired}</b><span>desired</span></div>
-        <div class="svc-count ${penCls}"><b>${s.pending}</b><span>pending</span></div>
-      </div>
-      <div class="svc-meta">
-        <div class="svc-meta-row"><span class="k">Image</span><span class="v mono">${s.image ? escapeHtml(s.image) + ':' + escapeHtml(s.imageTag || 'latest') : '&mdash;'}</span></div>
-        <div class="svc-meta-row"><span class="k">Image age</span><span class="v">${s.imageAgeMins == null ? '&mdash;' : agoText(s.imageAgeMins)}</span></div>
-        <div class="svc-meta-row"><span class="k">Last deploy</span><span class="v">${s.lastDeployMins == null ? '&mdash;' : agoText(s.lastDeployMins)} · ${s.deployState === 'IN_PROGRESS' ? 'rolling out' : 'primary'}</span></div>
-        <div class="svc-meta-row"><span class="k">Uptime</span><span class="v">${s.uptimeMins == null ? '&mdash;' : uptimeText(s.uptimeMins)}</span></div>
-        <div class="svc-meta-row"><span class="k">Task def</span><span class="v mono">${s.taskDefRev == null ? '&mdash;' : 'rev ' + s.taskDefRev}</span></div>
-      </div>
-      <div class="svc-card-foot"><button class="btn small svc-tasks-btn" data-svc="${escapeHtml(s.name)}" data-cluster="${escapeHtml(s.cluster || '')}">View tasks &rarr;</button></div>
-    </div>`;
-  }).join('');
-}
-
 document.addEventListener('input', e => {
-  if (e.target && e.target.id === 'awsSvcFilter') renderAwsServices();
+  if (e.target && e.target.id === 'awsSvcFilter') renderAllTasks();
 });
-
 document.addEventListener('click', e => {
-  const t = e.target.closest ? e.target.closest('.svc-tasks-btn') : null;
-  if (t) { openAwsTasks(t.dataset.cluster, t.dataset.svc); return; }
-  if (e.target.closest && e.target.closest('#awsTasksBack')) { closeAwsTasks(); return; }
-  if (e.target.closest && e.target.closest('#awsTasksRefresh')) { loadAwsTasks(); return; }
+  const th = e.target.closest ? e.target.closest('#awsAllTasksWrap th.sortable') : null;
+  if (th) {
+    const key = th.dataset.sort;
+    if (awsSort.key === key) awsSort.dir *= -1; else awsSort = { key, dir: 1 };
+    renderAllTasks();
+    return;
+  }
   if (e.target.closest && e.target.closest('#awsSvcRefreshBtn')) {
     if (awsSelectedAccount && awsMode === 'services') loadAwsServices(awsSelectedAccount, true);
     return;
   }
 });
 document.addEventListener('change', e => {
-  if (e.target && e.target.id === 'awsTaskMore') renderAwsTasks();
+  if (e.target && e.target.id === 'awsTaskMore') renderAllTasks();
 });
 
 let awsScope = 'ecs';

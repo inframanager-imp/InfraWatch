@@ -566,6 +566,7 @@ class EcsServiceOut(BaseModel):
 
 class EcsTaskOut(BaseModel):
     taskId: str = ""
+    service: Optional[str] = None
     lastStatus: Optional[str] = None
     healthStatus: Optional[str] = None
     uptimeMins: Optional[int] = None

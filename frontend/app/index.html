@@ -1104,7 +1104,6 @@
   .svc-table tbody tr:hover{ background:var(--raised); }
   .svc-table td.mono{ font-family:var(--mono); font-size:11.5px; font-variant-numeric:tabular-nums; }
   .svc-table td.reason{ max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .svc-toolbar-right{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
   .svc-table th.sortable{ cursor:pointer; user-select:none; }
   .svc-table th.sortable:hover{ color:var(--text); }
   .svc-table th .sort-arrow{ margin-left:5px; font-size:11px; opacity:.35; }
@@ -1908,6 +1907,7 @@
             <button data-aws-mode="logs" aria-pressed="true">Logs</button>
             <button data-aws-mode="services" aria-pressed="false">Services</button>
           </div>
+          <button class="btn" id="awsHeadRefreshBtn" title="Refresh the current view from AWS">&#8635; Refresh</button>
           <button class="btn primary" id="awsAddBtn" style="display:none">+ Add account</button>
         </div>
       </div>
@@ -2018,16 +2018,12 @@
           <div class="panel-head">
             <h2>ECS tasks</h2>
             <span class="count" id="awsSvcCount"></span>
-            <button class="btn small" id="awsSvcRefreshBtn" title="Re-read ECS from AWS instead of the cached listing" style="margin-left:auto">&#8635; Refresh</button>
           </div>
           <div id="awsSvcEmpty" class="help" style="padding:16px">Pick an account to see every ECS task across its services — status, health, uptime and placement.</div>
           <div id="awsSvcBody" style="display:none">
             <div class="svc-toolbar">
               <div class="svc-summary" id="awsSvcSummary"></div>
-              <div class="svc-toolbar-right">
-                <label class="svc-more"><input type="checkbox" id="awsTaskMore"> More columns</label>
-                <input class="input" id="awsSvcFilter" placeholder="Filter tasks or service" style="max-width:220px" />
-              </div>
+              <input class="input" id="awsSvcFilter" placeholder="Filter tasks or service" style="max-width:220px" />
             </div>
             <div id="awsAllTasksWrap"></div>
           </div>
@@ -5534,12 +5530,7 @@ const TASK_MORE_COLS = [
 ];
 
 function activeTaskCols() {
-  const more = $('#awsTaskMore') && $('#awsTaskMore').checked;
-  const anyStopped = awsTasks.some(t => t.lastStatus === 'STOPPED');
-  let cols = TASK_COLS.slice();
-  if (anyStopped) cols = cols.concat(TASK_STOP_COLS);       // only when something stopped
-  if (more) cols = cols.concat(TASK_MORE_COLS);
-  return cols;
+  return TASK_COLS.concat(TASK_STOP_COLS, TASK_MORE_COLS);  // always show every column
 }
 
 async function loadAwsServices(id, fresh) {
@@ -5547,7 +5538,7 @@ async function loadAwsServices(id, fresh) {
   $('#awsSvcBody').style.display = 'block';
   $('#awsSvcSummary').innerHTML = '';
   $('#awsSvcCount').textContent = '';
-  const btn = $('#awsSvcRefreshBtn'); if (btn) btn.disabled = true;
+  const btn = $('#awsHeadRefreshBtn'); if (btn) btn.disabled = true;
   $('#awsAllTasksWrap').innerHTML = '<div class="help" style="padding:8px 2px">Loading ECS tasks…</div>';
   try {
     const tasks = await api('/aws-log-accounts/' + id + '/ecs-tasks' + (fresh ? '?fresh=1' : ''));
@@ -5567,7 +5558,7 @@ async function loadAwsServices(id, fresh) {
       + escapeHtml(err.message || 'Could not load ECS tasks.') + '</div>';
     $('#awsSvcCount').textContent = '';
   } finally {
-    const b = $('#awsSvcRefreshBtn'); if (b) b.disabled = false;
+    const b = $('#awsHeadRefreshBtn'); if (b) b.disabled = false;
   }
 }
 
@@ -5624,13 +5615,12 @@ document.addEventListener('click', e => {
     renderAllTasks();
     return;
   }
-  if (e.target.closest && e.target.closest('#awsSvcRefreshBtn')) {
-    if (awsSelectedAccount && awsMode === 'services') loadAwsServices(awsSelectedAccount, true);
+  if (e.target.closest && e.target.closest('#awsHeadRefreshBtn')) {
+    if (!awsSelectedAccount) return;
+    if (awsMode === 'services') loadAwsServices(awsSelectedAccount, true);
+    else selectAwsAccount(awsSelectedAccount);       // reload log groups
     return;
   }
-});
-document.addEventListener('change', e => {
-  if (e.target && e.target.id === 'awsTaskMore') renderAllTasks();
 });
 
 let awsScope = 'ecs';

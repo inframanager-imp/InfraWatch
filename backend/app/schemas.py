@@ -562,3 +562,20 @@ class EcsServiceOut(BaseModel):
     imageTag: str = ""
     imageAgeMins: Optional[int] = None   # None when ecr:DescribeImages is not granted
     uptimeMins: Optional[int] = None     # oldest running task's uptime; None without ecs:ListTasks/DescribeTasks
+
+
+class EcsTaskOut(BaseModel):
+    taskId: str = ""
+    lastStatus: Optional[str] = None
+    healthStatus: Optional[str] = None
+    uptimeMins: Optional[int] = None
+    taskDefRev: Optional[int] = None
+    cpu: Optional[str] = None
+    memory: Optional[str] = None
+    az: Optional[str] = None
+    stoppedMins: Optional[int] = None
+    stoppedReason: Optional[str] = None
+    privateIp: Optional[str] = None
+    launchType: Optional[str] = None
+    capacityProvider: Optional[str] = None
+    startedBy: Optional[str] = None

@@ -10,8 +10,8 @@ from .. import schemas
 from ..audit import log_action
 from ..cloudwatch import (
     EXPORT_MAX_LINES, CloudWatchError, check_connection, describe_ecs_services,
-    discover_ecs_services, export_range, fetch_backlog, forget, list_log_groups,
-    tail,
+    describe_ecs_tasks, discover_ecs_services, export_range, fetch_backlog, forget,
+    list_log_groups, tail,
 )
 from ..s3 import forget as forget_s3
 from ..database import SessionLocal, get_db
@@ -227,13 +227,25 @@ async def account_log_groups(account_id: str, prefix: str | None = Query(None),
 
 
 @router.get("/aws-log-accounts/{account_id}/ecs-services", response_model=list[schemas.EcsServiceOut])
-async def account_ecs_services(account_id: str,
+async def account_ecs_services(account_id: str, fresh: bool = Query(False),
                                db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """Task health, running image and last deploy for every ECS service in the
-    account -- the Services tab. Uses the same assumed role as the log reader."""
+    account -- the Services tab. Uses the same assumed role as the log reader.
+    fresh=1 bypasses the 30s cache (the Refresh button)."""
     account = _readable_account_or_403(db, user, account_id)
     try:
-        return await asyncio.to_thread(describe_ecs_services, account)
+        return await asyncio.to_thread(describe_ecs_services, account, fresh)
+    except CloudWatchError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/aws-log-accounts/{account_id}/ecs-services/tasks", response_model=list[schemas.EcsTaskOut])
+async def account_ecs_tasks(account_id: str, cluster: str = Query(...), service: str = Query(...),
+                            db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Per-task rows for one service -- the drill-down table. Same assumed role."""
+    account = _readable_account_or_403(db, user, account_id)
+    try:
+        return await asyncio.to_thread(describe_ecs_tasks, account, cluster, service)
     except CloudWatchError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

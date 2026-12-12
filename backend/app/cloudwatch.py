@@ -507,15 +507,87 @@ def _service_uptime_mins(ecs, cluster_arn: str, service_name: str, state: dict) 
         return None
 
 
-def describe_ecs_services(connection) -> list[dict]:
+def _task_private_ip(task: dict) -> str | None:
+    """Private IPv4 of a task: from the ENI attachment (awsvpc) or, failing
+    that, a container's network interface (EC2 bridge mode)."""
+    for att in task.get("attachments", []):
+        if att.get("type") == "ElasticNetworkInterface":
+            for d in att.get("details", []):
+                if d.get("name") == "privateIPv4Address" and d.get("value"):
+                    return d["value"]
+    for c in task.get("containers", []):
+        for ni in c.get("networkInterfaces", []):
+            if ni.get("privateIpv4Address"):
+                return ni["privateIpv4Address"]
+    return None
+
+
+def _task_row(task: dict) -> dict:
+    """One per-task row for a service drill-down."""
+    arn = task.get("taskArn") or ""
+    return {
+        "taskId": arn.rsplit("/", 1)[-1] if arn else "",
+        "lastStatus": task.get("lastStatus"),
+        "healthStatus": task.get("healthStatus"),
+        "uptimeMins": _mins_ago(task.get("startedAt")),
+        "taskDefRev": _ecs_revision(task.get("taskDefinitionArn")),
+        "cpu": task.get("cpu") or None,
+        "memory": task.get("memory") or None,
+        "az": task.get("availabilityZone"),
+        "stoppedMins": _mins_ago(task.get("stoppedAt")),
+        "stoppedReason": task.get("stoppedReason"),
+        "privateIp": _task_private_ip(task),
+        "launchType": task.get("launchType"),
+        "capacityProvider": task.get("capacityProviderName"),
+        "startedBy": task.get("startedBy"),
+    }
+
+
+def describe_ecs_tasks(connection, cluster: str, service: str) -> list[dict]:
+    """Per-task rows for one service's drill-down: status, health, uptime, size,
+    placement and -- for stopped tasks -- when and why they stopped. Reuses the
+    assumed-role session. Running tasks first, then the most recently stopped
+    (capped so a crash-looping service can't return an unbounded table). Raises
+    CloudWatchError if ECS cannot be read."""
+    session = session_for(connection)               # may raise CloudWatchError
+    try:
+        ecs = session.client("ecs", config=_CLIENT_CONFIG)
+        run_arns: list[str] = []
+        for page in ecs.get_paginator("list_tasks").paginate(
+                cluster=cluster, serviceName=service, desiredStatus="RUNNING"):
+            run_arns.extend(page.get("taskArns", []))
+        stop_arns: list[str] = []
+        for page in ecs.get_paginator("list_tasks").paginate(
+                cluster=cluster, serviceName=service, desiredStatus="STOPPED"):
+            stop_arns.extend(page.get("taskArns", []))
+            if len(stop_arns) >= 30:
+                break
+        arns = run_arns + stop_arns[:30]
+        rows: list[dict] = []
+        for chunk in (arns[i:i + 100] for i in range(0, len(arns), 100)):
+            if not chunk:
+                continue
+            desc = ecs.describe_tasks(cluster=cluster, tasks=chunk)
+            for task in desc.get("tasks", []):
+                rows.append(_task_row(task))
+    except (ClientError, BotoCoreError) as e:
+        raise CloudWatchError(_friendly(e)) from e
+    # Running first; among stopped, most recently stopped first.
+    rows.sort(key=lambda r: (r.get("lastStatus") != "RUNNING",
+                             r.get("stoppedMins") if r.get("stoppedMins") is not None else 0))
+    return rows
+
+
+def describe_ecs_services(connection, force: bool = False) -> list[dict]:
     """Per-service task health, running image, last deploy and task-def revision
     for the Services tab. Reuses the assumed-role session. Raises
     CloudWatchError if ECS cannot be read (so the UI can show why); image age
-    needs ecr:DescribeImages and is simply omitted when that is not granted."""
+    needs ecr:DescribeImages and is simply omitted when that is not granted.
+    force=True bypasses the 30s cache (the Refresh button)."""
     key = str(connection.id)
     now = time.monotonic()
     cached = _ecs_detail_cache.get(key)
-    if cached and cached[0] > now:
+    if not force and cached and cached[0] > now:
         return cached[1]
 
     session = session_for(connection)               # may raise CloudWatchError

@@ -1166,7 +1166,7 @@
   .terminal{
     position:relative;
     background:var(--term-bg); border:1px solid var(--term-edge); border-radius:var(--r-lg);
-    max-height:min(58vh,520px); max-height:min(58dvh,520px); overflow:auto; padding:6px 0;
+    max-height:min(76vh,900px); max-height:min(76dvh,900px); overflow:auto; padding:6px 0;
     font-family:var(--mono); font-size:11.5px; line-height:1.65;
   }
   .log-line{ display:grid; grid-template-columns:56px minmax(0,1fr); gap:10px; padding:2px 14px; border-left:2px solid transparent; }
@@ -1203,6 +1203,21 @@
   }
   .log-foot{ display:flex; align-items:center; gap:8px; margin-top:9px; font-family:var(--mono); font-size:10.5px; color:var(--muted); flex-wrap:wrap; }
   .log-foot .sep{ opacity:.5; }
+  /* Draw the eye to the Full screen control: a gentle accent ring that pumps
+     outward. Only while collapsed (aria-pressed=false); it stops once the
+     viewer is expanded, and calms down on hover so it never fights the click. */
+  @keyframes fsPulse{
+    0%   { box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 48%, transparent); }
+    70%  { box-shadow:0 0 0 7px color-mix(in srgb, var(--accent) 0%, transparent); }
+    100% { box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); }
+  }
+  .fs-attn[aria-pressed="false"]{
+    border-color:var(--accent); color:var(--accent-ink);
+    animation:fsPulse 1.9s ease-out infinite;
+  }
+  .fs-attn[aria-pressed="false"]:hover,
+  .fs-attn[aria-pressed="false"]:focus-visible{ animation:none; }
+  @media (prefers-reduced-motion:reduce){ .fs-attn{ animation:none !important; } }
   .log-status{
     display:inline-flex; align-items:center; gap:6px;
     font-family:var(--mono); font-size:10.5px; color:var(--muted); white-space:nowrap;
@@ -1798,7 +1813,7 @@
                   <button class="btn small" id="liveLogsReloadBtn" title="Reconnect and replay the recent history again">&#8635; Reload</button>
                   <button class="btn small" id="liveLogsClearBtn">Clear</button>
                   <button class="btn small" id="liveLogsExportBtn" title="Download a date range straight from the VM">&#8681; Export</button>
-                  <button class="btn small" id="liveLogsExpandBtn" aria-pressed="false">&#9713; Full screen</button>
+                  <button class="btn small fs-attn" id="liveLogsExpandBtn" aria-pressed="false">&#9713; Full screen</button>
                   <span class="log-status" id="liveLogsUpdated"></span>
                 </div>
                 <div class="terminal" id="liveLogsContent"></div>
@@ -1930,7 +1945,7 @@
                 <button class="btn small" id="awsReloadBtn">&#8635; Reload</button>
                 <button class="btn small" id="awsClearBtn">Clear</button>
                 <button class="btn small" id="awsExportBtn" title="Download a date range from CloudWatch">&#8681; Export</button>
-                <button class="btn small" id="awsExpandBtn" aria-pressed="false">&#9713; Full screen</button>
+                <button class="btn small fs-attn" id="awsExpandBtn" aria-pressed="false">&#9713; Full screen</button>
               </div>
               <div class="terminal" id="awsLogContent"></div>
               <div class="log-foot">

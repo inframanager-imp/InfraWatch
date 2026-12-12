@@ -5450,6 +5450,16 @@ function agoText(mins) {
   return Math.round(mins / (60 * 24)) + 'd ago';
 }
 
+function uptimeText(mins) {
+  if (mins < 60) return 'up ' + mins + 'm';
+  if (mins < 60 * 24) {
+    const h = Math.floor(mins / 60), m = mins % 60;
+    return 'up ' + h + 'h' + (m ? ' ' + m + 'm' : '');
+  }
+  const d = Math.floor(mins / (60 * 24)), h = Math.round((mins % (60 * 24)) / 60);
+  return 'up ' + d + 'd' + (h ? ' ' + h + 'h' : '');
+}
+
 async function loadAwsServices(id) {
   $('#awsSvcEmpty').style.display = 'none';
   $('#awsSvcBody').style.display = 'block';
@@ -5511,6 +5521,7 @@ function renderAwsServices() {
         <div class="svc-meta-row"><span class="k">Image</span><span class="v mono">${s.image ? escapeHtml(s.image) + ':' + escapeHtml(s.imageTag || 'latest') : '&mdash;'}</span></div>
         <div class="svc-meta-row"><span class="k">Image age</span><span class="v">${s.imageAgeMins == null ? '&mdash;' : agoText(s.imageAgeMins)}</span></div>
         <div class="svc-meta-row"><span class="k">Last deploy</span><span class="v">${s.lastDeployMins == null ? '&mdash;' : agoText(s.lastDeployMins)} · ${s.deployState === 'IN_PROGRESS' ? 'rolling out' : 'primary'}</span></div>
+        <div class="svc-meta-row"><span class="k">Uptime</span><span class="v">${s.uptimeMins == null ? '&mdash;' : uptimeText(s.uptimeMins)}</span></div>
         <div class="svc-meta-row"><span class="k">Task def</span><span class="v mono">${s.taskDefRev == null ? '&mdash;' : 'rev ' + s.taskDefRev}</span></div>
       </div>
     </div>`;

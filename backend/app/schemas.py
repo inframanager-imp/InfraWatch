@@ -561,3 +561,4 @@ class EcsServiceOut(BaseModel):
     image: str = ""                      # short repo name, e.g. "conversational-prod"
     imageTag: str = ""
     imageAgeMins: Optional[int] = None   # None when ecr:DescribeImages is not granted
+    uptimeMins: Optional[int] = None     # oldest running task's uptime; None without ecs:ListTasks/DescribeTasks

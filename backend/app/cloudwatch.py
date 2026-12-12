@@ -477,6 +477,36 @@ def _image_age_mins(session, uri: str | None, state: dict) -> int | None:
     return mins
 
 
+def _service_uptime_mins(ecs, cluster_arn: str, service_name: str, state: dict) -> int | None:
+    """How long the service's longest-running task has been up, via
+    ListTasks + DescribeTasks -- best effort. Needs ecs:ListTasks and
+    ecs:DescribeTasks; the first AccessDenied stops us trying for this run so a
+    missing permission costs one call, not one per service. Returns the oldest
+    running task's uptime (so a card shows real age even after partial
+    replacement); None when nothing is running or the permission is absent."""
+    if state["denied"]:
+        return None
+    try:
+        arns: list[str] = []
+        for page in ecs.get_paginator("list_tasks").paginate(
+                cluster=cluster_arn, serviceName=service_name, desiredStatus="RUNNING"):
+            arns.extend(page.get("taskArns", []))
+        oldest = None
+        for chunk in (arns[i:i + 100] for i in range(0, len(arns), 100)):
+            if not chunk:
+                continue
+            desc = ecs.describe_tasks(cluster=cluster_arn, tasks=chunk)
+            for task in desc.get("tasks", []):
+                started = task.get("startedAt")
+                if started and (oldest is None or started < oldest):
+                    oldest = started
+        return _mins_ago(oldest)
+    except (ClientError, BotoCoreError) as e:        # AccessDenied etc.
+        if "AccessDenied" in str(e) or "not authorized" in str(e):
+            state["denied"] = True
+        return None
+
+
 def describe_ecs_services(connection) -> list[dict]:
     """Per-service task health, running image, last deploy and task-def revision
     for the Services tab. Reuses the assumed-role session. Raises
@@ -492,6 +522,7 @@ def describe_ecs_services(connection) -> list[dict]:
     out: list[dict] = []
     taskdef_cache: dict = {}
     ecr_state = {"denied": False, "cache": {}, "clients": {}}
+    uptime_state = {"denied": False}
     try:
         ecs = session.client("ecs", config=_CLIENT_CONFIG)
         for cluster_page in ecs.get_paginator("list_clusters").paginate():
@@ -523,6 +554,8 @@ def describe_ecs_services(connection) -> list[dict]:
                                 "image": img["image_name"],
                                 "imageTag": img["image_tag"],
                                 "imageAgeMins": _image_age_mins(session, img["image_uri"], ecr_state),
+                                "uptimeMins": _service_uptime_mins(
+                                    ecs, cluster_arn, svc.get("serviceName"), uptime_state),
                             })
     except (ClientError, BotoCoreError) as e:
         raise CloudWatchError(_friendly(e)) from e

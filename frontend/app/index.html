@@ -1042,6 +1042,28 @@
   .acct-main{ flex:1; min-width:0; }
   .acct-name{ font-size:13px; font-weight:600; }
   .acct-meta{ font-family:var(--mono); font-size:10.5px; color:var(--muted); margin-top:2px; overflow-wrap:anywhere; }
+  /* ECS services tab (shares the accounts column with the log viewer) */
+  .aws-right{ min-width:0; display:flex; flex-direction:column; gap:16px; }
+  .svc-toolbar{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px 16px 0; }
+  .svc-summary{ display:flex; align-items:center; gap:7px; flex-wrap:wrap; font-size:12px; color:var(--muted); }
+  .svc-summary .pill{ font-size:11px; }
+  .svc-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px; padding:16px; }
+  .svc-card{ border:1px solid var(--border); border-radius:var(--r-lg); padding:14px 15px; background:var(--surface); display:flex; flex-direction:column; gap:12px; }
+  .svc-card.s-warn{ border-color:color-mix(in srgb, var(--warn) 45%, var(--border)); }
+  .svc-card.s-crit{ border-color:color-mix(in srgb, var(--crit) 50%, var(--border)); }
+  .svc-card-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .svc-name{ font-size:13px; font-weight:650; word-break:break-word; line-height:1.3; }
+  .svc-counts{ display:flex; gap:18px; }
+  .svc-count{ display:flex; flex-direction:column; gap:2px; }
+  .svc-count b{ font-family:var(--mono); font-size:22px; font-weight:600; line-height:1; font-variant-numeric:tabular-nums; }
+  .svc-count span{ font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .svc-count.c-warn b{ color:var(--warn-ink); }
+  .svc-count.c-crit b{ color:var(--crit-ink); }
+  .svc-meta{ display:flex; flex-direction:column; gap:6px; border-top:1px solid var(--border); padding-top:11px; }
+  .svc-meta-row{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; font-size:12px; }
+  .svc-meta-row .k{ color:var(--muted); flex:none; }
+  .svc-meta-row .v{ text-align:right; overflow-wrap:anywhere; min-width:0; }
+  .svc-meta-row .v.mono{ font-family:var(--mono); font-size:11.5px; }
   .group-list{ position:relative; max-height:calc(100vh - 300px); max-height:calc(100dvh - 300px); overflow-y:auto; }
   .lg-row{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:10px 14px;
     border:0; border-top:1px solid var(--divider); background:none; color:inherit; cursor:pointer; }
@@ -1817,9 +1839,13 @@
       <div class="page-head">
         <div>
           <h1>AWS logs</h1>
-          <div class="page-sub">CloudWatch log groups, read with a role in each account</div>
+          <div class="page-sub" id="awsPageSub">CloudWatch log groups, read with a role in each account</div>
         </div>
         <div class="page-head-actions">
+          <div class="seg" id="awsModeToggle">
+            <button data-aws-mode="logs" aria-pressed="true">Logs</button>
+            <button data-aws-mode="services" aria-pressed="false">Services</button>
+          </div>
           <button class="btn primary" id="awsAddBtn" style="display:none">+ Add account</button>
         </div>
       </div>
@@ -1875,7 +1901,8 @@
           </section>
         </div>
 
-        <section class="panel">
+        <div class="aws-right">
+        <section class="panel" id="awsLogsViewer">
           <div class="panel-head">
             <h2 id="awsViewerTitle">Select a log group</h2>
             <span class="log-status" id="awsLogStatus"></span>
@@ -1911,6 +1938,22 @@
             </div>
           </div>
         </section>
+
+        <section class="panel" id="awsServicesPanel" style="display:none">
+          <div class="panel-head">
+            <h2>ECS services</h2>
+            <span class="count" id="awsSvcCount"></span>
+          </div>
+          <div id="awsSvcEmpty" class="help" style="padding:16px">Pick an account to see its ECS services, task health, and the image each one is running.</div>
+          <div id="awsSvcBody" style="display:none">
+            <div class="svc-toolbar">
+              <div class="svc-summary" id="awsSvcSummary"></div>
+              <input class="input" id="awsSvcFilter" placeholder="Filter services" style="max-width:240px" />
+            </div>
+            <div class="svc-grid" id="awsSvcGrid"></div>
+          </div>
+        </section>
+        </div>
       </div>
     </div>
 
@@ -5219,9 +5262,10 @@ async function selectAwsAccount(id) {
   awsSelectedAccount = id;
   awsSelectedGroup = null;
   renderAwsAccounts();
+  awsNote(null, '');
+  if (awsMode === 'services') { loadAwsServices(id); return; }
   $('#awsGroupsPanel').style.display = 'block';
   $('#awsGroupList').innerHTML = '<div class="help" style="padding:12px 14px">Loading log groups…</div>';
-  awsNote(null, '');
   try {
     awsGroups = await api('/aws-log-accounts/' + id + '/log-groups');
     renderAwsGroups();
@@ -5237,6 +5281,150 @@ function displayName(g) {
   if (g.services && g.services.length) return g.services.join(', ');  // from ECS
   return g.name;                                     // the raw log group
 }
+
+/* ---------- ECS services tab ----------
+   A second view over the same accounts: instead of tailing one service's
+   logs, it shows every service's task health, the image it is running, and
+   when it last deployed -- the "is it up and what's live?" question.
+
+   NOTE: the cards below are rendered from MOCK data so the layout can be
+   reviewed in the browser before the backend is built. Real data will come
+   from the ECS API (DescribeServices / ListTasks / DescribeTaskDefinition)
+   via the same assumed role as the log reader; swap buildMockServices() for
+   an `api('/aws-log-accounts/' + id + '/ecs-services')` call then. */
+let awsMode = 'logs';
+let awsServices = [];
+
+document.querySelectorAll('#awsModeToggle [data-aws-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.awsMode;
+    if (mode === awsMode) return;
+    awsMode = mode;
+    document.querySelectorAll('#awsModeToggle [data-aws-mode]').forEach(b =>
+      b.setAttribute('aria-pressed', String(b.dataset.awsMode === awsMode)));
+    applyAwsMode();
+  });
+});
+
+function applyAwsMode() {
+  const services = awsMode === 'services';
+  $('#awsPageSub').textContent = services
+    ? 'ECS service health across each account — demo data, not yet wired to AWS'
+    : 'CloudWatch log groups, read with a role in each account';
+  $('#awsLogsViewer').style.display = services ? 'none' : '';
+  $('#awsServicesPanel').style.display = services ? '' : 'none';
+  $('#awsGroupsPanel').style.display = (!services && awsSelectedAccount) ? 'block' : 'none';
+  if (services) {
+    stopAwsStream();                                 // drop any live log socket
+    if (awsSelectedAccount) loadAwsServices(awsSelectedAccount);
+    else { $('#awsSvcBody').style.display = 'none'; $('#awsSvcEmpty').style.display = 'block'; $('#awsSvcCount').textContent = ''; }
+  } else if (awsSelectedAccount) {
+    selectAwsAccount(awsSelectedAccount);            // reload log groups
+  }
+}
+
+// Deterministic pseudo-random so a card's numbers hold still across re-renders
+// (and re-filters) instead of flickering every time the list redraws.
+function _seed(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+}
+
+function buildMockServices(acct) {
+  const stems = ['conversational-prod-server', 'ingest-worker', 'api-gateway', 'billing-sync',
+                 'notify-dispatch', 'report-builder', 'auth-service', 'media-transcoder',
+                 'search-indexer', 'webhook-fanout'];
+  const rnd = _seed(acct.id + '|' + acct.name);
+  const count = 3 + Math.floor(rnd() * 5);           // 3–7 services
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const desired = 1 + Math.floor(rnd() * 4);
+    const roll = rnd();
+    let running = desired, pending = 0, deployState = 'PRIMARY';
+    if (roll > 0.88) { running = 0; pending = desired; deployState = 'IN_PROGRESS'; }      // all down / rolling
+    else if (roll > 0.72) { running = Math.max(0, desired - 1); pending = 1; deployState = 'IN_PROGRESS'; }
+    else if (roll > 0.60) { running = Math.max(1, desired - 1); }                           // one short
+    const major = 1, minor = 10 + Math.floor(rnd() * 40), patch = Math.floor(rnd() * 20);
+    out.push({
+      name: stems[i % stems.length] + (i >= stems.length ? '-' + i : ''),
+      running, desired, pending, deployState,
+      image: stems[i % stems.length].replace(/-service|-server/, ''),
+      imageTag: major + '.' + minor + '.' + patch,
+      imageAgeMins: Math.floor(rnd() * 60 * 24 * 21) + 20,     // up to ~3 weeks
+      lastDeployMins: Math.floor(rnd() * 60 * 24 * 9) + 3,     // up to ~9 days
+      taskDefRev: 10 + Math.floor(rnd() * 90),
+    });
+  }
+  return out;
+}
+
+function svcStatus(s) {
+  if (s.desired > 0 && s.running === 0) return { cls: 's-crit', pill: 'crit', label: 'Down' };
+  if (s.deployState === 'IN_PROGRESS' || s.pending > 0) return { cls: 's-warn', pill: 'pending', label: 'Deploying' };
+  if (s.running < s.desired) return { cls: 's-warn', pill: 'warn', label: 'Degraded' };
+  return { cls: '', pill: 'ok', label: 'Steady' };
+}
+
+function agoText(mins) {
+  if (mins < 60) return mins + 'm ago';
+  if (mins < 60 * 24) return Math.round(mins / 60) + 'h ago';
+  return Math.round(mins / (60 * 24)) + 'd ago';
+}
+
+function loadAwsServices(id) {
+  const acct = awsAccounts.find(a => a.id === id);
+  if (!acct) return;
+  awsServices = buildMockServices(acct);
+  $('#awsSvcEmpty').style.display = 'none';
+  $('#awsSvcBody').style.display = 'block';
+  renderAwsServices();
+}
+
+function renderAwsServices() {
+  const q = ($('#awsSvcFilter').value || '').trim().toLowerCase();
+  const list = awsServices.filter(s => !q || s.name.toLowerCase().includes(q) || s.image.toLowerCase().includes(q));
+  $('#awsSvcCount').textContent = awsServices.length || '';
+
+  // Fleet summary: how many services are healthy vs need a look.
+  const down = awsServices.filter(s => svcStatus(s).pill === 'crit').length;
+  const busy = awsServices.filter(s => { const p = svcStatus(s).pill; return p === 'warn' || p === 'pending'; }).length;
+  const ok = awsServices.length - down - busy;
+  $('#awsSvcSummary').innerHTML =
+    `<span class="pill ok">${ok} steady</span>` +
+    (busy ? `<span class="pill warn">${busy} attention</span>` : '') +
+    (down ? `<span class="pill crit">${down} down</span>` : '');
+
+  const grid = $('#awsSvcGrid');
+  if (list.length === 0) { grid.innerHTML = '<div class="help" style="padding:8px 2px">No services match.</div>'; return; }
+  grid.innerHTML = list.map(s => {
+    const st = svcStatus(s);
+    const runCls = s.running === 0 && s.desired > 0 ? 'c-crit' : s.running < s.desired ? 'c-warn' : '';
+    const penCls = s.pending > 0 ? 'c-warn' : '';
+    return `
+    <div class="svc-card ${st.cls}">
+      <div class="svc-card-head">
+        <span class="svc-name">${escapeHtml(s.name)}</span>
+        <span class="pill ${st.pill}">${st.label}</span>
+      </div>
+      <div class="svc-counts">
+        <div class="svc-count ${runCls}"><b>${s.running}</b><span>running</span></div>
+        <div class="svc-count"><b>${s.desired}</b><span>desired</span></div>
+        <div class="svc-count ${penCls}"><b>${s.pending}</b><span>pending</span></div>
+      </div>
+      <div class="svc-meta">
+        <div class="svc-meta-row"><span class="k">Image</span><span class="v mono">${escapeHtml(s.image)}:${escapeHtml(s.imageTag)}</span></div>
+        <div class="svc-meta-row"><span class="k">Image age</span><span class="v">${agoText(s.imageAgeMins)}</span></div>
+        <div class="svc-meta-row"><span class="k">Last deploy</span><span class="v">${agoText(s.lastDeployMins)} · ${s.deployState === 'IN_PROGRESS' ? 'rolling out' : 'primary'}</span></div>
+        <div class="svc-meta-row"><span class="k">Task def</span><span class="v mono">rev ${s.taskDefRev}</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'awsSvcFilter') renderAwsServices();
+});
 
 let awsScope = 'ecs';
 

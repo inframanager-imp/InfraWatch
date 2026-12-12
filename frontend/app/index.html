@@ -1032,8 +1032,12 @@
   .mount-row .k{ font-family:var(--mono); font-size:11px; color:var(--muted); }
   .mount-row .n{ font-family:var(--mono); font-size:11.5px; font-variant-numeric:tabular-nums; }
 
-  .aws-layout{ display:grid; grid-template-columns:300px minmax(0,1fr); gap:16px; align-items:start; }
-  @media (max-width:1000px){ .aws-layout{ grid-template-columns:minmax(0,1fr); } }
+  /* Logs mode = three columns (accounts | log groups | stream); services mode
+     drops the middle column, so the services grid gets the full width. */
+  .aws-layout{ display:grid; grid-template-columns:260px 300px minmax(0,1fr); gap:16px; align-items:start; }
+  .aws-layout.mode-services{ grid-template-columns:260px minmax(0,1fr); }
+  @media (max-width:1280px){ .aws-layout{ grid-template-columns:240px 260px minmax(0,1fr); } }
+  @media (max-width:1040px){ .aws-layout, .aws-layout.mode-services{ grid-template-columns:minmax(0,1fr); } }
   .acct-row{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:11px 14px;
     border:0; border-top:1px solid var(--divider); background:none; color:inherit; cursor:pointer; }
   .acct-row:first-child{ border-top:0; }
@@ -1882,24 +1886,22 @@
         <div class="help" id="awsFormHint" style="margin-top:10px"></div>
       </div>
 
-      <div class="aws-layout">
-        <div style="display:flex;flex-direction:column;gap:16px">
-          <section class="panel">
-            <div class="panel-head"><h2>Accounts</h2><span class="count" id="awsAcctCount"></span></div>
-            <div id="awsAccountList"></div>
-          </section>
-          <section class="panel" id="awsGroupsPanel" style="display:none">
-            <div class="panel-head"><h2>Log groups</h2><span class="count" id="awsGroupCount"></span></div>
-            <div style="padding:10px 14px 0;display:flex;flex-direction:column;gap:8px">
-              <div class="seg" id="awsScopeFilter">
-                <button data-aws-scope="ecs" aria-pressed="true">ECS services</button>
-                <button data-aws-scope="all" aria-pressed="false">All groups</button>
-              </div>
-              <input class="input mono" id="awsGroupFilter" placeholder="Filter log groups" />
+      <div class="aws-layout mode-logs" id="awsLayout">
+        <section class="panel" id="awsAccountsPanel">
+          <div class="panel-head"><h2>Accounts</h2><span class="count" id="awsAcctCount"></span></div>
+          <div id="awsAccountList"></div>
+        </section>
+        <section class="panel" id="awsGroupsPanel">
+          <div class="panel-head"><h2>Log groups</h2><span class="count" id="awsGroupCount"></span></div>
+          <div style="padding:10px 14px 0;display:flex;flex-direction:column;gap:8px">
+            <div class="seg" id="awsScopeFilter">
+              <button data-aws-scope="ecs" aria-pressed="true">ECS services</button>
+              <button data-aws-scope="all" aria-pressed="false">All groups</button>
             </div>
-            <div class="group-list" id="awsGroupList"></div>
-          </section>
-        </div>
+            <input class="input mono" id="awsGroupFilter" placeholder="Filter log groups" />
+          </div>
+          <div class="group-list" id="awsGroupList"><div class="help" style="padding:12px 14px">Pick an account to list its log groups.</div></div>
+        </section>
 
         <div class="aws-right">
         <section class="panel" id="awsLogsViewer">
@@ -5247,10 +5249,10 @@ Its log groups stop being reachable from InfraWatch. Nothing in AWS is changed.`
           awsSelectedAccount = null;
           awsSelectedGroup = null;
           stopAwsStream();
-          $('#awsGroupsPanel').style.display = 'none';
           $('#awsViewerBody').style.display = 'none';
           $('#awsViewerEmpty').style.display = 'block';
           $('#awsViewerTitle').textContent = 'Select a log group';
+          applyAwsMode();                            // reset the groups/services column for "no account"
         }
         await loadAwsAccounts();
       } catch (err) { awsNote('err', err.message); }
@@ -5311,15 +5313,22 @@ function applyAwsMode() {
   $('#awsPageSub').textContent = services
     ? 'ECS service health across each account — demo data, not yet wired to AWS'
     : 'CloudWatch log groups, read with a role in each account';
+  $('#awsLayout').classList.toggle('mode-services', services);
+  $('#awsLayout').classList.toggle('mode-logs', !services);
   $('#awsLogsViewer').style.display = services ? 'none' : '';
   $('#awsServicesPanel').style.display = services ? '' : 'none';
-  $('#awsGroupsPanel').style.display = (!services && awsSelectedAccount) ? 'block' : 'none';
+  // The log-groups column stays mounted in logs mode (even before an account is
+  // picked) so the three-column grid keeps its shape; services mode drops it.
+  $('#awsGroupsPanel').style.display = services ? 'none' : 'block';
   if (services) {
     stopAwsStream();                                 // drop any live log socket
     if (awsSelectedAccount) loadAwsServices(awsSelectedAccount);
     else { $('#awsSvcBody').style.display = 'none'; $('#awsSvcEmpty').style.display = 'block'; $('#awsSvcCount').textContent = ''; }
   } else if (awsSelectedAccount) {
     selectAwsAccount(awsSelectedAccount);            // reload log groups
+  } else {
+    $('#awsGroupList').innerHTML = '<div class="help" style="padding:12px 14px">Pick an account to list its log groups.</div>';
+    $('#awsGroupCount').textContent = '';
   }
 }
 

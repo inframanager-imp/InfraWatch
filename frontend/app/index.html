@@ -5415,7 +5415,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAwsDrop
 function applyAwsMode() {
   const services = awsMode === 'services';
   $('#awsPageSub').textContent = services
-    ? 'ECS service health across each account — demo data, not yet wired to AWS'
+    ? 'ECS service health — task counts, running image and last deploy, per account'
     : 'CloudWatch log groups, read with a role in each account';
   $('#awsLayout').classList.toggle('mode-services', services);
   $('#awsLayout').classList.toggle('mode-logs', !services);
@@ -5437,42 +5437,6 @@ function applyAwsMode() {
   syncAwsSelectorLabels();
 }
 
-// Deterministic pseudo-random so a card's numbers hold still across re-renders
-// (and re-filters) instead of flickering every time the list redraws.
-function _seed(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-}
-
-function buildMockServices(acct) {
-  const stems = ['conversational-prod-server', 'ingest-worker', 'api-gateway', 'billing-sync',
-                 'notify-dispatch', 'report-builder', 'auth-service', 'media-transcoder',
-                 'search-indexer', 'webhook-fanout'];
-  const rnd = _seed(acct.id + '|' + acct.name);
-  const count = 3 + Math.floor(rnd() * 5);           // 3–7 services
-  const out = [];
-  for (let i = 0; i < count; i++) {
-    const desired = 1 + Math.floor(rnd() * 4);
-    const roll = rnd();
-    let running = desired, pending = 0, deployState = 'PRIMARY';
-    if (roll > 0.88) { running = 0; pending = desired; deployState = 'IN_PROGRESS'; }      // all down / rolling
-    else if (roll > 0.72) { running = Math.max(0, desired - 1); pending = 1; deployState = 'IN_PROGRESS'; }
-    else if (roll > 0.60) { running = Math.max(1, desired - 1); }                           // one short
-    const major = 1, minor = 10 + Math.floor(rnd() * 40), patch = Math.floor(rnd() * 20);
-    out.push({
-      name: stems[i % stems.length] + (i >= stems.length ? '-' + i : ''),
-      running, desired, pending, deployState,
-      image: stems[i % stems.length].replace(/-service|-server/, ''),
-      imageTag: major + '.' + minor + '.' + patch,
-      imageAgeMins: Math.floor(rnd() * 60 * 24 * 21) + 20,     // up to ~3 weeks
-      lastDeployMins: Math.floor(rnd() * 60 * 24 * 9) + 3,     // up to ~9 days
-      taskDefRev: 10 + Math.floor(rnd() * 90),
-    });
-  }
-  return out;
-}
-
 function svcStatus(s) {
   if (s.desired > 0 && s.running === 0) return { cls: 's-crit', pill: 'crit', label: 'Down' };
   if (s.deployState === 'IN_PROGRESS' || s.pending > 0) return { cls: 's-warn', pill: 'pending', label: 'Deploying' };
@@ -5486,13 +5450,30 @@ function agoText(mins) {
   return Math.round(mins / (60 * 24)) + 'd ago';
 }
 
-function loadAwsServices(id) {
-  const acct = awsAccounts.find(a => a.id === id);
-  if (!acct) return;
-  awsServices = buildMockServices(acct);
+async function loadAwsServices(id) {
   $('#awsSvcEmpty').style.display = 'none';
   $('#awsSvcBody').style.display = 'block';
-  renderAwsServices();
+  $('#awsSvcSummary').innerHTML = '';
+  $('#awsSvcCount').textContent = '';
+  $('#awsSvcGrid').innerHTML = '<div class="help" style="padding:8px 2px">Loading ECS services…</div>';
+  try {
+    const services = await api('/aws-log-accounts/' + id + '/ecs-services');
+    if (awsSelectedAccount !== id || awsMode !== 'services') return;   // selection moved on
+    awsServices = services;
+    if (!services.length) {
+      $('#awsSvcGrid').innerHTML = '<div class="help" style="padding:8px 2px">No ECS services found in this account.</div>';
+      $('#awsSvcCount').textContent = '0';
+      return;
+    }
+    renderAwsServices();
+  } catch (err) {
+    if (awsSelectedAccount !== id) return;
+    awsServices = [];
+    // Most likely the role can't read ECS yet -- show why, don't blow up.
+    $('#awsSvcGrid').innerHTML = '<div class="help" style="padding:8px 2px">'
+      + escapeHtml(err.message || 'Could not load ECS services.') + '</div>';
+    $('#awsSvcCount').textContent = '';
+  }
 }
 
 function renderAwsServices() {
@@ -5527,10 +5508,10 @@ function renderAwsServices() {
         <div class="svc-count ${penCls}"><b>${s.pending}</b><span>pending</span></div>
       </div>
       <div class="svc-meta">
-        <div class="svc-meta-row"><span class="k">Image</span><span class="v mono">${escapeHtml(s.image)}:${escapeHtml(s.imageTag)}</span></div>
-        <div class="svc-meta-row"><span class="k">Image age</span><span class="v">${agoText(s.imageAgeMins)}</span></div>
-        <div class="svc-meta-row"><span class="k">Last deploy</span><span class="v">${agoText(s.lastDeployMins)} · ${s.deployState === 'IN_PROGRESS' ? 'rolling out' : 'primary'}</span></div>
-        <div class="svc-meta-row"><span class="k">Task def</span><span class="v mono">rev ${s.taskDefRev}</span></div>
+        <div class="svc-meta-row"><span class="k">Image</span><span class="v mono">${s.image ? escapeHtml(s.image) + ':' + escapeHtml(s.imageTag || 'latest') : '&mdash;'}</span></div>
+        <div class="svc-meta-row"><span class="k">Image age</span><span class="v">${s.imageAgeMins == null ? '&mdash;' : agoText(s.imageAgeMins)}</span></div>
+        <div class="svc-meta-row"><span class="k">Last deploy</span><span class="v">${s.lastDeployMins == null ? '&mdash;' : agoText(s.lastDeployMins)} · ${s.deployState === 'IN_PROGRESS' ? 'rolling out' : 'primary'}</span></div>
+        <div class="svc-meta-row"><span class="k">Task def</span><span class="v mono">${s.taskDefRev == null ? '&mdash;' : 'rev ' + s.taskDefRev}</span></div>
       </div>
     </div>`;
   }).join('');

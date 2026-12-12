@@ -547,3 +547,17 @@ class LogGroupOut(BaseModel):
 class LogGroupLabelIn(BaseModel):
     log_group: str
     label: str = ""                      # blank clears the override
+
+
+class EcsServiceOut(BaseModel):
+    name: Optional[str] = None
+    cluster: Optional[str] = None
+    running: int = 0
+    desired: int = 0
+    pending: int = 0
+    deployState: str = "PRIMARY"         # PRIMARY (steady) | IN_PROGRESS (rolling out)
+    lastDeployMins: Optional[int] = None
+    taskDefRev: Optional[int] = None
+    image: str = ""                      # short repo name, e.g. "conversational-prod"
+    imageTag: str = ""
+    imageAgeMins: Optional[int] = None   # None when ecr:DescribeImages is not granted

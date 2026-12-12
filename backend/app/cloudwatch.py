@@ -90,6 +90,7 @@ def forget(connection_id: str) -> None:
         for key in [k for k in _sessions if k.startswith(f"{connection_id}:")]:
             _sessions.pop(key, None)
     _ecs_cache.pop(str(connection_id), None)
+    _ecs_detail_cache.pop(str(connection_id), None)
 
 
 def check_connection(connection) -> dict:
@@ -385,3 +386,147 @@ def _task_def_log_group(ecs, task_definition: str | None) -> str | None:
     except Exception:
         return None
     return None
+
+
+# ---- ECS service health for the Services tab (Phase 2) ----
+# Separate, shorter-lived cache from discover_ecs_services: that one only maps
+# log groups to names and can be stale for minutes; this drives a status panel
+# people watch, so it refreshes more often. Describe* across many accounts is
+# still not free, hence a cache rather than a live call per page view.
+_ECS_DETAIL_TTL = 30
+_ecs_detail_cache: dict[str, tuple[float, list[dict]]] = {}
+
+
+def _ecs_revision(arn: str | None) -> int | None:
+    if not arn:
+        return None
+    tail_part = arn.rsplit(":", 1)[-1]
+    return int(tail_part) if tail_part.isdigit() else None
+
+
+def _split_image(uri: str) -> tuple[str, str]:
+    """A container image URI -> (short repo name, tag). Digests are dropped."""
+    ref = (uri or "").split("@", 1)[0]
+    slash = ref.rfind("/")
+    colon = ref.rfind(":")
+    if colon > slash:                       # a ':' after the last '/' is the tag
+        repo_path, tag = ref[:colon], ref[colon + 1:]
+    else:
+        repo_path, tag = ref, "latest"
+    name = repo_path.rsplit("/", 1)[-1]
+    return name, tag
+
+
+def _mins_ago(dt) -> int | None:
+    if not dt:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return max(0, int((datetime.now(timezone.utc) - dt).total_seconds() // 60))
+
+
+def _describe_task_def_image(ecs, arn: str | None, cache: dict) -> dict:
+    """{image_uri, image_name, image_tag} for a task definition, memoised."""
+    if arn in cache:
+        return cache[arn]
+    res = {"image_uri": None, "image_name": "", "image_tag": ""}
+    try:
+        td = ecs.describe_task_definition(taskDefinition=arn)["taskDefinition"]
+        containers = td.get("containerDefinitions", [])
+        if containers:
+            uri = containers[0].get("image", "") or ""
+            name, tag = _split_image(uri)
+            res = {"image_uri": uri, "image_name": name, "image_tag": tag}
+    except Exception:
+        pass
+    cache[arn] = res
+    return res
+
+
+def _image_age_mins(session, uri: str | None, state: dict) -> int | None:
+    """When the running image was pushed, via ECR -- best effort. Needs
+    ecr:DescribeImages; the first AccessDenied stops us trying for this run so
+    a missing permission costs one call, not one per service."""
+    if not uri or ".dkr.ecr." not in uri or state["denied"]:
+        return None
+    ref = uri.split("@", 1)[0]
+    host, _, rest = ref.partition("/")
+    registry = host.split(".", 1)[0]                # account id
+    parts = host.split(".")
+    region = parts[3] if len(parts) > 3 else None   # 123.dkr.ecr.<region>.amazonaws.com
+    colon = rest.rfind(":")
+    repo = rest[:colon] if colon != -1 else rest
+    tag = rest[colon + 1:] if colon != -1 else "latest"
+    ck = (registry, region, repo, tag)
+    if ck in state["cache"]:
+        return state["cache"][ck]
+    mins = None
+    try:
+        client = state["clients"].get(region)
+        if client is None:
+            client = session.client("ecr", region_name=region, config=_CLIENT_CONFIG)
+            state["clients"][region] = client
+        resp = client.describe_images(registryId=registry, repositoryName=repo,
+                                       imageIds=[{"imageTag": tag}])
+        imgs = resp.get("imageDetails", [])
+        mins = _mins_ago(imgs[0].get("imagePushedAt")) if imgs else None
+    except Exception as e:                           # AccessDenied, repo gone, etc.
+        if "AccessDenied" in str(e) or "not authorized" in str(e):
+            state["denied"] = True
+    state["cache"][ck] = mins
+    return mins
+
+
+def describe_ecs_services(connection) -> list[dict]:
+    """Per-service task health, running image, last deploy and task-def revision
+    for the Services tab. Reuses the assumed-role session. Raises
+    CloudWatchError if ECS cannot be read (so the UI can show why); image age
+    needs ecr:DescribeImages and is simply omitted when that is not granted."""
+    key = str(connection.id)
+    now = time.monotonic()
+    cached = _ecs_detail_cache.get(key)
+    if cached and cached[0] > now:
+        return cached[1]
+
+    session = session_for(connection)               # may raise CloudWatchError
+    out: list[dict] = []
+    taskdef_cache: dict = {}
+    ecr_state = {"denied": False, "cache": {}, "clients": {}}
+    try:
+        ecs = session.client("ecs", config=_CLIENT_CONFIG)
+        for cluster_page in ecs.get_paginator("list_clusters").paginate():
+            for cluster_arn in cluster_page.get("clusterArns", []):
+                cluster = cluster_arn.rsplit("/", 1)[-1]
+                for svc_page in ecs.get_paginator("list_services").paginate(cluster=cluster_arn):
+                    arns = svc_page.get("serviceArns", [])
+                    for chunk in (arns[i:i + 10] for i in range(0, len(arns), 10)):
+                        if not chunk:
+                            continue
+                        described = ecs.describe_services(cluster=cluster_arn, services=chunk)
+                        for svc in described.get("services", []):
+                            deployments = svc.get("deployments", [])
+                            primary = next((d for d in deployments if d.get("status") == "PRIMARY"),
+                                           deployments[0] if deployments else {})
+                            in_progress = (primary.get("rolloutState") == "IN_PROGRESS"
+                                           or len(deployments) > 1)
+                            task_def = svc.get("taskDefinition")
+                            img = _describe_task_def_image(ecs, task_def, taskdef_cache)
+                            out.append({
+                                "name": svc.get("serviceName"),
+                                "cluster": cluster,
+                                "running": svc.get("runningCount", 0),
+                                "desired": svc.get("desiredCount", 0),
+                                "pending": svc.get("pendingCount", 0),
+                                "deployState": "IN_PROGRESS" if in_progress else "PRIMARY",
+                                "lastDeployMins": _mins_ago(primary.get("updatedAt") or svc.get("createdAt")),
+                                "taskDefRev": _ecs_revision(task_def),
+                                "image": img["image_name"],
+                                "imageTag": img["image_tag"],
+                                "imageAgeMins": _image_age_mins(session, img["image_uri"], ecr_state),
+                            })
+    except (ClientError, BotoCoreError) as e:
+        raise CloudWatchError(_friendly(e)) from e
+
+    out.sort(key=lambda s: (s.get("cluster") or "", s.get("name") or ""))
+    _ecs_detail_cache[key] = (now + _ECS_DETAIL_TTL, out)
+    return out

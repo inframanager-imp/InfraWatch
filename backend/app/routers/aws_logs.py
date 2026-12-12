@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 from .. import schemas
 from ..audit import log_action
 from ..cloudwatch import (
-    EXPORT_MAX_LINES, CloudWatchError, check_connection, discover_ecs_services,
-    export_range, fetch_backlog, forget, list_log_groups, tail,
+    EXPORT_MAX_LINES, CloudWatchError, check_connection, describe_ecs_services,
+    discover_ecs_services, export_range, fetch_backlog, forget, list_log_groups,
+    tail,
 )
 from ..s3 import forget as forget_s3
 from ..database import SessionLocal, get_db
@@ -223,6 +224,18 @@ async def account_log_groups(account_id: str, prefix: str | None = Query(None),
             cluster=next((m["cluster"] for m in matches if m.get("cluster")), None),
         ))
     return out
+
+
+@router.get("/aws-log-accounts/{account_id}/ecs-services", response_model=list[schemas.EcsServiceOut])
+async def account_ecs_services(account_id: str,
+                               db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Task health, running image and last deploy for every ECS service in the
+    account -- the Services tab. Uses the same assumed role as the log reader."""
+    account = _readable_account_or_403(db, user, account_id)
+    try:
+        return await asyncio.to_thread(describe_ecs_services, account)
+    except CloudWatchError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.put("/aws-log-accounts/{account_id}/log-groups/label", response_model=schemas.LogGroupOut)

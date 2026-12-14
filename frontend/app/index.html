@@ -1943,6 +1943,7 @@
           <div class="seg" id="awsModeToggle">
             <button data-aws-mode="logs" aria-pressed="true">Logs</button>
             <button data-aws-mode="services" aria-pressed="false">Services</button>
+            <button data-aws-mode="cloudfront" aria-pressed="false">CloudFront</button>
           </div>
           <button class="btn accent" id="awsHeadRefreshBtn" title="Refresh the current view from AWS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01"/><path d="M20.5 3.5V9H15"/></svg> Refresh</button>
           <button class="btn primary" id="awsAddBtn" style="display:none">+ Add account</button>
@@ -2067,6 +2068,23 @@
               </div>
             </div>
             <div id="awsAllTasksWrap"></div>
+          </div>
+        </section>
+
+        <section class="panel" id="awsCfPanel" style="display:none">
+          <div class="panel-head">
+            <h2>CloudFront</h2>
+            <span class="count" id="awsCfCount"></span>
+          </div>
+          <div id="awsCfEmpty" class="help" style="padding:16px">Pick an account to list its CloudFront distributions.</div>
+          <div id="awsCfBody" style="display:none">
+            <div class="svc-toolbar">
+              <div class="svc-summary" id="awsCfSummary"></div>
+              <div class="svc-tools">
+                <input class="input" id="awsCfFilter" placeholder="Filter distributions" style="max-width:220px" />
+              </div>
+            </div>
+            <div id="awsCfWrap"></div>
           </div>
         </section>
         </div>
@@ -5384,6 +5402,7 @@ async function selectAwsAccount(id) {
   syncAwsSelectorLabels();
   awsNote(null, '');
   if (awsMode === 'services') { loadAwsServices(id); return; }
+  if (awsMode === 'cloudfront') { loadAwsCloudfront(id); return; }
   $('#awsGroupList').innerHTML = '<div class="help" style="padding:12px 14px">Loading log groups…</div>';
   try {
     awsGroups = await api('/aws-log-accounts/' + id + '/log-groups');
@@ -5475,21 +5494,33 @@ document.addEventListener('click', e => { if (!e.target.closest('.aws-dd')) clos
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAwsDropdowns(); });
 
 function applyAwsMode() {
+  const logs = awsMode === 'logs';
   const services = awsMode === 'services';
+  const cloudfront = awsMode === 'cloudfront';
   $('#awsPageSub').textContent = services
     ? 'Every ECS task across all services — status, health, uptime and placement'
+    : cloudfront
+    ? 'Every CloudFront distribution in the account, read with the same role'
     : 'CloudWatch log groups, read with a role in each account';
-  $('#awsLayout').classList.toggle('mode-services', services);
-  $('#awsLayout').classList.toggle('mode-logs', !services);
-  $('#awsLogsViewer').style.display = services ? 'none' : '';
+  // Both the task table and the CloudFront table want the full-width layout;
+  // only Logs keeps the log-group column.
+  $('#awsLayout').classList.toggle('mode-services', !logs);
+  $('#awsLayout').classList.toggle('mode-logs', logs);
+  $('#awsLogsViewer').style.display = logs ? '' : 'none';
   $('#awsServicesPanel').style.display = services ? '' : 'none';
+  $('#awsCfPanel').style.display = cloudfront ? '' : 'none';
   // The log-group picker only makes sense for logs; the account picker is shared.
-  $('#awsGroupDD').style.display = services ? 'none' : '';
+  $('#awsGroupDD').style.display = logs ? '' : 'none';
   closeAwsDropdowns();
   if (services) {
     stopAwsStream();                                 // drop any live log socket
     if (awsSelectedAccount) loadAwsServices(awsSelectedAccount);
     else { stopAwsAuto(); $('#awsSvcBody').style.display = 'none'; $('#awsSvcEmpty').style.display = 'block'; $('#awsSvcCount').textContent = ''; }
+  } else if (cloudfront) {
+    stopAwsStream();
+    stopAwsAuto();                                   // CloudFront doesn't poll
+    if (awsSelectedAccount) loadAwsCloudfront(awsSelectedAccount);
+    else { $('#awsCfBody').style.display = 'none'; $('#awsCfEmpty').style.display = 'block'; $('#awsCfCount').textContent = ''; }
   } else if (awsSelectedAccount) {
     stopAwsAuto();                                   // leaving the task table
     selectAwsAccount(awsSelectedAccount);            // reload log groups
@@ -5732,9 +5763,124 @@ document.addEventListener('click', e => {
   if (e.target.closest && e.target.closest('#awsHeadRefreshBtn')) {
     if (!awsSelectedAccount) return;
     if (awsMode === 'services') loadAwsServices(awsSelectedAccount, true);
+    else if (awsMode === 'cloudfront') loadAwsCloudfront(awsSelectedAccount, true);
     else selectAwsAccount(awsSelectedAccount);       // reload log groups
     return;
   }
+});
+
+// ---- CloudFront distributions: a simple, sortable list ----
+// Global service: the backend reads us-east-1 regardless of account region.
+// Needs cloudfront:ListDistributions on the role; until it's granted the table
+// shows the same "role is missing ..." hint as the ECS tabs.
+let awsCf = [];
+let awsCfSort = { key: 'dist', dir: 1 };
+
+function cfName(d) {
+  // What a person recognises: the alias they put on it, else the CF domain.
+  return (d.aliases && d.aliases.length ? d.aliases[0] : d.domainName) || d.id || '';
+}
+function cfStatusPills(d) {
+  const en = d.enabled
+    ? '<span class="pill ok">enabled</span>'
+    : '<span class="pill muted">disabled</span>';
+  const deploying = d.status && d.status !== 'Deployed'
+    ? `<span class="pill warn">${escapeHtml(d.status.toLowerCase())}</span>` : '';
+  return en + deploying;
+}
+
+const CF_COLS = [
+  { key: 'dist', label: 'Distribution', val: d => cfName(d).toLowerCase(),
+    cell: d => {
+      const main = cfName(d);
+      const sub = (d.aliases && d.aliases.length ? d.domainName : d.id) || '';
+      return `<td><div>${escapeHtml(main)}</div>`
+        + (sub ? `<div class="muted mono" style="font-size:12px">${escapeHtml(sub)}</div>` : '') + `</td>`;
+    } },
+  { key: 'status', label: 'Status', val: d => (d.enabled ? 0 : 1) + (d.status === 'Deployed' ? 0 : 0.5),
+    cell: d => `<td>${cfStatusPills(d)}</td>` },
+  { key: 'modified', label: 'Last modified', num: true, val: d => d.lastModifiedMins == null ? Infinity : d.lastModifiedMins,
+    cell: d => `<td>${d.lastModifiedMins == null ? '&mdash;' : agoText(d.lastModifiedMins)}</td>` },
+];
+
+async function loadAwsCloudfront(id, fresh) {
+  $('#awsCfEmpty').style.display = 'none';
+  $('#awsCfBody').style.display = 'block';
+  $('#awsCfSummary').innerHTML = '';
+  $('#awsCfCount').textContent = '';
+  const btn = $('#awsHeadRefreshBtn'); if (btn) { btn.disabled = true; btn.classList.add('busy'); }
+  $('#awsCfWrap').innerHTML = '<div class="help" style="padding:8px 2px">Loading distributions…</div>';
+  try {
+    const list = await api('/aws-log-accounts/' + id + '/cloudfront' + (fresh ? '?fresh=1' : ''));
+    if (awsSelectedAccount !== id || awsMode !== 'cloudfront') return;   // selection moved on
+    awsCf = list;
+    if (!list.length) {
+      $('#awsCfWrap').innerHTML = '<div class="help" style="padding:8px 2px">No CloudFront distributions in this account.</div>';
+      $('#awsCfCount').textContent = '0';
+      return;
+    }
+    renderCloudfront();
+  } catch (err) {
+    if (awsSelectedAccount !== id) return;
+    awsCf = [];
+    // Most likely the role can't read CloudFront yet -- show why, don't blow up.
+    $('#awsCfWrap').innerHTML = '<div class="help" style="padding:8px 2px">'
+      + escapeHtml(err.message || 'Could not load CloudFront distributions.') + '</div>';
+    $('#awsCfCount').textContent = '';
+  } finally {
+    const b = $('#awsHeadRefreshBtn'); if (b) { b.disabled = false; b.classList.remove('busy'); }
+  }
+}
+
+function renderCloudfront() {
+  const wrap = $('#awsCfWrap');
+  if (!wrap) return;
+  $('#awsCfCount').textContent = awsCf.length || '';
+
+  const enabled = awsCf.filter(d => d.enabled).length;
+  const deploying = awsCf.filter(d => d.status && d.status !== 'Deployed').length;
+  $('#awsCfSummary').innerHTML =
+    `<span class="pill ok">${enabled} enabled</span>` +
+    (awsCf.length - enabled ? `<span class="pill muted">${awsCf.length - enabled} disabled</span>` : '') +
+    (deploying ? `<span class="pill warn">${deploying} deploying</span>` : '');
+
+  if (!CF_COLS.some(c => c.key === awsCfSort.key)) awsCfSort = { key: 'dist', dir: 1 };
+  const col = CF_COLS.find(c => c.key === awsCfSort.key);
+
+  const q = ($('#awsCfFilter').value || '').trim().toLowerCase();
+  let list = awsCf.filter(d => !q
+    || cfName(d).toLowerCase().includes(q)
+    || (d.domainName || '').toLowerCase().includes(q)
+    || (d.id || '').toLowerCase().includes(q)
+    || (d.aliases || []).some(a => a.toLowerCase().includes(q)));
+
+  list = list.slice().sort((a, b) => {
+    const av = col.val(a), bv = col.val(b);
+    if (col.num) return (av - bv) * awsCfSort.dir;
+    const as = String(av), bs = String(bv);
+    return (as < bs ? -1 : as > bs ? 1 : 0) * awsCfSort.dir;
+  });
+
+  if (!list.length) { wrap.innerHTML = '<div class="help" style="padding:8px 2px">No distributions match.</div>'; return; }
+
+  const head = CF_COLS.map(c => {
+    const active = c.key === awsCfSort.key;
+    const arrow = active ? (awsCfSort.dir === 1 ? '&uarr;' : '&darr;') : '&updownarrow;';
+    return `<th class="sortable${active ? ' active' : ''}" data-cf-sort="${c.key}" title="Sort by ${c.label}">${c.label}<span class="sort-arrow">${arrow}</span></th>`;
+  }).join('');
+  const body = list.map(d => `<tr>${CF_COLS.map(c => c.cell(d)).join('')}</tr>`).join('');
+  wrap.innerHTML = `<div class="svc-table-scroll"><table class="svc-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'awsCfFilter') renderCloudfront();
+});
+document.addEventListener('click', e => {
+  const th = e.target.closest ? e.target.closest('#awsCfWrap th.sortable') : null;
+  if (!th) return;
+  const key = th.dataset.cfSort;
+  if (awsCfSort.key === key) awsCfSort.dir *= -1; else awsCfSort = { key, dir: 1 };
+  renderCloudfront();
 });
 
 let awsScope = 'ecs';

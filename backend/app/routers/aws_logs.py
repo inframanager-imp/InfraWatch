@@ -9,9 +9,9 @@ from sqlalchemy.orm import Session
 from .. import schemas
 from ..audit import log_action
 from ..cloudwatch import (
-    EXPORT_MAX_LINES, CloudWatchError, check_connection, describe_ecs_all_tasks,
-    describe_ecs_services, describe_ecs_tasks, discover_ecs_services, export_range,
-    fetch_backlog, forget, list_log_groups, tail,
+    EXPORT_MAX_LINES, CloudWatchError, check_connection, describe_cloudfront,
+    describe_ecs_all_tasks, describe_ecs_services, describe_ecs_tasks,
+    discover_ecs_services, export_range, fetch_backlog, forget, list_log_groups, tail,
 )
 from ..s3 import forget as forget_s3
 from ..database import SessionLocal, get_db
@@ -247,6 +247,20 @@ async def account_ecs_all_tasks(account_id: str, fresh: bool = Query(False),
     account = _readable_account_or_403(db, user, account_id)
     try:
         return await asyncio.to_thread(describe_ecs_all_tasks, account, fresh)
+    except CloudWatchError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/aws-log-accounts/{account_id}/cloudfront", response_model=list[schemas.CloudFrontOut])
+async def account_cloudfront(account_id: str, fresh: bool = Query(False),
+                             db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Every CloudFront distribution in the account -- the CloudFront tab.
+    CloudFront is global, so this reads us-east-1 regardless of the account's
+    region. Needs cloudfront:ListDistributions on the role. fresh=1 bypasses
+    the 60s cache (the Refresh button)."""
+    account = _readable_account_or_403(db, user, account_id)
+    try:
+        return await asyncio.to_thread(describe_cloudfront, account, fresh)
     except CloudWatchError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

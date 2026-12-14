@@ -92,6 +92,7 @@ def forget(connection_id: str) -> None:
     _ecs_cache.pop(str(connection_id), None)
     _ecs_detail_cache.pop(str(connection_id), None)
     _ecs_tasks_cache.pop(str(connection_id), None)
+    _cf_cache.pop(str(connection_id), None)
 
 
 def check_connection(connection) -> dict:
@@ -398,6 +399,10 @@ _ECS_DETAIL_TTL = 30
 _ecs_detail_cache: dict[str, tuple[float, list[dict]]] = {}
 _ecs_tasks_cache: dict[str, tuple[float, list[dict]]] = {}
 
+# CloudFront distributions change rarely, so a slightly longer cache than ECS.
+_CF_TTL = 60
+_cf_cache: dict[str, tuple[float, list[dict]]] = {}
+
 
 def _ecs_revision(arn: str | None) -> int | None:
     if not arn:
@@ -683,4 +688,48 @@ def describe_ecs_services(connection, force: bool = False) -> list[dict]:
 
     out.sort(key=lambda s: (s.get("cluster") or "", s.get("name") or ""))
     _ecs_detail_cache[key] = (now + _ECS_DETAIL_TTL, out)
+    return out
+
+
+def describe_cloudfront(connection, force: bool = False) -> list[dict]:
+    """Every CloudFront distribution in the account, for the CloudFront tab.
+
+    CloudFront is a global service: its API and metrics live only in us-east-1
+    regardless of the account's configured region, so the client is pinned
+    there rather than taking connection.region like every other call here.
+    Reuses the assumed-role session; raises CloudWatchError if CloudFront
+    cannot be read (so the UI can show the missing-permission hint). Needs
+    cloudfront:ListDistributions. force=True bypasses the 60s cache."""
+    key = str(connection.id)
+    now = time.monotonic()
+    cached = _cf_cache.get(key)
+    if not force and cached and cached[0] > now:
+        return cached[1]
+
+    session = session_for(connection)               # may raise CloudWatchError
+    out: list[dict] = []
+    try:
+        cf = session.client("cloudfront", region_name="us-east-1", config=_CLIENT_CONFIG)
+        for page in cf.get_paginator("list_distributions").paginate():
+            dist_list = page.get("DistributionList") or {}
+            for d in dist_list.get("Items", []) or []:
+                aliases = (d.get("Aliases") or {}).get("Items", []) or []
+                origins = [o.get("DomainName") for o in
+                           (d.get("Origins") or {}).get("Items", []) or [] if o.get("DomainName")]
+                out.append({
+                    "id": d.get("Id"),
+                    "domainName": d.get("DomainName"),
+                    "aliases": aliases,
+                    "enabled": bool(d.get("Enabled")),
+                    "status": d.get("Status"),            # Deployed / InProgress
+                    "lastModifiedMins": _mins_ago(d.get("LastModifiedTime")),
+                    "comment": d.get("Comment") or "",
+                    "priceClass": d.get("PriceClass"),
+                    "origins": origins,
+                })
+    except (ClientError, BotoCoreError) as e:
+        raise CloudWatchError(_friendly(e)) from e
+
+    out.sort(key=lambda x: ((x.get("aliases") or [x.get("domainName") or ""])[0]).lower())
+    _cf_cache[key] = (now + _CF_TTL, out)
     return out

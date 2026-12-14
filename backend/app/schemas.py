@@ -580,3 +580,15 @@ class EcsTaskOut(BaseModel):
     launchType: Optional[str] = None
     capacityProvider: Optional[str] = None
     startedBy: Optional[str] = None
+
+
+class CloudFrontOut(BaseModel):
+    id: Optional[str] = None
+    domainName: Optional[str] = None
+    aliases: list[str] = []
+    enabled: bool = True
+    status: Optional[str] = None
+    lastModifiedMins: Optional[int] = None
+    comment: str = ""
+    priceClass: Optional[str] = None
+    origins: list[str] = []

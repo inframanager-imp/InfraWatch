@@ -148,18 +148,42 @@
   .btn{
     display:inline-flex; align-items:center; justify-content:center; gap:6px;
     font-size:12.5px; font-weight:600; padding:8px 13px; border-radius:var(--r-md);
-    border:1px solid var(--border); background:var(--surface); color:var(--text);
+    border:1px solid var(--border); color:var(--text);
+    background:linear-gradient(180deg, var(--surface), var(--raised));
+    box-shadow:0 1px 1.5px rgba(0,0,0,.05);
     cursor:pointer; white-space:nowrap;
+    transition:background .15s ease, border-color .15s ease, box-shadow .15s ease,
+               color .15s ease, transform .08s ease;
   }
-  .btn:hover{ background:var(--raised); }
-  .btn.primary{ background:var(--accent); border-color:var(--accent); color:oklch(1 0 0); }
-  .btn.primary:hover{ filter:brightness(1.08); }
-  .btn.danger{ color:var(--crit-ink); border-color:var(--border); }
-  .btn.danger:hover{ background:var(--crit-soft); }
+  .btn:hover{ border-color:color-mix(in oklab, var(--text) 22%, var(--border));
+              box-shadow:0 2px 8px rgba(0,0,0,.09); }
+  .btn:active{ transform:translateY(1px); box-shadow:0 1px 1.5px rgba(0,0,0,.05); }
+  .btn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .btn svg{ width:14px; height:14px; flex:none; }
+  /* Solid accent for the one primary action on a view. */
+  .btn.primary{ background:var(--accent); border-color:var(--accent); color:oklch(1 0 0);
+                box-shadow:0 1px 2px color-mix(in oklab, var(--accent) 22%, transparent); }
+  .btn.primary:hover{ filter:brightness(1.07); border-color:var(--accent);
+                      box-shadow:0 3px 10px color-mix(in oklab, var(--accent) 28%, transparent); }
+  /* Soft-accent tint for a frequent, safe action (Reload / Refresh): lifts off
+     the surface without competing with a primary button. */
+  .btn.accent{ color:var(--accent-ink);
+    background:linear-gradient(180deg, var(--surface), var(--accent-soft));
+    border-color:color-mix(in oklab, var(--accent) 36%, var(--border));
+    box-shadow:0 1px 1.5px color-mix(in oklab, var(--accent) 9%, transparent); }
+  .btn.accent:hover{ background:var(--accent-soft); border-color:var(--accent);
+                     box-shadow:0 2px 8px color-mix(in oklab, var(--accent) 20%, transparent); }
+  .btn.danger{ color:var(--crit-ink); }
+  .btn.danger:hover{ background:var(--crit-soft);
+                     border-color:color-mix(in oklab, var(--crit) 48%, var(--border));
+                     box-shadow:0 2px 8px color-mix(in oklab, var(--crit) 20%, transparent); }
   .btn.small{ padding:5px 9px; font-size:11.5px; }
+  .btn.small svg{ width:13px; height:13px; }
   .btn.block{ width:100%; }
-  .btn:disabled{ opacity:.45; cursor:not-allowed; }
+  .btn:disabled{ opacity:.55; cursor:not-allowed; box-shadow:none; }
+  .btn:disabled:hover{ transform:none; border-color:var(--border); box-shadow:none; }
   .btn.on{ background:var(--accent-soft); border-color:var(--accent); color:var(--accent-ink); }
+  .btn.busy svg{ animation:reload-spin .7s linear infinite; }
   /* Logs is a text link, not a button — it navigates, it does not mutate. */
   .link{
     background:none; border:0; padding:0; cursor:pointer;
@@ -648,8 +672,11 @@
   .seg button{
     border:0; background:none; cursor:pointer; border-radius:var(--r-sm); padding:6px 12px;
     font-family:var(--mono); font-size:11px; font-weight:600; color:var(--muted);
+    transition:background .15s ease, color .15s ease, box-shadow .15s ease;
   }
-  .seg button[aria-pressed="true"]{ background:var(--surface); color:var(--accent-ink); }
+  .seg button:hover{ color:var(--text); }
+  .seg button[aria-pressed="true"]{ background:var(--surface); color:var(--accent-ink);
+    box-shadow:0 1px 3px rgba(0,0,0,.12); }
 
   /* ============================================================ SURFACES */
   .panel{ background:var(--surface); border:1px solid var(--border); border-radius:var(--r-lg); }
@@ -1852,10 +1879,10 @@
                   </div>
                   <button class="btn small" id="liveLogsPauseBtn">&#10073;&#10073; Pause</button>
                   <label class="autoscroll-label"><input type="checkbox" id="liveLogsAutoscroll" checked /> Auto-scroll</label>
-                  <button class="btn small" id="liveLogsReloadBtn" title="Reconnect and replay the recent history again">&#8635; Reload</button>
+                  <button class="btn small accent" id="liveLogsReloadBtn" title="Reconnect and replay the recent history again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01"/><path d="M20.5 3.5V9H15"/></svg> Reload</button>
                   <button class="btn small" id="liveLogsClearBtn">Clear</button>
-                  <button class="btn small" id="liveLogsExportBtn" title="Download a date range straight from the VM">&#8681; Export</button>
-                  <button class="btn small fs-attn" id="liveLogsExpandBtn" aria-pressed="false">&#9713; Full screen</button>
+                  <button class="btn small" id="liveLogsExportBtn" title="Download a date range straight from the VM"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg> Export</button>
+                  <button class="btn small fs-attn" id="liveLogsExpandBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M21 16v5h-5"/><path d="M3 16v5h5"/></svg> Full screen</button>
                   <span class="log-status" id="liveLogsUpdated"></span>
                 </div>
                 <div class="terminal" id="liveLogsContent"></div>
@@ -1907,7 +1934,7 @@
             <button data-aws-mode="logs" aria-pressed="true">Logs</button>
             <button data-aws-mode="services" aria-pressed="false">Services</button>
           </div>
-          <button class="btn" id="awsHeadRefreshBtn" title="Refresh the current view from AWS">&#8635; Refresh</button>
+          <button class="btn accent" id="awsHeadRefreshBtn" title="Refresh the current view from AWS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01"/><path d="M20.5 3.5V9H15"/></svg> Refresh</button>
           <button class="btn primary" id="awsAddBtn" style="display:none">+ Add account</button>
         </div>
       </div>
@@ -2000,10 +2027,10 @@
                   <input type="text" id="awsSearch" placeholder="grep &hellip;" />
                 </div>
                 <label class="autoscroll-label"><input type="checkbox" id="awsAutoscroll" checked /> Auto-scroll</label>
-                <button class="btn small" id="awsReloadBtn">&#8635; Reload</button>
+                <button class="btn small accent" id="awsReloadBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01"/><path d="M20.5 3.5V9H15"/></svg> Reload</button>
                 <button class="btn small" id="awsClearBtn">Clear</button>
-                <button class="btn small" id="awsExportBtn" title="Download a date range from CloudWatch">&#8681; Export</button>
-                <button class="btn small fs-attn" id="awsExpandBtn" aria-pressed="false">&#9713; Full screen</button>
+                <button class="btn small" id="awsExportBtn" title="Download a date range from CloudWatch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg> Export</button>
+                <button class="btn small fs-attn" id="awsExpandBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M21 16v5h-5"/><path d="M3 16v5h5"/></svg> Full screen</button>
               </div>
               <div class="terminal" id="awsLogContent"></div>
               <div class="log-foot">
@@ -2041,7 +2068,7 @@
         <div class="page-head-actions">
           <label class="visually-hidden" for="s3AccountSelect">AWS account</label>
           <select class="log-select" id="s3AccountSelect"></select>
-          <button class="btn small" id="s3RefreshBtn" title="Re-read from AWS instead of the cached listing">&#8635; Refresh</button>
+          <button class="btn small accent" id="s3RefreshBtn" title="Re-read from AWS instead of the cached listing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01"/><path d="M20.5 3.5V9H15"/></svg> Refresh</button>
         </div>
       </div>
       <section class="panel">
@@ -5538,7 +5565,7 @@ async function loadAwsServices(id, fresh) {
   $('#awsSvcBody').style.display = 'block';
   $('#awsSvcSummary').innerHTML = '';
   $('#awsSvcCount').textContent = '';
-  const btn = $('#awsHeadRefreshBtn'); if (btn) btn.disabled = true;
+  const btn = $('#awsHeadRefreshBtn'); if (btn) { btn.disabled = true; btn.classList.add('busy'); }
   $('#awsAllTasksWrap').innerHTML = '<div class="help" style="padding:8px 2px">Loading ECS tasks…</div>';
   try {
     const tasks = await api('/aws-log-accounts/' + id + '/ecs-tasks' + (fresh ? '?fresh=1' : ''));
@@ -5558,7 +5585,7 @@ async function loadAwsServices(id, fresh) {
       + escapeHtml(err.message || 'Could not load ECS tasks.') + '</div>';
     $('#awsSvcCount').textContent = '';
   } finally {
-    const b = $('#awsHeadRefreshBtn'); if (b) b.disabled = false;
+    const b = $('#awsHeadRefreshBtn'); if (b) { b.disabled = false; b.classList.remove('busy'); }
   }
 }
 

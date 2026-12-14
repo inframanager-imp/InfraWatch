@@ -1131,6 +1131,16 @@
   .svc-table tbody tr:hover{ background:var(--raised); }
   .svc-table td.mono{ font-family:var(--mono); font-size:11.5px; font-variant-numeric:tabular-nums; }
   .svc-table td.reason{ max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .svc-tools{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .svc-auto{ display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); cursor:pointer; white-space:nowrap; }
+  .svc-auto input{ accent-color:var(--accent); margin:0; }
+  .svc-updated{ font-size:11.5px; color:var(--muted); white-space:nowrap; display:inline-flex; align-items:center; gap:6px; }
+  .svc-updated.live::before{ content:""; width:7px; height:7px; border-radius:50%; background:var(--ok);
+    box-shadow:0 0 0 0 color-mix(in oklab, var(--ok) 60%, transparent); animation:live-pulse 1.8s ease-out infinite; }
+  @keyframes live-pulse{ 0%{ box-shadow:0 0 0 0 color-mix(in oklab, var(--ok) 55%, transparent); }
+    70%{ box-shadow:0 0 0 6px color-mix(in oklab, var(--ok) 0%, transparent); }
+    100%{ box-shadow:0 0 0 0 color-mix(in oklab, var(--ok) 0%, transparent); } }
+  @media (prefers-reduced-motion: reduce){ .svc-updated.live::before{ animation:none; } }
   .svc-table th.sortable{ cursor:pointer; user-select:none; }
   .svc-table th.sortable:hover{ color:var(--text); }
   .svc-table th .sort-arrow{ margin-left:5px; font-size:11px; opacity:.35; }
@@ -2050,7 +2060,11 @@
           <div id="awsSvcBody" style="display:none">
             <div class="svc-toolbar">
               <div class="svc-summary" id="awsSvcSummary"></div>
-              <input class="input" id="awsSvcFilter" placeholder="Filter tasks or service" style="max-width:220px" />
+              <div class="svc-tools">
+                <span class="svc-updated" id="awsSvcUpdated"></span>
+                <label class="svc-auto" title="Re-read tasks automatically every 15s while this tab is open"><input type="checkbox" id="awsAutoRefresh" checked> Auto</label>
+                <input class="input" id="awsSvcFilter" placeholder="Filter tasks or service" style="max-width:220px" />
+              </div>
             </div>
             <div id="awsAllTasksWrap"></div>
           </div>
@@ -5475,10 +5489,12 @@ function applyAwsMode() {
   if (services) {
     stopAwsStream();                                 // drop any live log socket
     if (awsSelectedAccount) loadAwsServices(awsSelectedAccount);
-    else { $('#awsSvcBody').style.display = 'none'; $('#awsSvcEmpty').style.display = 'block'; $('#awsSvcCount').textContent = ''; }
+    else { stopAwsAuto(); $('#awsSvcBody').style.display = 'none'; $('#awsSvcEmpty').style.display = 'block'; $('#awsSvcCount').textContent = ''; }
   } else if (awsSelectedAccount) {
+    stopAwsAuto();                                   // leaving the task table
     selectAwsAccount(awsSelectedAccount);            // reload log groups
   } else {
+    stopAwsAuto();
     $('#awsGroupList').innerHTML = '<div class="help" style="padding:12px 14px">Pick an account first.</div>';
     $('#awsGroupCount').textContent = '';
   }
@@ -5574,20 +5590,91 @@ async function loadAwsServices(id, fresh) {
     if (!tasks.length) {
       $('#awsAllTasksWrap').innerHTML = '<div class="help" style="padding:8px 2px">No ECS tasks found in this account.</div>';
       $('#awsSvcCount').textContent = '0';
+      markTasksUpdated();
+      startAwsAuto();                                 // keep watching -- tasks may appear mid-deploy
       return;
     }
     renderAllTasks();
+    markTasksUpdated();
+    startAwsAuto();
   } catch (err) {
     if (awsSelectedAccount !== id) return;
     awsTasks = [];
+    stopAwsAuto();                                    // don't poll a role that can't read ECS
     // Most likely the role can't read ECS yet -- show why, don't blow up.
     $('#awsAllTasksWrap').innerHTML = '<div class="help" style="padding:8px 2px">'
       + escapeHtml(err.message || 'Could not load ECS tasks.') + '</div>';
     $('#awsSvcCount').textContent = '';
+    $('#awsSvcUpdated').textContent = '';
   } finally {
     const b = $('#awsHeadRefreshBtn'); if (b) { b.disabled = false; b.classList.remove('busy'); }
   }
 }
+
+// ---- Live auto-refresh for the task table ----
+let awsAutoTimer = null;
+const AWS_AUTO_MS = 15000;
+
+function markTasksUpdated() {
+  const el = $('#awsSvcUpdated');
+  if (!el) return;
+  const on = $('#awsAutoRefresh') && $('#awsAutoRefresh').checked;
+  const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  el.textContent = (on ? 'live · ' : '') + 'updated ' + t;
+  el.classList.toggle('live', !!on);
+}
+
+// Re-poll without the loading placeholder or button spin, so sort/filter and
+// scroll position stay put while the table updates in place.
+async function refreshTasksSilently() {
+  const id = awsSelectedAccount;
+  if (!id || awsMode !== 'services') return;
+  try {
+    const tasks = await api('/aws-log-accounts/' + id + '/ecs-tasks?fresh=1');
+    if (awsSelectedAccount !== id || awsMode !== 'services') return;
+    awsTasks = tasks;
+    if (!tasks.length) {
+      $('#awsAllTasksWrap').innerHTML = '<div class="help" style="padding:8px 2px">No ECS tasks found in this account.</div>';
+      $('#awsSvcCount').textContent = '0';
+      $('#awsSvcSummary').innerHTML = '';
+    } else {
+      renderAllTasks();
+    }
+    markTasksUpdated();
+  } catch (e) {
+    /* transient -- keep the last good table, try again next tick */
+  }
+}
+
+function stopAwsAuto() { if (awsAutoTimer) { clearInterval(awsAutoTimer); awsAutoTimer = null; } }
+
+function startAwsAuto() {
+  stopAwsAuto();
+  const on = $('#awsAutoRefresh') && $('#awsAutoRefresh').checked;
+  markTasksUpdated();
+  if (!on || awsMode !== 'services' || !awsSelectedAccount) return;
+  awsAutoTimer = setInterval(() => {
+    if (document.hidden) return;                      // pause while the tab isn't visible
+    if (awsMode !== 'services' || !awsSelectedAccount) { stopAwsAuto(); return; }
+    // Also pause when the panel is off-screen (another in-app view is open).
+    if (!$('#awsServicesPanel') || $('#awsServicesPanel').offsetParent === null) return;
+    refreshTasksSilently();
+  }, AWS_AUTO_MS);
+}
+
+document.addEventListener('change', e => {
+  if (e.target && e.target.id === 'awsAutoRefresh') {
+    if (e.target.checked) { refreshTasksSilently(); startAwsAuto(); }
+    else { stopAwsAuto(); markTasksUpdated(); }
+  }
+});
+// Returning to the tab after it was hidden: refresh at once so it's current.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && awsMode === 'services' && awsSelectedAccount
+      && $('#awsAutoRefresh') && $('#awsAutoRefresh').checked) {
+    refreshTasksSilently();
+  }
+});
 
 function renderAllTasks() {
   const wrap = $('#awsAllTasksWrap');

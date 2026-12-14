@@ -5906,6 +5906,15 @@ function cfInvStatusPill(s) {
   const cls = s === 'Completed' ? 'ok' : s === 'InProgress' ? 'warn' : 'muted';
   return `<span class="pill ${cls}">${escapeHtml((s || '?'))}</span>`;
 }
+// Match the AWS console: "December 14, 2026 at 6:58:41 AM UTC".
+function cfInvDate(iso) {
+  if (!iso) return '&mdash;';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return escapeHtml(iso);
+  const date = d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true, timeZone: 'UTC' });
+  return escapeHtml(date + ' at ' + time + ' UTC');
+}
 function cfDrillHead(name) {
   return `<div class="cf-drill-head"><button class="btn small" id="awsCfBackBtn">&larr; Distributions</button>`
     + `<span class="cf-drill-title">${escapeHtml(name)} &middot; invalidations</span></div>`;
@@ -5940,7 +5949,7 @@ function renderCfInvalidations(list) {
   const rows = list.map(iv => `<tr>
     <td class="mono" title="${escapeHtml(iv.id || '')}">${iv.id ? escapeHtml(iv.id) : '&mdash;'}</td>
     <td>${cfInvStatusPill(iv.status)}</td>
-    <td title="${escapeHtml(iv.created || '')}">${iv.created ? escapeHtml(new Date(iv.created).toLocaleString()) : '&mdash;'}</td>
+    <td title="${escapeHtml(iv.created || '')}">${cfInvDate(iv.created)}</td>
   </tr>`).join('');
   $('#awsCfWrap').innerHTML = head
     + `<div class="svc-table-scroll"><table class="svc-table"><thead><tr><th>Invalidation ID</th><th>Status</th><th>Date created</th></tr></thead><tbody>${rows}</tbody></table></div>`;

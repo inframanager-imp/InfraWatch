@@ -592,3 +592,10 @@ class CloudFrontOut(BaseModel):
     comment: str = ""
     priceClass: Optional[str] = None
     origins: list[str] = []
+
+
+class CloudFrontInvalidationOut(BaseModel):
+    id: Optional[str] = None
+    status: Optional[str] = None
+    created: Optional[str] = None
+    createdMins: Optional[int] = None

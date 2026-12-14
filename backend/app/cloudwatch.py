@@ -93,6 +93,8 @@ def forget(connection_id: str) -> None:
     _ecs_detail_cache.pop(str(connection_id), None)
     _ecs_tasks_cache.pop(str(connection_id), None)
     _cf_cache.pop(str(connection_id), None)
+    for k in [k for k in _cf_inv_cache if k.startswith(f"{connection_id}:")]:
+        _cf_inv_cache.pop(k, None)
 
 
 def check_connection(connection) -> dict:
@@ -402,6 +404,7 @@ _ecs_tasks_cache: dict[str, tuple[float, list[dict]]] = {}
 # CloudFront distributions change rarely, so a slightly longer cache than ECS.
 _CF_TTL = 60
 _cf_cache: dict[str, tuple[float, list[dict]]] = {}
+_cf_inv_cache: dict[str, tuple[float, list[dict]]] = {}   # keyed account:distId
 
 
 def _ecs_revision(arn: str | None) -> int | None:
@@ -732,4 +735,36 @@ def describe_cloudfront(connection, force: bool = False) -> list[dict]:
 
     out.sort(key=lambda x: ((x.get("aliases") or [x.get("domainName") or ""])[0]).lower())
     _cf_cache[key] = (now + _CF_TTL, out)
+    return out
+
+
+def describe_cloudfront_invalidations(connection, dist_id: str, force: bool = False) -> list[dict]:
+    """Invalidations for one CloudFront distribution, newest first -- the
+    drill-down under the CloudFront tab. us-east-1 like the rest of CloudFront.
+    Needs cloudfront:ListInvalidations. force=True bypasses the 60s cache."""
+    key = f"{connection.id}:{dist_id}"
+    now = time.monotonic()
+    cached = _cf_inv_cache.get(key)
+    if not force and cached and cached[0] > now:
+        return cached[1]
+
+    session = session_for(connection)               # may raise CloudWatchError
+    out: list[dict] = []
+    try:
+        cf = session.client("cloudfront", region_name="us-east-1", config=_CLIENT_CONFIG)
+        for page in cf.get_paginator("list_invalidations").paginate(DistributionId=dist_id):
+            inv_list = page.get("InvalidationList") or {}
+            for inv in inv_list.get("Items", []) or []:
+                ct = inv.get("CreateTime")
+                out.append({
+                    "id": inv.get("Id"),
+                    "status": inv.get("Status"),      # Completed / InProgress
+                    "created": ct.isoformat() if ct else None,
+                    "createdMins": _mins_ago(ct),
+                })
+    except (ClientError, BotoCoreError) as e:
+        raise CloudWatchError(_friendly(e)) from e
+
+    out.sort(key=lambda x: x.get("createdMins") if x.get("createdMins") is not None else 1_000_000_000)
+    _cf_inv_cache[key] = (now + _CF_TTL, out)
     return out

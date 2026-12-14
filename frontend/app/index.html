@@ -1131,6 +1131,11 @@
   .svc-table tbody tr:hover{ background:var(--raised); }
   .svc-table td.mono{ font-family:var(--mono); font-size:11.5px; font-variant-numeric:tabular-nums; }
   .svc-table td.reason{ max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .svc-table tr.cf-row{ cursor:pointer; }
+  .svc-table tr.cf-row:hover .cf-link{ text-decoration:underline; }
+  .cf-link{ color:var(--accent-ink); font-weight:600; }
+  .cf-drill-head{ display:flex; align-items:center; gap:12px; padding:12px 16px 0; }
+  .cf-drill-title{ font-weight:600; }
   .svc-tools{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
   .svc-auto{ display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); cursor:pointer; white-space:nowrap; }
   .svc-auto input{ accent-color:var(--accent); margin:0; }
@@ -2078,7 +2083,7 @@
           </div>
           <div id="awsCfEmpty" class="help" style="padding:16px">Pick an account to list its CloudFront distributions.</div>
           <div id="awsCfBody" style="display:none">
-            <div class="svc-toolbar">
+            <div class="svc-toolbar" id="awsCfToolbar">
               <div class="svc-summary" id="awsCfSummary"></div>
               <div class="svc-tools">
                 <input class="input" id="awsCfFilter" placeholder="Filter distributions" style="max-width:220px" />
@@ -5763,7 +5768,10 @@ document.addEventListener('click', e => {
   if (e.target.closest && e.target.closest('#awsHeadRefreshBtn')) {
     if (!awsSelectedAccount) return;
     if (awsMode === 'services') loadAwsServices(awsSelectedAccount, true);
-    else if (awsMode === 'cloudfront') loadAwsCloudfront(awsSelectedAccount, true);
+    else if (awsMode === 'cloudfront') {
+      if (awsCfInvFor) openCfInvalidations(awsCfInvFor, awsCfInvName, true);  // refresh the drill
+      else loadAwsCloudfront(awsSelectedAccount, true);
+    }
     else selectAwsAccount(awsSelectedAccount);       // reload log groups
     return;
   }
@@ -5789,21 +5797,39 @@ function cfStatusPills(d) {
   return en + deploying;
 }
 
+function cfPrice(p) { return p ? String(p).replace('PriceClass_', '') : ''; }
+function cfOriginsCell(d) {
+  const o = d.origins || [];
+  if (!o.length) return '<td>&mdash;</td>';
+  const extra = o.length > 1 ? ` <span class="muted">+${o.length - 1}</span>` : '';
+  return `<td class="mono" title="${escapeHtml(o.join(', '))}">${escapeHtml(o[0])}${extra}</td>`;
+}
+
 const CF_COLS = [
   { key: 'dist', label: 'Distribution', val: d => cfName(d).toLowerCase(),
     cell: d => {
       const main = cfName(d);
-      const sub = (d.aliases && d.aliases.length ? d.domainName : d.id) || '';
-      return `<td><div>${escapeHtml(main)}</div>`
+      const sub = (d.aliases && d.aliases.length ? d.domainName : '') || '';
+      return `<td><div class="cf-link">${escapeHtml(main)}</div>`
         + (sub ? `<div class="muted mono" style="font-size:12px">${escapeHtml(sub)}</div>` : '') + `</td>`;
     } },
+  { key: 'id', label: 'ID', val: d => (d.id || '').toLowerCase(),
+    cell: d => `<td class="mono" title="${escapeHtml(d.id || '')}">${d.id ? escapeHtml(d.id) : '&mdash;'}</td>` },
   { key: 'status', label: 'Status', val: d => (d.enabled ? 0 : 1) + (d.status === 'Deployed' ? 0 : 0.5),
     cell: d => `<td>${cfStatusPills(d)}</td>` },
+  { key: 'desc', label: 'Description', val: d => (d.comment || '').toLowerCase(),
+    cell: d => `<td title="${escapeHtml(d.comment || '')}">${d.comment ? escapeHtml(d.comment) : '&mdash;'}</td>` },
+  { key: 'origins', label: 'Origins', val: d => ((d.origins || [])[0] || '').toLowerCase(),
+    cell: d => cfOriginsCell(d) },
+  { key: 'price', label: 'Price class', val: d => cfPrice(d.priceClass),
+    cell: d => `<td>${cfPrice(d.priceClass) ? escapeHtml(cfPrice(d.priceClass)) : '&mdash;'}</td>` },
   { key: 'modified', label: 'Last modified', num: true, val: d => d.lastModifiedMins == null ? Infinity : d.lastModifiedMins,
     cell: d => `<td>${d.lastModifiedMins == null ? '&mdash;' : agoText(d.lastModifiedMins)}</td>` },
 ];
 
 async function loadAwsCloudfront(id, fresh) {
+  awsCfInvFor = null;                                   // leaving any drill-down
+  const tb = $('#awsCfToolbar'); if (tb) tb.style.display = '';
   $('#awsCfEmpty').style.display = 'none';
   $('#awsCfBody').style.display = 'block';
   $('#awsCfSummary').innerHTML = '';
@@ -5868,19 +5894,79 @@ function renderCloudfront() {
     const arrow = active ? (awsCfSort.dir === 1 ? '&uarr;' : '&darr;') : '&updownarrow;';
     return `<th class="sortable${active ? ' active' : ''}" data-cf-sort="${c.key}" title="Sort by ${c.label}">${c.label}<span class="sort-arrow">${arrow}</span></th>`;
   }).join('');
-  const body = list.map(d => `<tr>${CF_COLS.map(c => c.cell(d)).join('')}</tr>`).join('');
+  const body = list.map(d => `<tr class="cf-row" data-dist-id="${escapeHtml(d.id || '')}" data-dist-name="${escapeHtml(cfName(d))}" title="View invalidations">${CF_COLS.map(c => c.cell(d)).join('')}</tr>`).join('');
   wrap.innerHTML = `<div class="svc-table-scroll"><table class="svc-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+// ---- Invalidations drill-down (click a distribution) ----
+let awsCfInvFor = null;      // distribution id currently drilled into, or null
+let awsCfInvName = '';
+
+function cfInvStatusPill(s) {
+  const cls = s === 'Completed' ? 'ok' : s === 'InProgress' ? 'warn' : 'muted';
+  return `<span class="pill ${cls}">${escapeHtml((s || '?'))}</span>`;
+}
+function cfDrillHead(name) {
+  return `<div class="cf-drill-head"><button class="btn small" id="awsCfBackBtn">&larr; Distributions</button>`
+    + `<span class="cf-drill-title">${escapeHtml(name)} &middot; invalidations</span></div>`;
+}
+
+async function openCfInvalidations(distId, distName, fresh) {
+  if (!distId) return;
+  awsCfInvFor = distId; awsCfInvName = distName || distId;
+  const tb = $('#awsCfToolbar'); if (tb) tb.style.display = 'none';
+  const btn = $('#awsHeadRefreshBtn'); if (btn) { btn.disabled = true; btn.classList.add('busy'); }
+  $('#awsCfWrap').innerHTML = cfDrillHead(awsCfInvName) + '<div class="help" style="padding:8px 2px">Loading invalidations…</div>';
+  try {
+    const list = await api('/aws-log-accounts/' + awsSelectedAccount + '/cloudfront/'
+      + encodeURIComponent(distId) + '/invalidations' + (fresh ? '?fresh=1' : ''));
+    if (awsCfInvFor !== distId || awsMode !== 'cloudfront') return;   // moved on
+    renderCfInvalidations(list);
+  } catch (err) {
+    if (awsCfInvFor !== distId) return;
+    $('#awsCfWrap').innerHTML = cfDrillHead(awsCfInvName)
+      + '<div class="help" style="padding:8px 2px">' + escapeHtml(err.message || 'Could not load invalidations.') + '</div>';
+  } finally {
+    const b = $('#awsHeadRefreshBtn'); if (b) { b.disabled = false; b.classList.remove('busy'); }
+  }
+}
+
+function renderCfInvalidations(list) {
+  const head = cfDrillHead(awsCfInvName);
+  if (!list.length) {
+    $('#awsCfWrap').innerHTML = head + '<div class="help" style="padding:8px 2px">No invalidations for this distribution.</div>';
+    return;
+  }
+  const rows = list.map(iv => `<tr>
+    <td class="mono" title="${escapeHtml(iv.id || '')}">${iv.id ? escapeHtml(iv.id) : '&mdash;'}</td>
+    <td>${cfInvStatusPill(iv.status)}</td>
+    <td title="${escapeHtml(iv.created || '')}">${iv.created ? escapeHtml(new Date(iv.created).toLocaleString()) : '&mdash;'}</td>
+  </tr>`).join('');
+  $('#awsCfWrap').innerHTML = head
+    + `<div class="svc-table-scroll"><table class="svc-table"><thead><tr><th>Invalidation ID</th><th>Status</th><th>Date created</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function backToCfList() {
+  awsCfInvFor = null;
+  const tb = $('#awsCfToolbar'); if (tb) tb.style.display = '';
+  renderCloudfront();
 }
 
 document.addEventListener('input', e => {
   if (e.target && e.target.id === 'awsCfFilter') renderCloudfront();
 });
 document.addEventListener('click', e => {
-  const th = e.target.closest ? e.target.closest('#awsCfWrap th.sortable') : null;
-  if (!th) return;
-  const key = th.dataset.cfSort;
-  if (awsCfSort.key === key) awsCfSort.dir *= -1; else awsCfSort = { key, dir: 1 };
-  renderCloudfront();
+  if (!e.target.closest) return;
+  if (e.target.closest('#awsCfBackBtn')) { backToCfList(); return; }
+  const th = e.target.closest('#awsCfWrap th.sortable');
+  if (th) {
+    const key = th.dataset.cfSort;
+    if (awsCfSort.key === key) awsCfSort.dir *= -1; else awsCfSort = { key, dir: 1 };
+    renderCloudfront();
+    return;
+  }
+  const row = e.target.closest('#awsCfWrap tr[data-dist-id]');
+  if (row && row.dataset.distId) { openCfInvalidations(row.dataset.distId, row.dataset.distName); return; }
 });
 
 let awsScope = 'ecs';

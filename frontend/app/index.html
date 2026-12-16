@@ -1373,6 +1373,17 @@
   .autoscroll-label input{ accent-color:var(--accent); }
   .autoscroll-label svg{ width:15px; height:15px; color:var(--muted); }
   .autoscroll-label input:not(:checked) ~ svg{ opacity:.4; }
+  /* Log viewer theme picker (sits next to the grep box in both viewers). */
+  .log-theme-select{
+    font-family:var(--sans); font-size:11.5px; font-weight:500; color:var(--text);
+    border:1px solid var(--border); background:var(--surface);
+    border-radius:var(--r-md); padding:5px 25px 5px 10px; cursor:pointer; outline:0;
+    -webkit-appearance:none; appearance:none; max-width:160px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.4'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 9px center; background-size:9px;
+  }
+  .log-theme-select:hover{ border-color:var(--accent); }
+  .log-theme-select:focus-visible{ border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
 
   /* ---- Compact AWS logs header: title + account/log-group pickers on the
      left, mode tabs and actions pushed to the right on one row. ---- */
@@ -1396,22 +1407,59 @@
 
   .terminal{
     position:relative;
-    background:var(--term-bg); border:1px solid var(--term-edge); border-radius:var(--r-lg);
+    background:var(--bg); color:var(--fg); border:1px solid color-mix(in oklab, var(--fg) 15%, var(--bg)); border-radius:var(--r-lg);
     max-height:min(76vh,900px); max-height:min(76dvh,900px); overflow:auto; padding:6px 0;
     font-family:var(--mono); font-size:11.5px; line-height:1.65;
   }
   .log-line{ display:grid; grid-template-columns:56px minmax(0,1fr); gap:10px; padding:2px 14px; border-left:2px solid transparent; }
-  .log-line:hover{ background:var(--term-row); }
-  .log-line .msg{ color:var(--term-fg); min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .log-line:hover{ background:var(--hover); }
+  .log-line .msg{ color:var(--fg); min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; }
   .log-line.hidden{ display:none; }
-  .log-line[data-level="WARN"]{ background:color-mix(in oklab, var(--term-warn) 10%, var(--term-bg)); border-left-color:var(--term-warn); }
-  .log-line[data-level="ERROR"]{ background:color-mix(in oklab, var(--term-error) 12%, var(--term-bg)); border-left-color:var(--term-error); }
+  .log-line[data-level="WARN"]{ background:var(--rW); border-left-color:var(--bWf); }
+  .log-line[data-level="ERROR"]{ background:var(--rE); border-left-color:var(--bEf); }
   .lvl-badge{ font-size:9.5px; font-weight:600; letter-spacing:.06em; text-align:center; border-radius:var(--r-sm); padding:1px 0; margin-top:2px; align-self:start; }
-  .lvl-badge.INFO{  background:color-mix(in oklab, var(--term-info) 20%,  var(--term-bg)); color:var(--term-info); }
-  .lvl-badge.WARN{  background:color-mix(in oklab, var(--term-warn) 22%,  var(--term-bg)); color:var(--term-warn); }
-  .lvl-badge.ERROR{ background:color-mix(in oklab, var(--term-error) 22%, var(--term-bg)); color:var(--term-error); }
-  .lvl-badge.DEBUG{ background:color-mix(in oklab, var(--term-debug) 18%, var(--term-bg)); color:var(--term-debug); }
-  .terminal .empty-state{ color:var(--term-dim); }
+  .lvl-badge.INFO{  background:var(--bIb); color:var(--bIf); }
+  .lvl-badge.WARN{  background:var(--bWb); color:var(--bWf); }
+  .lvl-badge.ERROR{ background:var(--bEb); color:var(--bEf); }
+  .lvl-badge.DEBUG{ background:var(--bDb); color:var(--bDf); }
+  /* grep highlight (when present) picks up the theme's mark colours */
+  .terminal mark{ background:var(--mark); color:var(--markfg); border-radius:2px; padding:0 1px; }
+  .terminal .empty-state{ color:var(--ln); }
+
+  /* ====================================================== LOG VIEWER THEMES
+     Per-user colour theme for the log viewer only (data-log-theme on the
+     .terminal). Default = Solarized Light. Adding a theme later = one new
+     block here + one new <option> in the two .log-theme-select dropdowns. */
+  .terminal[data-log-theme="solarized-light"]{
+    --bg:#fdf6e3; --fg:#586e75; --hover:#eee8d5; --ln:#93a1a1; --ts:#93a1a1; --lg:#6c71c4; --k:#268bd2; --id:#93a1a1;
+    --p:#2aa198; --ok:#859900; --wn:#cb4b16; --er:#dc322f; --ms:#b58900; --mark:#f5d76e; --markfg:#073642;
+    --bIb:#dbe9f4; --bIf:#268bd2; --bWb:#f5e6c8; --bWf:#b58900; --bEb:#f8dcd8; --bEf:#dc322f; --bDb:#eee8d5; --bDf:#657b83;
+    --rW:#fbf0d6; --rE:#fbe7e1; }
+  .terminal[data-log-theme="github-dark"]{
+    --bg:#0d1117; --fg:#c9d1d9; --hover:#161b22; --ln:#484f58; --ts:#7d8590; --lg:#d2a8ff; --k:#79c0ff; --id:#6e7681;
+    --p:#a5d6ff; --ok:#7ee787; --wn:#f0883e; --er:#ff7b72; --ms:#e3b341; --mark:#6e5400; --markfg:#fff;
+    --bIb:#0c2d6b; --bIf:#79c0ff; --bWb:#3d2e00; --bWf:#e3b341; --bEb:#490202; --bEf:#ff7b72; --bDb:#21262d; --bDf:#8b949e;
+    --rW:#1c1a10; --rE:#1f1012; }
+  .terminal[data-log-theme="tokyo-night"]{
+    --bg:#1a1b26; --fg:#c0caf5; --hover:#24283b; --ln:#3b4261; --ts:#565f89; --lg:#bb9af7; --k:#7aa2f7; --id:#565f89;
+    --p:#7dcfff; --ok:#9ece6a; --wn:#ff9e64; --er:#f7768e; --ms:#e0af68; --mark:#5a4a1e; --markfg:#fff;
+    --bIb:#1f2d5c; --bIf:#7aa2f7; --bWb:#3b2e1a; --bWf:#e0af68; --bEb:#3d1a24; --bEf:#f7768e; --bDb:#292e42; --bDf:#a9b1d6;
+    --rW:#1f1d1a; --rE:#261a22; }
+  .terminal[data-log-theme="dracula"]{
+    --bg:#282a36; --fg:#f8f8f2; --hover:#343746; --ln:#6272a4; --ts:#6272a4; --lg:#ff79c6; --k:#8be9fd; --id:#6272a4;
+    --p:#f1fa8c; --ok:#50fa7b; --wn:#ffb86c; --er:#ff5555; --ms:#bd93f9; --mark:#6b5f20; --markfg:#fff;
+    --bIb:#2d3a5c; --bIf:#8be9fd; --bWb:#4a3a24; --bWf:#ffb86c; --bEb:#4a2229; --bEf:#ff5555; --bDb:#3a3c4e; --bDf:#bfbfbf;
+    --rW:#2f2b2a; --rE:#33242b; }
+  .terminal[data-log-theme="nord"]{
+    --bg:#2e3440; --fg:#d8dee9; --hover:#3b4252; --ln:#4c566a; --ts:#616e88; --lg:#b48ead; --k:#88c0d0; --id:#616e88;
+    --p:#8fbcbb; --ok:#a3be8c; --wn:#d08770; --er:#bf616a; --ms:#ebcb8b; --mark:#5e5233; --markfg:#fff;
+    --bIb:#3b4a63; --bIf:#88c0d0; --bWb:#4a4038; --bWf:#ebcb8b; --bEb:#4a3238; --bEf:#bf616a; --bDb:#3b4252; --bDf:#a7b0c0;
+    --rW:#353a40; --rE:#3a3238; }
+  .terminal[data-log-theme="monokai"]{
+    --bg:#272822; --fg:#f8f8f2; --hover:#3e3d32; --ln:#75715e; --ts:#75715e; --lg:#a6e22e; --k:#66d9ef; --id:#75715e;
+    --p:#e6db74; --ok:#a6e22e; --wn:#fd971f; --er:#f92672; --ms:#ae81ff; --mark:#6b6420; --markfg:#fff;
+    --bIb:#2a3d45; --bIf:#66d9ef; --bWb:#4a3a1e; --bWf:#fd971f; --bEb:#4a1f2e; --bEf:#f92672; --bDb:#3e3d32; --bDf:#cfcfc2;
+    --rW:#2f2c22; --rE:#332229; }
   /* Expanded is an overlay rather than the Fullscreen API: the WebSocket and
      the buffered lines carry straight over, and it behaves the same in every
      browser. F11 still works on top of it for true full screen. */
@@ -1472,7 +1520,7 @@
   .log-loading{
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     gap:15px; min-height:min(44vh,380px); padding:36px 24px;
-    font-family:var(--sans); color:var(--term-fg); text-align:center;
+    font-family:var(--sans); color:var(--fg); text-align:center;
   }
   .log-loading .spinner{
     width:30px; height:30px; border-width:2.5px; color:var(--warn); opacity:.9;
@@ -1480,14 +1528,14 @@
   .log-loading-title{ font-size:16.5px; font-weight:600; letter-spacing:-0.01em; }
   .log-loading-sub{
     font-size:12.5px; line-height:1.55; max-width:44ch;
-    color:color-mix(in oklab, var(--term-fg) 60%, transparent);
+    color:color-mix(in oklab, var(--fg) 60%, transparent);
   }
-  .log-loading-sub b{ font-weight:600; color:color-mix(in oklab, var(--term-fg) 85%, transparent); }
+  .log-loading-sub b{ font-weight:600; color:color-mix(in oklab, var(--fg) 85%, transparent); }
   /* Amber to green across its length: the status dot is amber while this
      runs and green once it is Live, so a full bar is already that green. */
   .log-loading-bar{
     width:min(320px,78%); height:4px; border-radius:999px; overflow:hidden;
-    background:color-mix(in oklab, var(--term-fg) 13%, transparent);
+    background:color-mix(in oklab, var(--fg) 13%, transparent);
   }
   .log-loading-bar i{
     display:block; height:100%; width:0; border-radius:999px;
@@ -1497,7 +1545,7 @@
   @media (prefers-reduced-motion:reduce){ .log-loading-bar i{ transition:none; } }
   .log-loading-count{
     font-family:var(--mono); font-size:11px; font-variant-numeric:tabular-nums;
-    color:color-mix(in oklab, var(--term-fg) 52%, transparent);
+    color:color-mix(in oklab, var(--fg) 52%, transparent);
   }
 
   /* ============================================================ MODALS */
@@ -2070,6 +2118,14 @@
                     <label class="visually-hidden" for="liveLogsSearch">Filter log lines</label>
                     <input type="text" id="liveLogsSearch" placeholder="grep &hellip;" />
                   </div>
+                  <select class="log-theme-select" aria-label="Log viewer colour theme" title="Log viewer colour theme">
+                    <option value="solarized-light">Solarized Light</option>
+                    <option value="github-dark">GitHub Dark</option>
+                    <option value="tokyo-night">Tokyo Night</option>
+                    <option value="dracula">Dracula</option>
+                    <option value="nord">Nord</option>
+                    <option value="monokai">Monokai</option>
+                  </select>
                   <button class="btn small" id="liveLogsPauseBtn">&#10073;&#10073; Pause</button>
                   <label class="autoscroll-label"><input type="checkbox" id="liveLogsAutoscroll" checked /> Auto-scroll</label>
                   <button class="btn small accent" id="liveLogsReloadBtn" title="Reconnect and replay the recent history again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01"/><path d="M20.5 3.5V9H15"/></svg> Reload</button>
@@ -2078,7 +2134,7 @@
                   <button class="btn small fs-attn" id="liveLogsExpandBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M21 16v5h-5"/><path d="M3 16v5h5"/></svg> Full screen</button>
                   <span class="log-status" id="liveLogsUpdated"></span>
                 </div>
-                <div class="terminal" id="liveLogsContent"></div>
+                <div class="terminal" id="liveLogsContent" data-log-theme="solarized-light"></div>
                 <div class="log-foot">
                   <span>&#9881; = systemd unit</span><span class="sep">·</span>
                   <span>&#9635; = Docker container</span><span class="sep">·</span>
@@ -2213,11 +2269,19 @@
                 <div class="log-search">
                   <input type="text" id="awsSearch" placeholder="grep &hellip;" />
                 </div>
+                <select class="log-theme-select" aria-label="Log viewer colour theme" title="Log viewer colour theme">
+                  <option value="solarized-light">Solarized Light</option>
+                  <option value="github-dark">GitHub Dark</option>
+                  <option value="tokyo-night">Tokyo Night</option>
+                  <option value="dracula">Dracula</option>
+                  <option value="nord">Nord</option>
+                  <option value="monokai">Monokai</option>
+                </select>
                 <label class="autoscroll-label" title="Auto-scroll to newest lines"><input type="checkbox" id="awsAutoscroll" checked /><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></label>
                 <button class="btn small" id="awsExportBtn" title="Download a date range from CloudWatch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg> Export</button>
                 <button class="btn small fs-attn" id="awsExpandBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M21 16v5h-5"/><path d="M3 16v5h5"/></svg> Full screen</button>
               </div>
-              <div class="terminal" id="awsLogContent"></div>
+              <div class="terminal" id="awsLogContent" data-log-theme="solarized-light"></div>
               <div class="log-foot">
                 <span id="awsFootSource">—</span><span class="sep">·</span>
                 <span id="awsFootCount">0 lines buffered</span>
@@ -4222,6 +4286,42 @@ const awsLogView = createLogStreamView({
   footCount: 'awsFootCount', setStatus: (s, l) => setAwsStatus(s, l),
   isOpen: () => !!awsSocket && awsSocket.readyState === WebSocket.OPEN,
 });
+
+// ---- Log viewer colour theme (per-user) ------------------------------------
+// Applies only to the log terminals (data-log-theme on .terminal), independent
+// of the app's light/dark mode. Persisted in localStorage; the app has no
+// backend preferences store, so this matches how the app theme is remembered.
+const LOG_THEMES = [
+  ['solarized-light', 'Solarized Light'], ['github-dark', 'GitHub Dark'],
+  ['tokyo-night', 'Tokyo Night'], ['dracula', 'Dracula'],
+  ['nord', 'Nord'], ['monokai', 'Monokai'],
+];
+const LOG_THEME_DEFAULT = 'solarized-light';
+const LOG_THEME_KEY = 'iw-log-theme';
+let logTheme = LOG_THEME_DEFAULT;
+const isLogTheme = id => LOG_THEMES.some(t => t[0] === id);
+
+// Switching is instant: it only retags the terminals and syncs the dropdowns.
+// It never clears or re-fetches the buffered log lines.
+function applyLogTheme(id, persist) {
+  logTheme = isLogTheme(id) ? id : LOG_THEME_DEFAULT;
+  ['awsLogContent', 'liveLogsContent'].forEach(pid => {
+    const t = document.getElementById(pid);
+    if (t) t.setAttribute('data-log-theme', logTheme);
+  });
+  document.querySelectorAll('.log-theme-select').forEach(s => { if (s.value !== logTheme) s.value = logTheme; });
+  if (persist) { try { localStorage.setItem(LOG_THEME_KEY, logTheme); } catch (e) { /* storage blocked */ } }
+}
+
+function initLogTheme() {
+  let id = LOG_THEME_DEFAULT;
+  try { const v = localStorage.getItem(LOG_THEME_KEY); if (v && isLogTheme(v)) id = v; } catch (e) { /* blocked */ }
+  document.querySelectorAll('.log-theme-select').forEach(s => {
+    s.addEventListener('change', e => applyLogTheme(e.target.value, true));
+  });
+  applyLogTheme(id, false);
+}
+initLogTheme();
 
 // Kept as names because the listeners and socket handlers below read better
 // for them than for a method call on an object two screens away.

@@ -541,7 +541,7 @@
   .boot-target{ position:absolute; right:14px; top:50%; width:116px; height:116px; transform:translateY(-50%); }
   .boot-ring{ position:absolute; inset:-14px; border-radius:32px; border:3px solid transparent;
     border-top-color:#60a5fa; border-right-color:#22d3ee; filter:drop-shadow(0 0 10px rgba(34,211,238,.7));
-    animation:bootSpin 1.6s linear infinite; }
+    animation:bootSpin 2.4s linear infinite; }
   .boot-core{ position:absolute; inset:0; border-radius:26px; display:flex; align-items:center; justify-content:center;
     background:linear-gradient(145deg,#1e3a8a,#0b1735); color:#bfdbfe;
     box-shadow:0 0 50px rgba(59,130,246,.45),inset 0 0 24px rgba(96,165,250,.3);
@@ -3000,7 +3000,7 @@ function bootStatus(text) {
    stage text (Restoring session, Loading fleet, Ready) carries the progress. */
 let bootFxTimers = [];
 let bootShownAt = 0;
-const BOOT_MIN_MS = 5000;   // keep the splash up long enough to be seen
+const BOOT_MIN_MS = 8000;   // keep the splash up long enough to be seen
 
 function startBootFx() {
   bootShownAt = Date.now();
@@ -3030,16 +3030,16 @@ function startBootFx() {
         { transform: `translate(${(from.x + to.x) / 2}px,${midY}px) scale(1)`, opacity: 1, offset: .55 },
         { transform: `translate(${to.x - 60}px,${to.y - 5}px) scale(.9)`, opacity: 1, offset: .9 },
         { transform: `translate(${to.x - 34}px,${to.y - 5}px) scale(.3)`, opacity: 0 },
-      ], { duration: 1500 + Math.random() * 600, easing: 'ease-in' }).onfinish = () => dot.remove();
-    }, 165));
+      ], { duration: 2500 + Math.random() * 800, easing: 'ease-in' }).onfinish = () => dot.remove();
+    }, 240));
   }
   // A decorative ingest tally -- flavour for the splash, not real data.
   let n = 0;
   const cEl = $('#bootCount');
   if (cEl) bootFxTimers.push(setInterval(() => {
-    n += Math.round(300 + Math.random() * 500);
+    n += Math.round(220 + Math.random() * 380);
     cEl.textContent = n.toLocaleString();
-  }, 100));
+  }, 140));
 }
 
 function stopBootFx() {

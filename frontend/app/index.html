@@ -573,8 +573,17 @@
     .boot-core{ box-shadow:0 0 30px rgba(59,130,246,.35); }
     .boot-word{ -webkit-background-clip:border-box; background-clip:border-box; background:none; color:#d4e6ff; }
   }
-  .app-shell{ display:grid; grid-template-columns:216px minmax(0,1fr); min-height:100vh; min-height:100dvh; }
-  @media (max-width:820px){ .app-shell{ grid-template-columns:minmax(0,1fr); } }
+  /* Fixed-height app frame: the shell fills the viewport and never scrolls as a
+     whole. Only the content column (.page) scrolls, so the top bar and sidebar
+     stay put while you page through a long list -- the way a console should
+     behave, not a document. */
+  .app-shell{ display:grid; grid-template-columns:216px minmax(0,1fr); height:100vh; height:100dvh; overflow:hidden; }
+  .app-shell > main{ display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
+  @media (max-width:820px){
+    .app-shell{ grid-template-columns:minmax(0,1fr); height:auto; overflow:visible; }
+    .app-shell > main{ overflow:visible; }
+    .page{ overflow:visible !important; }
+  }
 
   /* The rail stays dark in both themes -- it is chrome, not content, and the
      constant dark edge is what separates it from the page beside it. */
@@ -586,7 +595,7 @@
     --sb-accent:oklch(0.72 0.16 258);
     --sb-border:oklch(0.33 0.042 258);
     display:flex; flex-direction:column; background:var(--sb-bg); color:var(--sb-ink);
-    padding:16px 12px 14px; position:sticky; top:0; height:100vh; height:100dvh;
+    padding:16px 12px 14px; position:sticky; top:0; height:100vh; height:100dvh; overflow-y:auto;
   }
   @media (max-width:820px){ .sidebar{ position:static; height:auto; } }
   .sidebar-brand{ display:flex; align-items:center; gap:10px; padding:4px 8px 22px; font-size:16px; font-weight:700; letter-spacing:-.015em; }
@@ -625,7 +634,7 @@
   .topbar{
     display:flex; align-items:center; gap:14px; padding:11px 22px;
     background:var(--surface); border-bottom:1px solid var(--border);
-    position:sticky; top:0; z-index:30;
+    position:sticky; top:0; z-index:30; flex:0 0 auto;
   }
   .topsearch{ position:relative; flex:1 1 auto; max-width:540px; }
   .topsearch > svg{
@@ -708,7 +717,10 @@
   .user-menu button:hover{ background:var(--raised); }
   .user-menu button svg{ width:15px; height:15px; color:var(--muted); }
 
-  .page{ padding:24px 26px 48px; max-width:1720px; }
+  /* No max-width cap: the content fills the whole column, so zooming the
+     browser out never leaves a dead band of empty space on the right. The page
+     is also the one scroll region under the fixed top bar. */
+  .page{ padding:24px 26px 48px; flex:1 1 auto; min-height:0; overflow-y:auto; }
   .page-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:18px; flex-wrap:wrap; }
   .page-head h1{ font-size:22px; font-weight:600; letter-spacing:-.02em; margin:0; }
   .page-sub{ font-size:12px; color:var(--muted); margin-top:3px; }
@@ -836,6 +848,46 @@
   .alert-msg b{ font-family:var(--mono); font-weight:500; }
   .alert-meta{ font-family:var(--mono); font-size:10.5px; color:var(--muted); margin-top:3px; }
   .alert-age{ font-family:var(--mono); font-size:10.5px; color:var(--muted); flex:none; white-space:nowrap; }
+
+  /* ---- Alerts page: filter bar + grouped-by-VM cards ---- */
+  .alert-filterbar{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  .alert-search{ position:relative; flex:1 1 280px; min-width:220px; max-width:440px; }
+  .alert-search svg{ position:absolute; left:11px; top:50%; transform:translateY(-50%); width:15px; height:15px; color:var(--muted); pointer-events:none; }
+  .alert-search input{ width:100%; padding:8px 12px 8px 34px; border:1px solid var(--border); border-radius:var(--r-md); background:var(--surface); color:var(--text); font-size:13px; }
+  .alert-search input:focus{ outline:2px solid var(--accent); outline-offset:1px; }
+  .sev-seg button i.dot{ width:7px; height:7px; border-radius:50%; display:inline-block; margin-right:5px; vertical-align:middle; }
+  .sev-seg button i.dot.crit{ background:var(--crit); }
+  .sev-seg button i.dot.warn{ background:var(--warn); }
+  .sev-seg button b{ font-weight:700; margin-left:4px; font-variant-numeric:tabular-nums; opacity:.85; }
+  .alert-type-select{ display:inline-flex; align-items:center; gap:7px; font-size:12px; color:var(--muted); }
+  .alert-type-select select{ padding:7px 9px; border:1px solid var(--border); border-radius:var(--r-md); background:var(--surface); color:var(--text); font-size:12.5px; }
+  .alert-stale-toggle{ display:inline-flex; align-items:center; gap:7px; font-size:12px; color:var(--muted); cursor:pointer; user-select:none; }
+  .alert-stale-toggle input{ accent-color:var(--accent); width:15px; height:15px; }
+
+  #fleetAlertsGroups{ display:flex; flex-direction:column; gap:14px; }
+  .alert-group{ overflow:hidden; }
+  .alert-group-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 16px; border-bottom:1px solid var(--divider); background:var(--raised); flex-wrap:wrap; }
+  .alert-group-title{ display:flex; align-items:center; gap:10px; min-width:0; flex-wrap:wrap; }
+  .alert-group-title b{ font-size:14px; font-weight:600; }
+  .alert-group-count{ font-size:12px; color:var(--muted); }
+  .alert-group-rows{ display:flex; flex-direction:column; }
+
+  .alert-card-row{ display:grid; grid-template-columns:auto auto minmax(0,1fr) auto auto; gap:14px; align-items:center; padding:12px 16px; border-top:1px solid var(--divider); }
+  .alert-card-row:first-child{ border-top:0; }
+  .alert-card-row.row-dimmed{ opacity:.55; }
+  .alert-type-pill{ font-family:var(--mono); font-size:10.5px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); border:1px solid var(--border); border-radius:var(--r-sm); padding:2px 7px; white-space:nowrap; align-self:center; }
+  .alert-card-row .alert-main{ min-width:0; }
+  .alert-res{ font-family:var(--mono); font-size:12.5px; font-weight:500; overflow-wrap:anywhere; }
+  .alert-msg-sub{ font-size:12px; color:var(--muted); margin-top:3px; line-height:1.45; overflow-wrap:anywhere; }
+  .alert-meta{ display:flex; flex-direction:column; align-items:flex-end; gap:2px; font-family:var(--mono); font-size:10.5px; color:var(--muted); white-space:nowrap; text-align:right; }
+  .alert-last.stale{ color:var(--warn-ink); }
+  .alert-row-actions{ display:flex; align-items:center; justify-content:flex-end; }
+  @media (max-width:880px){
+    .alert-card-row{ grid-template-columns:auto 1fr; }
+    .alert-card-row .alert-main{ grid-column:1 / -1; }
+    .alert-meta{ grid-column:1 / -1; align-items:flex-start; text-align:left; flex-direction:row; gap:12px; }
+    .alert-row-actions{ grid-column:1 / -1; justify-content:flex-start; }
+  }
 
   .env-bars{ padding:6px 16px 14px; display:flex; flex-direction:column; gap:9px; }
   .env-bar-row{ display:grid; grid-template-columns:minmax(88px,auto) minmax(0,1fr) auto; align-items:center; gap:12px; }
@@ -2337,18 +2389,35 @@
         </div>
         <div class="page-head-actions">
           <div class="seg" id="alertScopeFilter">
-            <button data-alert-scope="active" aria-pressed="true">Active</button>
+            <button data-alert-scope="open" aria-pressed="true">Open</button>
+            <button data-alert-scope="acknowledged" aria-pressed="false">Acknowledged</button>
             <button data-alert-scope="resolved" aria-pressed="false">Resolved</button>
           </div>
         </div>
       </div>
-      <section class="panel">
-        <div id="fleetAlertsEmpty" class="empty-state" style="display:none">No active alerts across your fleet.</div>
-        <div class="table-scroll" id="fleetAlertsWrap">
-          <table><thead><tr><th>Severity</th><th>VM</th><th>Resource · Message</th><th>First seen</th><th>Last seen</th><th>Action</th></tr></thead>
-          <tbody id="fleetAlertsBody"></tbody></table>
+      <div class="alert-filterbar" id="alertFilterbar">
+        <div class="alert-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="alertSearch" placeholder="Filter by VM, service or URL" autocomplete="off" />
         </div>
-      </section>
+        <div class="seg sev-seg" id="alertSevFilter">
+          <button data-alert-sev="all" aria-pressed="true">All <b id="sevCountAll">0</b></button>
+          <button data-alert-sev="critical" aria-pressed="false"><i class="dot crit"></i>Critical <b id="sevCountCrit">0</b></button>
+          <button data-alert-sev="warning" aria-pressed="false"><i class="dot warn"></i>Warning <b id="sevCountWarn">0</b></button>
+        </div>
+        <label class="alert-type-select">Type
+          <select id="alertTypeFilter">
+            <option value="all">Any</option>
+            <option value="url">URL</option>
+            <option value="service">Service</option>
+            <option value="vm">System</option>
+            <option value="container">Container</option>
+          </select>
+        </label>
+        <label class="alert-stale-toggle"><input type="checkbox" id="alertHideStale" /> Hide stale (no new event in 7 days)</label>
+      </div>
+      <div id="fleetAlertsEmpty" class="empty-state" style="display:none">No open alerts across your fleet.</div>
+      <div id="fleetAlertsGroups"></div>
     </div>
   </main>
 </div>
@@ -6854,7 +6923,12 @@ $('#smtpTestBtn').addEventListener('click', async () => {
   }
 });
 
-let alertScope = 'active';
+let alertScope = 'open';      // open | acknowledged | resolved
+let alertSev = 'all';         // all | critical | warning
+let alertType = 'all';        // all | url | service | vm | container
+let alertSearchText = '';
+let alertHideStale = false;
+
 document.querySelectorAll('#alertScopeFilter [data-alert-scope]').forEach(btn => {
   btn.addEventListener('click', () => {
     alertScope = btn.dataset.alertScope;
@@ -6863,6 +6937,126 @@ document.querySelectorAll('#alertScopeFilter [data-alert-scope]').forEach(btn =>
     renderFleetAlerts();
   });
 });
+document.querySelectorAll('#alertSevFilter [data-alert-sev]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    alertSev = btn.dataset.alertSev;
+    document.querySelectorAll('#alertSevFilter [data-alert-sev]').forEach(b =>
+      b.setAttribute('aria-pressed', String(b.dataset.alertSev === alertSev)));
+    renderFleetAlerts();
+  });
+});
+{
+  const typeSel = $('#alertTypeFilter');
+  if (typeSel) typeSel.addEventListener('change', () => { alertType = typeSel.value; renderFleetAlerts(); });
+  const searchBox = $('#alertSearch');
+  if (searchBox) searchBox.addEventListener('input', () => { alertSearchText = searchBox.value; renderFleetAlerts(); });
+  const staleBox = $('#alertHideStale');
+  if (staleBox) staleBox.addEventListener('change', () => { alertHideStale = staleBox.checked; renderFleetAlerts(); });
+}
+
+const ALERT_STALE_MS = 7 * 24 * 3600 * 1000;
+function alertIsStale(a) {
+  return a.last_seen && (Date.now() - parseServerDate(a.last_seen).getTime()) > ALERT_STALE_MS;
+}
+function alertTypeLabel(t) {
+  return t === 'url' ? 'URL' : t === 'service' ? 'Service'
+    : t === 'container' ? 'Container' : t === 'vm' ? 'System' : (t || '—');
+}
+// Joins resource names the way the design reads: "a, b and c", or
+// "a, b, c, d and N more" once the list runs past the cap.
+function joinAlertNames(list, cap) {
+  const shown = list.slice(0, cap);
+  const more = list.length - shown.length;
+  if (more > 0) return shown.join(', ') + ` and ${more} more`;
+  if (shown.length <= 1) return shown[0] || '';
+  return shown.slice(0, -1).join(', ') + ' and ' + shown[shown.length - 1];
+}
+// A merged row's trailing phrase. Service/container rules read as a state the
+// group shares; URL and anything else fall back to the shared message, or a
+// generic phrase when the messages differ.
+function mergedAlertPhrase(group) {
+  const byRule = {
+    service_failed: 'have failed',
+    service_inactive: 'are inactive, expected running',
+    container_stopped: 'have stopped',
+  }[group[0].rule];
+  if (byRule) return byRule;
+  const msgs = new Set(group.map(a => a.message));
+  return msgs.size === 1 ? group[0].message : 'are failing their checks';
+}
+
+// Collapses a VM's alerts into display rows: alerts sharing a type+rule+severity
+// become one merged summary row; anything unique stays its own row.
+function mergeAlertRows(list) {
+  const byKey = {};
+  list.forEach(a => {
+    const k = `${a.resource_type}|${a.rule}|${a.severity}`;
+    (byKey[k] = byKey[k] || []).push(a);
+  });
+  const rows = [];
+  Object.values(byKey).forEach(group => {
+    if (group.length === 1) { rows.push({ merged: false, a: group[0] }); return; }
+    const first = group.reduce((m, a) => parseServerDate(a.first_seen) < parseServerDate(m) ? a.first_seen : m, group[0].first_seen);
+    const last = group.reduce((m, a) => parseServerDate(a.last_seen) > parseServerDate(m) ? a.last_seen : m, group[0].last_seen);
+    rows.push({
+      merged: true, resource_type: group[0].resource_type, severity: group[0].severity,
+      count: group.length, names: group.map(a => a.resource_name),
+      firstSeen: first, lastSeen: last, message: mergedAlertPhrase(group),
+      ids: group.filter(a => a.status === 'active' && !a.acknowledged_at).map(a => a.id),
+    });
+  });
+  return rows.sort((r1, r2) => {
+    const s1 = (r1.merged ? r1.severity : r1.a.severity) === 'critical' ? 0 : 1;
+    const s2 = (r2.merged ? r2.severity : r2.a.severity) === 'critical' ? 0 : 1;
+    return s1 - s2;
+  });
+}
+
+function renderAlertCardRow(row) {
+  if (!row.merged) {
+    const a = row.a, stale = alertIsStale(a);
+    return `
+      <div class="alert-card-row ${isSnoozed(a) ? 'row-dimmed' : ''}">
+        <span class="pill ${a.severity === 'critical' ? 'crit' : 'warn'}">${a.severity === 'critical' ? 'Critical' : 'Warning'}</span>
+        <span class="alert-type-pill">${alertTypeLabel(a.resource_type)}</span>
+        <div class="alert-main">
+          <span class="alert-res">${escapeHtml(a.resource_name)}</span>
+          <div class="alert-msg-sub">${escapeHtml(a.message)}</div>
+        </div>
+        <div class="alert-meta">
+          <span class="alert-since">since ${shortAgo(a.first_seen)}</span>
+          <span class="alert-last ${stale ? 'stale' : ''}">${shortAgo(a.last_seen)} ago${stale ? ' · no change, stale' : ''}</span>
+        </div>
+        <div class="alert-row-actions">${alertActionsHtml(a)}</div>
+      </div>`;
+  }
+  const noun = row.resource_type === 'service' ? 'services' : row.resource_type === 'url' ? 'URLs'
+    : row.resource_type === 'container' ? 'containers' : 'checks';
+  const stale = (Date.now() - parseServerDate(row.lastSeen).getTime()) > ALERT_STALE_MS;
+  const canAct = alertScope === 'open' && me && me.role === 'admin' && row.ids.length;
+  const actions = canAct ? `
+    <div class="ack-actions">
+      <button class="btn small" data-ack-alert-multi="${row.ids.join(',')}">Acknowledge</button>
+      <select data-snooze-alert-multi="${row.ids.join(',')}">
+        <option value="">Snooze…</option><option value="1">1 hour</option>
+        <option value="8">8 hours</option><option value="24">24 hours</option>
+      </select>
+    </div>` : '';
+  return `
+    <div class="alert-card-row">
+      <span class="pill ${row.severity === 'critical' ? 'crit' : 'warn'}">${row.severity === 'critical' ? 'Critical' : 'Warning'}</span>
+      <span class="alert-type-pill">${alertTypeLabel(row.resource_type)}</span>
+      <div class="alert-main">
+        <span class="alert-res">${row.count} ${noun}</span>
+        <div class="alert-msg-sub">${escapeHtml(joinAlertNames(row.names, 4))} ${escapeHtml(row.message)}</div>
+      </div>
+      <div class="alert-meta">
+        <span class="alert-since">since ${shortAgo(row.firstSeen)}</span>
+        <span class="alert-last ${stale ? 'stale' : ''}">${shortAgo(row.lastSeen)} ago${stale ? ' · stale' : ''}</span>
+      </div>
+      <div class="alert-row-actions">${actions}</div>
+    </div>`;
+}
 
 async function renderFleetAlerts() {
   // Resolved alerts are history. They are fetched the first time someone
@@ -6871,27 +7065,86 @@ async function renderFleetAlerts() {
     try { resolvedAlerts = await api('/alerts?status=resolved'); } catch (e) { resolvedAlerts = []; }
   }
   const names = Object.fromEntries(vms.map(v => [v.id, v.name]));
-  const source = alertScope === 'active'
-    ? Object.values(alertsByVm).flat()
-    : (resolvedAlerts || []);
-  const rows = source
-    .filter(a => a.vm_id == null || names[a.vm_id])
-    .map(a => ({ ...a, vmName: a.vm_id == null ? 'not on a VM' : names[a.vm_id] }));
-  rows.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'critical' ? -1 : 1));
-  $('#fleetAlertsEmpty').textContent = alertScope === 'active'
-    ? 'No active alerts across your fleet.' : 'No resolved alerts yet.';
-  $('#fleetAlertsEmpty').style.display = rows.length === 0 ? 'block' : 'none';
-  $('#fleetAlertsWrap').style.display = rows.length === 0 ? 'none' : 'block';
-  $('#fleetAlertsBody').innerHTML = rows.map(a => `
-    <tr class="${isSnoozed(a) ? 'row-dimmed' : ''}">
-      <td><span class="pill ${a.severity === 'critical' ? 'crit' : 'warn'}">${a.severity === 'critical' ? 'crit' : 'warn'}</span></td>
-      <td class="cell-name">${escapeHtml(a.vmName)}</td>
-      <td><span class="cell-name">${escapeHtml(a.resource_name)}</span><div class="cell-sub">${escapeHtml(a.message)}</div></td>
-      <td class="cell-sub">${shortAgo(a.first_seen)} ago</td>
-      <td class="cell-sub">${shortAgo(a.last_seen)} ago</td>
-      <td>${alertActionsHtml(a)}</td>
-    </tr>`).join('');
-  wireAlertActions('#fleetAlertsBody');
+  const envs = Object.fromEntries(vms.map(v => [v.id, v.environment ? v.environment.name : '']));
+  const onFleet = a => a.vm_id == null || names[a.vm_id];
+  const activeAll = Object.values(alertsByVm).flat().filter(a => a.status === 'active' && onFleet(a));
+
+  // Header counts always describe the OPEN set, whichever tab is showing.
+  const openAll = activeAll.filter(a => !a.acknowledged_at);
+  const openCrit = openAll.filter(a => a.severity === 'critical').length;
+  $('#alertsSub').textContent = openAll.length
+    ? `${openAll.length} open · ${openCrit} critical · ${openAll.length - openCrit} warning${openAll.length - openCrit === 1 ? '' : 's'}`
+    : 'Nothing firing across your fleet';
+
+  // The set this tab works from, before the sev/type/search/stale filters.
+  let base;
+  if (alertScope === 'resolved') base = (resolvedAlerts || []).filter(onFleet);
+  else if (alertScope === 'acknowledged') base = activeAll.filter(a => a.acknowledged_at);
+  else base = openAll;
+
+  // Severity-pill counts reflect this tab's base set.
+  const baseCrit = base.filter(a => a.severity === 'critical').length;
+  $('#sevCountAll').textContent = base.length;
+  $('#sevCountCrit').textContent = baseCrit;
+  $('#sevCountWarn').textContent = base.length - baseCrit;
+
+  const q = alertSearchText.trim().toLowerCase();
+  const filtered = base.filter(a => {
+    if (alertSev === 'critical' && a.severity !== 'critical') return false;
+    if (alertSev === 'warning' && a.severity === 'critical') return false;
+    if (alertType !== 'all' && a.resource_type !== alertType) return false;
+    if (alertHideStale && alertIsStale(a)) return false;
+    if (q) {
+      const vmName = a.vm_id == null ? 'not on a vm' : (names[a.vm_id] || '');
+      if (!`${vmName} ${a.resource_name} ${a.message}`.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+
+  // Group by VM, VMs with a critical first, then alphabetical.
+  const groups = {};
+  filtered.forEach(a => {
+    const key = a.vm_id == null ? '__none__' : a.vm_id;
+    (groups[key] = groups[key] || []).push(a);
+  });
+  const groupKeys = Object.keys(groups).sort((x, y) => {
+    const cx = groups[x].some(a => a.severity === 'critical') ? 0 : 1;
+    const cy = groups[y].some(a => a.severity === 'critical') ? 0 : 1;
+    if (cx !== cy) return cx - cy;
+    const nx = x === '__none__' ? 'not on a vm' : (names[x] || '');
+    const ny = y === '__none__' ? 'not on a vm' : (names[y] || '');
+    return nx.localeCompare(ny);
+  });
+
+  const scopeWord = alertScope === 'resolved' ? 'resolved' : alertScope === 'acknowledged' ? 'acknowledged' : 'open';
+  $('#fleetAlertsEmpty').textContent = alertScope === 'resolved' ? 'No resolved alerts yet.'
+    : alertScope === 'acknowledged' ? 'No acknowledged alerts.'
+    : (base.length ? 'No alerts match these filters.' : 'No open alerts across your fleet.');
+  $('#fleetAlertsEmpty').style.display = filtered.length === 0 ? 'block' : 'none';
+
+  const container = $('#fleetAlertsGroups');
+  container.style.display = filtered.length === 0 ? 'none' : 'flex';
+  container.innerHTML = groupKeys.map(key => {
+    const list = groups[key];
+    const vmName = key === '__none__' ? 'Not on a VM' : (names[key] || '—');
+    const env = key === '__none__' ? '' : (envs[key] || '');
+    const ackAllIds = list.filter(a => a.status === 'active' && !a.acknowledged_at).map(a => a.id);
+    const canAckAll = alertScope === 'open' && me && me.role === 'admin' && ackAllIds.length;
+    return `
+      <section class="panel alert-group">
+        <div class="alert-group-head">
+          <div class="alert-group-title">
+            <b>${escapeHtml(vmName)}</b>
+            ${env ? `<span class="env-tag env-${escapeHtml(env)}">${escapeHtml(env)}</span>` : ''}
+            <span class="alert-group-count">${list.length} ${scopeWord} alert${list.length === 1 ? '' : 's'}</span>
+          </div>
+          ${canAckAll ? `<button class="btn small" data-ack-all="${ackAllIds.join(',')}">Acknowledge all</button>` : ''}
+        </div>
+        <div class="alert-group-rows">${(alertScope === 'open' ? mergeAlertRows(list) : list.map(a => ({ merged: false, a }))).map(renderAlertCardRow).join('')}</div>
+      </section>`;
+  }).join('');
+
+  wireAlertActions('#fleetAlertsGroups');
 }
 
 function timeAgo(isoString) {
@@ -6969,6 +7222,33 @@ function wireAlertActions(scopeSelector) {
       sel.disabled = true;
       try {
         await api('/alerts/' + sel.dataset.snoozeAlert + '/snooze', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hours: Number(hours) }),
+        });
+        await loadVms();
+      } catch (err) { sel.disabled = false; sel.value = ''; alert('Could not snooze: ' + err.message); }
+    });
+  });
+  // Merged rows and "Acknowledge all" act on several alerts at once -- the
+  // backend only takes one id per call, so we fan the ids out sequentially.
+  const ackMany = async (btn, ids, verb) => {
+    btn.disabled = true;
+    try { for (const id of ids) await api('/alerts/' + id + '/acknowledge', { method: 'POST' }); await loadVms(); }
+    catch (err) { btn.disabled = false; alert('Could not ' + verb + ': ' + err.message); }
+  };
+  document.querySelectorAll(scopeSelector + ' [data-ack-alert-multi]').forEach(btn => {
+    btn.addEventListener('click', () => ackMany(btn, btn.dataset.ackAlertMulti.split(',').filter(Boolean), 'acknowledge'));
+  });
+  document.querySelectorAll(scopeSelector + ' [data-ack-all]').forEach(btn => {
+    btn.addEventListener('click', () => ackMany(btn, btn.dataset.ackAll.split(',').filter(Boolean), 'acknowledge all'));
+  });
+  document.querySelectorAll(scopeSelector + ' [data-snooze-alert-multi]').forEach(sel => {
+    sel.addEventListener('change', async () => {
+      const hours = sel.value;
+      if (!hours) return;
+      sel.disabled = true;
+      const ids = sel.dataset.snoozeAlertMulti.split(',').filter(Boolean);
+      try {
+        for (const id of ids) await api('/alerts/' + id + '/snooze', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hours: Number(hours) }),
         });
         await loadVms();

@@ -916,7 +916,14 @@
     #viewVms .vms-layout{ flex:1 1 auto; min-height:0; align-items:stretch; }
     #viewVms .vm-pane{ min-height:0; }
     #viewVms .vm-list{ flex:1 1 auto; min-height:0; max-height:none; }
-    #viewVms .vms-layout > section:last-child{ min-height:0; overflow-y:auto; }
+    /* Right column: pin the VM header + tabs and scroll only the active tab
+       body, so the VM name and the Overview/Docker/... tabs stay in view while
+       a long container or service list scrolls under them. */
+    #viewVms .vms-layout > section:last-child{ min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+    #viewVms #detailContent[style*="block"]{ display:flex !important; flex-direction:column; min-height:0; flex:1 1 auto; }
+    #viewVms #detailContent > .detail-head,
+    #viewVms #detailContent > .tabs{ flex:0 0 auto; }
+    #viewVms #detailContent > .tab-panel.active{ flex:1 1 auto; min-height:0; overflow-y:auto; }
   }
   .vm-pane{ display:flex; flex-direction:column; overflow:hidden; }
   .vm-filter{ padding:12px 14px 10px; display:flex; flex-direction:column; gap:9px; border-bottom:1px solid var(--divider); }

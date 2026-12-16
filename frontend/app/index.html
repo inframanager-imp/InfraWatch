@@ -903,6 +903,21 @@
   /* ============================================================ VMs PAGE */
   .vms-layout{ display:grid; grid-template-columns:340px minmax(0,1fr); gap:16px; align-items:start; }
   @media (max-width:1000px){ .vms-layout{ grid-template-columns:minmax(0,1fr); } }
+  /* Master-detail scroll (desktop): the VMs page fills the frame and each
+     column scrolls on its own, so the left VM list stays put and only the
+     container/detail list moves -- instead of the whole page sliding up and
+     leaving a blank column beside a long list. */
+  @media (min-width:1001px){
+    #viewVms{ flex-direction:column; overflow:hidden; }
+    /* showView sets an inline display:block on the active page; !important on
+       the shown state (style contains "block") beats that so the page becomes
+       a flex column, without forcing a hidden (display:none) page visible. */
+    #viewVms[style*="block"]{ display:flex !important; }
+    #viewVms .vms-layout{ flex:1 1 auto; min-height:0; align-items:stretch; }
+    #viewVms .vm-pane{ min-height:0; }
+    #viewVms .vm-list{ flex:1 1 auto; min-height:0; max-height:none; }
+    #viewVms .vms-layout > section:last-child{ min-height:0; overflow-y:auto; }
+  }
   .vm-pane{ display:flex; flex-direction:column; overflow:hidden; }
   .vm-filter{ padding:12px 14px 10px; display:flex; flex-direction:column; gap:9px; border-bottom:1px solid var(--divider); }
   .vm-chips{ display:flex; gap:6px; flex-wrap:wrap; }

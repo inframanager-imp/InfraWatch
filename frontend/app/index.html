@@ -1384,6 +1384,15 @@
   }
   .log-theme-select:hover{ border-color:var(--accent); }
   .log-theme-select:focus-visible{ border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  /* S3 object search: find bar with prev/next steppers over a bounded scan. */
+  .s3-search{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:12px 0 4px; }
+  .s3-search > input{ flex:1 1 240px; max-width:380px; }
+  .s3-search .btn.small{ padding:6px 8px; }
+  .s3-search .btn.small svg{ width:14px; height:14px; display:block; }
+  .s3-search-count{ font-family:var(--mono); font-size:12px; color:var(--muted); min-width:58px; text-align:center; font-variant-numeric:tabular-nums; }
+  .s3-search-note{ font-size:11.5px; color:var(--muted); }
+  #s3Body tr.s3-match-current{ background:var(--accent-soft) !important; box-shadow:inset 2px 0 0 var(--accent); }
+  #s3Body mark{ background:var(--warn-soft); color:var(--warn-ink); border-radius:2px; padding:0 1px; }
 
   /* ---- Compact AWS logs header: title + account/log-group pickers on the
      left, mode tabs and actions pushed to the right on one row. ---- */
@@ -5568,6 +5577,9 @@ $('#s3RefreshBtn').addEventListener('click', () => {
    would be an hour of API calls producing more rows than a browser can
    hold. S3 Inventory is the answer to that question, not this page. */
 let s3Browse = null;
+// A find-bar over a bounded server-side scan: null when not searching, else
+// { query, matches[], scanned, truncated, match_capped, current, loading }.
+let s3Search = null;
 
 function s3BrowseCrumbs() {
   const parts = s3Browse.prefix ? s3Browse.prefix.replace(/\/$/, '').split('/') : [];
@@ -5585,51 +5597,161 @@ function s3BrowseCrumbs() {
   return `<div class="crumbs">${crumbs.join('')}</div>`;
 }
 
+// The find bar: search box + (once there are results) prev/next steppers, a
+// "n / total" counter, a clear button, and a note on how far the scan reached.
+function s3SearchBarHtml() {
+  const s = s3Search;
+  const up = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>`;
+  const down = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
+  let nav = '';
+  if (s && s.loading) {
+    nav = '<span class="s3-search-note">Searching\u2026</span>';
+  } else if (s) {
+    const dis = s.matches.length ? '' : ' disabled';
+    const note = s.scanned.toLocaleString() + ' scanned'
+      + (s.truncated ? ' \u00b7 scan capped, open a sub-folder to search deeper' : '')
+      + (s.match_capped ? ' \u00b7 first ' + s.matches.length + ' shown' : '');
+    nav = `<button class="btn small" data-s3-search-prev aria-label="Previous match" title="Previous match (Shift+Enter)"${dis}>${up}</button>`
+      + `<button class="btn small" data-s3-search-next aria-label="Next match" title="Next match (Enter)"${dis}>${down}</button>`
+      + `<span class="s3-search-count">${s.matches.length ? (s.current + 1) + ' / ' + s.matches.length : '0 matches'}</span>`
+      + `<button class="btn small" data-s3-search-clear aria-label="Clear search" title="Clear search">&#10005;</button>`
+      + `<span class="s3-search-note">${note}</span>`;
+  }
+  return `<div class="s3-search">
+      <input type="text" id="s3SearchInput" class="input mono" autocomplete="off" spellcheck="false"
+             placeholder="Search this bucket for a key\u2026 (Enter)" />
+      <button class="btn small accent" data-s3-search-go>Search</button>
+      ${nav}
+    </div>`;
+}
+
+// Escape the text, then wrap each case-insensitive hit of the query in <mark>.
+function s3Highlight(text, q) {
+  const esc = escapeHtml(text);
+  if (!q) return esc;
+  const eq = escapeHtml(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  try { return esc.replace(new RegExp('(' + eq + ')', 'ig'), '<mark>$1</mark>'); }
+  catch (_) { return esc; }
+}
+
 function renderS3Browse() {
   const b = s3Browse;
-  const rows = [
-    ...b.folders.map(f => `
-      <tr>
-        <td class="obj-icon">\u25B8</td>
-        <td class="cell-name"><button class="link" data-s3-prefix="${escapeHtml(f.prefix)}">${escapeHtml(f.name)}/</button></td>
-        <td class="cell-sub">&mdash;</td><td class="cell-sub">&mdash;</td><td class="cell-sub">&mdash;</td>
-      </tr>`),
-    ...b.objects.map(o => `
-      <tr>
+  const searching = s3Search && !s3Search.loading;
+
+  let content;
+  if (searching) {
+    const s = s3Search;
+    const rows = s.matches.map((m, i) => `
+      <tr data-s3-match="${i}"${i === s.current ? ' class="s3-match-current"' : ''}>
         <td class="obj-icon">\u25AB</td>
-        <td class="cell-name mono">${escapeHtml(o.name)}</td>
-        <td class="mono">${formatBytes(o.size)}</td>
-        <td class="cell-sub">${o.modified ? shortAgo(o.modified) + ' ago' : '\u2014'}</td>
-        <td class="cell-sub">${escapeHtml(o.storage_class || '\u2014')}</td>
-      </tr>`),
-  ];
+        <td class="cell-name mono">${s3Highlight(m.name, s.query)}</td>
+        <td class="mono">${formatBytes(m.size)}</td>
+        <td class="cell-sub">${m.modified ? shortAgo(m.modified) + ' ago' : '\u2014'}</td>
+        <td class="cell-sub">${escapeHtml(m.storage_class || '\u2014')}</td>
+      </tr>`);
+    content = rows.length === 0
+      ? `<div class="note">No key here matches \u201c${escapeHtml(s.query)}\u201d (searched ${s.scanned.toLocaleString()} object${s.scanned === 1 ? '' : 's'}).</div>`
+      : `<div class="table-scroll" id="s3SearchScroll"><table>
+          <thead><tr>
+            <th><span class="visually-hidden">Kind</span></th><th>Name</th>
+            <th>Size</th><th>Modified</th><th>Storage class</th>
+          </tr></thead>
+          <tbody>${rows.join('')}</tbody>
+        </table></div>`;
+    $('#s3Sub').textContent = `${b.bucket} \u00b7 ${b.region} \u00b7 ${s.matches.length} match${s.matches.length === 1 ? '' : 'es'} for \u201c${s.query}\u201d`;
+  } else {
+    const rows = [
+      ...b.folders.map(f => `
+        <tr>
+          <td class="obj-icon">\u25B8</td>
+          <td class="cell-name"><button class="link" data-s3-prefix="${escapeHtml(f.prefix)}">${escapeHtml(f.name)}/</button></td>
+          <td class="cell-sub">&mdash;</td><td class="cell-sub">&mdash;</td><td class="cell-sub">&mdash;</td>
+        </tr>`),
+      ...b.objects.map(o => `
+        <tr>
+          <td class="obj-icon">\u25AB</td>
+          <td class="cell-name mono">${escapeHtml(o.name)}</td>
+          <td class="mono">${formatBytes(o.size)}</td>
+          <td class="cell-sub">${o.modified ? shortAgo(o.modified) + ' ago' : '\u2014'}</td>
+          <td class="cell-sub">${escapeHtml(o.storage_class || '\u2014')}</td>
+        </tr>`),
+    ];
 
-  const counts = [];
-  if (b.folders.length) counts.push(`${b.folders.length} folder${b.folders.length === 1 ? '' : 's'}`);
-  counts.push(`${b.objects.length} object${b.objects.length === 1 ? '' : 's'}`);
-  if (b.truncated) counts.push('more to load');
-  $('#s3Sub').textContent = `${b.bucket} \u00b7 ${b.region} \u00b7 ${counts.join(' \u00b7 ')}`;
+    const counts = [];
+    if (b.folders.length) counts.push(`${b.folders.length} folder${b.folders.length === 1 ? '' : 's'}`);
+    counts.push(`${b.objects.length} object${b.objects.length === 1 ? '' : 's'}`);
+    if (b.truncated) counts.push('more to load');
+    $('#s3Sub').textContent = `${b.bucket} \u00b7 ${b.region} \u00b7 ${counts.join(' \u00b7 ')}`;
 
-  $('#s3Body').innerHTML = s3BrowseCrumbs() + (rows.length === 0
-    ? '<div class="note">Nothing here.</div>'
-    : `<div class="table-scroll"><table>
-        <thead><tr>
-          <th><span class="visually-hidden">Kind</span></th><th>Name</th>
-          <th>Size</th><th>Modified</th><th>Storage class</th>
-        </tr></thead>
-        <tbody>${rows.join('')}</tbody>
-      </table></div>`)
-    + (b.truncated
-        ? `<div style="margin-top:12px"><button class="btn small" id="s3MoreBtn">Load the next 1,000</button></div>`
-        : '');
+    content = (rows.length === 0
+      ? '<div class="note">Nothing here.</div>'
+      : `<div class="table-scroll"><table>
+          <thead><tr>
+            <th><span class="visually-hidden">Kind</span></th><th>Name</th>
+            <th>Size</th><th>Modified</th><th>Storage class</th>
+          </tr></thead>
+          <tbody>${rows.join('')}</tbody>
+        </table></div>`)
+      + (b.truncated
+          ? `<div style="margin-top:12px"><button class="btn small" id="s3MoreBtn">Load the next 1,000</button></div>`
+          : '');
+  }
+
+  $('#s3Body').innerHTML = s3BrowseCrumbs() + s3SearchBarHtml() + content;
+  const si = $('#s3SearchInput');
+  if (si && s3Search) si.value = s3Search.query;
 
   const more = $('#s3MoreBtn');
   if (more) more.addEventListener('click', () => openS3Prefix(b.bucket, b.prefix, b.next_token));
 }
 
+// Runs the bounded server-side scan for the current bucket + prefix.
+async function runS3Search(query) {
+  const b = s3Browse;
+  if (!b) return;
+  query = (query || '').trim();
+  if (!query) { s3Search = null; renderS3Browse(); const f = $('#s3SearchInput'); if (f) f.focus(); return; }
+  s3Search = { query, matches: [], scanned: 0, truncated: false, match_capped: false, current: 0, loading: true };
+  renderS3Browse();
+  try {
+    const params = new URLSearchParams({ q: query, prefix: b.prefix || '' });
+    const r = await api(`/s3/accounts/${s3SelectedAccount}/buckets/${encodeURIComponent(b.bucket)}/objects/search?${params}`);
+    s3Search = {
+      query, current: 0, loading: false,
+      matches: r.matches || [], scanned: r.scanned || 0,
+      truncated: !!r.truncated, match_capped: !!r.match_capped,
+    };
+    renderS3Browse();
+    focusS3Match();
+  } catch (e) {
+    s3Fail(e.message);
+    s3Search = null;
+    renderS3Browse();
+  }
+}
+
+// Move the current match without rebuilding the whole table (wraps around).
+function s3StepMatch(delta) {
+  if (!s3Search || !s3Search.matches.length) return;
+  const n = s3Search.matches.length;
+  s3Search.current = (s3Search.current + delta + n) % n;
+  document.querySelectorAll('#s3Body tr[data-s3-match]').forEach(r =>
+    r.classList.toggle('s3-match-current', Number(r.dataset.s3Match) === s3Search.current));
+  const cnt = document.querySelector('#s3Body .s3-search-count');
+  if (cnt) cnt.textContent = (s3Search.current + 1) + ' / ' + n;
+  focusS3Match();
+}
+
+function focusS3Match() {
+  const cur = document.querySelector('#s3Body .s3-match-current');
+  if (cur) cur.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
 async function openS3Prefix(bucket, prefix = '', token = null) {
   $('#s3Error').classList.remove('show');
+  // A fresh folder (not a "load more") leaves any active search behind.
   if (!token) {
+    s3Search = null;
     $('#s3Sub').textContent = 'Loading\u2026';
     $('#s3Body').innerHTML = '<div class="note">Reading\u2026</div>';
   }
@@ -5650,10 +5772,34 @@ async function openS3Prefix(bucket, prefix = '', token = null) {
 }
 
 $('#s3Body').addEventListener('click', e => {
-  if (e.target.closest('[data-s3-home]')) { s3Browse = null; return renderS3(s3Data); }
+  if (e.target.closest('[data-s3-search-go]'))    { runS3Search(($('#s3SearchInput') || {}).value || ''); return; }
+  if (e.target.closest('[data-s3-search-next]'))  { s3StepMatch(1);  return; }
+  if (e.target.closest('[data-s3-search-prev]'))  { s3StepMatch(-1); return; }
+  if (e.target.closest('[data-s3-search-clear]')) { s3Search = null; renderS3Browse(); const f = $('#s3SearchInput'); if (f) f.focus(); return; }
+  if (e.target.closest('[data-s3-home]')) { s3Browse = null; s3Search = null; return renderS3(s3Data); }
   const open = e.target.closest('[data-s3-prefix]');
   if (!open) return;
   openS3Prefix(s3Browse ? s3Browse.bucket : open.dataset.s3Bucket, open.dataset.s3Prefix);
+});
+
+// Enter searches (or steps to the next match if the query is unchanged);
+// the Up/Down arrow keys step through matches while the box has focus.
+$('#s3Body').addEventListener('keydown', e => {
+  if (e.target.id !== 's3SearchInput') return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const v = e.target.value.trim();
+    if (s3Search && !s3Search.loading && s3Search.query === v && s3Search.matches.length) {
+      s3StepMatch(e.shiftKey ? -1 : 1);
+    } else {
+      runS3Search(v);
+    }
+  } else if (s3Search && s3Search.matches.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    e.preventDefault();
+    s3StepMatch(e.key === 'ArrowDown' ? 1 : -1);
+  } else if (e.key === 'Escape' && s3Search) {
+    s3Search = null; renderS3Browse(); const f = $('#s3SearchInput'); if (f) f.focus();
+  }
 });
 
 

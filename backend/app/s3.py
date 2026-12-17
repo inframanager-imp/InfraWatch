@@ -364,3 +364,81 @@ def list_objects(connection, bucket: str, prefix: str = "",
         "next_token": page.get("NextContinuationToken"),
         "truncated": bool(page.get("IsTruncated")),
     }
+
+
+# How far a single search will read before it stops. The browser shows one
+# page (1,000 keys); search goes well past that by paginating here, but the
+# largest buckets hold 100M+ objects and walking all of them would be an hour
+# of API calls -- so the scan is capped and the UI says when the cap was hit.
+SEARCH_SCAN_CAP = 50000      # objects read (≈50 ListObjectsV2 calls, ~10-20s)
+SEARCH_MATCH_CAP = 1000      # matches returned
+
+
+def search_objects(connection, bucket: str, prefix: str = "", query: str = "",
+                   scan_cap: int = SEARCH_SCAN_CAP, match_cap: int = SEARCH_MATCH_CAP) -> dict:
+    """Case-insensitive substring search over object keys under one prefix.
+
+    Recursive (no delimiter) so a key in a sub-folder is still found, which is
+    the whole point: the folder browser only shows 1,000 at a time, and the
+    operator is looking for one object among far more than that. Bounded by
+    scan_cap for the reason in list_objects' docstring -- an unbounded walk of
+    a very large bucket is exactly what this page must never do.
+    """
+    region = _bucket_region(connection, bucket)
+    s3 = _client(connection, "s3", region)
+    needle = (query or "").lower()
+
+    matches: list[dict] = []
+    scanned = 0
+    token = None
+    scan_capped = False
+    match_capped = False
+
+    while True:
+        kwargs = {"Bucket": bucket, "MaxKeys": 1000}  # no Delimiter -> recurse
+        if prefix:
+            kwargs["Prefix"] = prefix
+        if token:
+            kwargs["ContinuationToken"] = token
+        try:
+            page = s3.list_objects_v2(**kwargs)
+        except (ClientError, BotoCoreError) as e:
+            raise S3Error(_friendly(e)) from e
+
+        for item in page.get("Contents", []):
+            key = item["Key"]
+            if key == prefix or (key.endswith("/") and item.get("Size") == 0):
+                continue
+            scanned += 1
+            name = key[len(prefix):]
+            if needle in name.lower():
+                matches.append({
+                    "key": key,
+                    "name": name,
+                    "size": item.get("Size"),
+                    "modified": _iso(item.get("LastModified")),
+                    "storage_class": item.get("StorageClass") or "STANDARD",
+                })
+                if len(matches) >= match_cap:
+                    match_capped = True
+                    break
+
+        if match_capped:
+            break
+        token = page.get("NextContinuationToken")
+        if not token:
+            break
+        if scanned >= scan_cap:
+            scan_capped = True
+            break
+
+    return {
+        "bucket": bucket,
+        "prefix": prefix,
+        "region": region,
+        "query": query,
+        "matches": matches,
+        "scanned": scanned,
+        "truncated": scan_capped,      # stopped before reading the whole prefix
+        "match_capped": match_capped,  # stopped at the match ceiling
+    }

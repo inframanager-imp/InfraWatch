@@ -1398,8 +1398,17 @@
      left, mode tabs and actions pushed to the right on one row. ---- */
   .aws-head{ align-items:center; flex-wrap:wrap; gap:10px; }
   .aws-head h1{ margin-right:2px; }
-  .aws-head .aws-dd-btn{ min-width:168px; max-width:260px; padding:3px 12px; min-height:36px; }
+  .aws-head .aws-dd-btn{ min-width:168px; max-width:260px; padding:3px 12px; min-height:36px;
+    background:linear-gradient(180deg, var(--surface), var(--raised)); box-shadow:0 1px 1.5px rgba(0,0,0,.05); }
   .aws-head-spacer{ flex:1 1 20px; }
+  /* Tabs + action buttons share the dropdowns' height and lift, so the whole
+     header row reads as one considered band rather than a few plain boxes. */
+  .aws-head .seg{ min-height:36px; align-items:center; padding:4px; background:var(--surface);
+    border-color:var(--border); box-shadow:0 1px 1.5px rgba(0,0,0,.05); }
+  .aws-head .seg button{ padding:7px 14px; font-size:12px; }
+  .aws-head .seg button[aria-pressed="true"]{ background:var(--accent-soft); color:var(--accent-ink);
+    box-shadow:0 1px 2px rgba(0,0,0,.10); }
+  .aws-head .btn{ min-height:36px; display:inline-flex; align-items:center; }
   .btn.icon-only{ padding-left:9px; padding-right:9px; }
   .btn.icon-only svg{ margin:0; }
 
@@ -5839,6 +5848,23 @@ async function loadAwsAccounts() {
   $('#awsAddBtn').style.display = me.role === 'admin' ? 'inline-flex' : 'none';
   await fetchAwsAccounts();
   renderAwsAccounts();
+  // Auto-select the first account so the page is useful the moment it opens --
+  // nothing is hard-wired to a particular account. A user with no AWS access
+  // simply has an empty list and lands on the empty state below; no error.
+  if (!awsSelectedAccount && awsAccounts.length) {
+    selectAwsAccount(awsAccounts[0].id);
+  } else if (!awsAccounts.length) {
+    // No accounts reachable -- make the picker reflect that instead of inviting
+    // a selection that can't be made, and tell the user what to do next.
+    const dot = $('#awsAcctBtnDot'); if (dot) { dot.className = 'status-dot pending'; }
+    $('#awsAcctBtnLabel').textContent = 'No accounts';
+    $('#awsAcctBtn').disabled = true;
+    $('#awsViewerEmpty').textContent = me.role === 'admin'
+      ? 'No AWS accounts yet. Add one with "+ Add account" to stream CloudWatch logs here.'
+      : 'No AWS accounts are available to you. Ask an administrator to add one.';
+  } else {
+    $('#awsAcctBtn').disabled = false;
+  }
 }
 
 function renderAwsAccounts() {

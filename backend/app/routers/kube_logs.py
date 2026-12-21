@@ -8,18 +8,22 @@ AKS AAD exchange, then an in-memory kubernetes client targeting one cluster)
 is built. No global `kubectl config use-context`: each request builds its own
 client, so concurrent users on different clusters never clash.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket
+import asyncio
+import threading
+
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
 
-from .. import schemas
+from .. import kube, schemas
 from ..audit import log_action
-from ..database import get_db
+from ..database import SessionLocal, get_db
+from ..kube import KubeError
 from ..models import AwsLogAccount, KubeCluster, User
-from ..security import get_current_user, require_admin
+from ..security import get_current_user, get_user_from_token, require_admin
 
 router = APIRouter(tags=["kube-logs"])
 
-_NOT_READY = "Kubernetes log streaming is not implemented yet -- cluster registry only."
+BACKLOG_LINES = 3000
 
 
 def _get_cluster(db: Session, cluster_id: str) -> KubeCluster:
@@ -129,6 +133,8 @@ def update_cluster(cluster_id: str, payload: schemas.KubeClusterIn,
     _apply(db, cluster, payload)
     db.commit()
     db.refresh(cluster)
+    # Endpoint, CA or credential ref may have changed, so any cached client is stale.
+    kube.forget(cluster.id)
     log_action(db, admin.email, "kube_cluster.update", target=cluster.name, detail=cluster.cloud)
     return cluster
 
@@ -139,66 +145,129 @@ def delete_cluster(cluster_id: str, db: Session = Depends(get_db), admin: User =
     name = cluster.name
     db.delete(cluster)
     db.commit()
+    kube.forget(cluster_id)
     log_action(db, admin.email, "kube_cluster.delete", target=name)
 
 
 @router.post("/kube-clusters/{cluster_id}/check", response_model=schemas.KubeClusterOut)
-def check_cluster(cluster_id: str, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
-    """Connectivity test -- STUB.
-
-    Will mint a token for the cluster's cloud, build an in-memory client, and
-    list namespaces to prove both the token path and RBAC work. Until then it
-    records that the check is not yet wired rather than silently passing.
-    """
+async def check_cluster(cluster_id: str, db: Session = Depends(get_db),
+                        admin: User = Depends(require_admin)):
+    """Mint a token, build a client and list namespaces -- proves the token
+    path and RBAC in one call, and says which half failed."""
     from datetime import datetime
     cluster = _get_cluster(db, cluster_id)
+    kube.forget(cluster.id)
+    result = await asyncio.to_thread(kube.check_connection, cluster)
     cluster.last_checked_at = datetime.utcnow()
-    cluster.last_check_ok = None
-    cluster.last_check_detail = _NOT_READY
+    cluster.last_check_ok = result["ok"]
+    cluster.last_check_detail = result["detail"]
     db.commit()
     db.refresh(cluster)
     return cluster
 
 
-# --- live drill-down (stubbed: 501 until the k8s client is wired) ------------
+# --- live drill-down ---------------------------------------------------------
+
+def _run(fn, *args):
+    """Call a blocking kube.* function, turning KubeError into a clean 502."""
+    try:
+        return fn(*args)
+    except KubeError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
 
 @router.get("/kube-clusters/{cluster_id}/namespaces", response_model=list[schemas.KubeNamespaceOut])
-def list_namespaces(cluster_id: str, db: Session = Depends(get_db),
-                    user: User = Depends(get_current_user)):
-    _readable_cluster_or_403(db, user, cluster_id)
-    raise HTTPException(status_code=501, detail=_NOT_READY)
+async def list_namespaces(cluster_id: str, db: Session = Depends(get_db),
+                          user: User = Depends(get_current_user)):
+    cluster = _readable_cluster_or_403(db, user, cluster_id)
+    detached = schemas.KubeClusterOut.model_validate(cluster)
+    return await asyncio.to_thread(_run, kube.list_namespaces, detached)
 
 
 @router.get("/kube-clusters/{cluster_id}/namespaces/{namespace}/pods",
             response_model=list[schemas.KubePodOut])
-def list_pods(cluster_id: str, namespace: str, db: Session = Depends(get_db),
-              user: User = Depends(get_current_user)):
-    _readable_cluster_or_403(db, user, cluster_id)
-    raise HTTPException(status_code=501, detail=_NOT_READY)
+async def list_pods(cluster_id: str, namespace: str, db: Session = Depends(get_db),
+                    user: User = Depends(get_current_user)):
+    cluster = _readable_cluster_or_403(db, user, cluster_id)
+    detached = schemas.KubeClusterOut.model_validate(cluster)
+    return await asyncio.to_thread(_run, kube.list_pods, detached, namespace)
 
 
 @router.get("/kube-clusters/{cluster_id}/namespaces/{namespace}/pods/{pod}/containers",
             response_model=list[schemas.KubeContainerOut])
-def list_containers(cluster_id: str, namespace: str, pod: str, db: Session = Depends(get_db),
-                    user: User = Depends(get_current_user)):
-    _readable_cluster_or_403(db, user, cluster_id)
-    raise HTTPException(status_code=501, detail=_NOT_READY)
+async def list_containers(cluster_id: str, namespace: str, pod: str, db: Session = Depends(get_db),
+                          user: User = Depends(get_current_user)):
+    cluster = _readable_cluster_or_403(db, user, cluster_id)
+    detached = schemas.KubeClusterOut.model_validate(cluster)
+    return await asyncio.to_thread(_run, kube.list_containers, detached, namespace, pod)
 
 
 @router.get("/kube-clusters/{cluster_id}/namespaces/{namespace}/pods/{pod}/log")
-def pod_log_snapshot(cluster_id: str, namespace: str, pod: str,
-                     container: str | None = Query(None), tail: int = Query(1000),
-                     db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    _readable_cluster_or_403(db, user, cluster_id)
-    raise HTTPException(status_code=501, detail=_NOT_READY)
+async def pod_log_snapshot(cluster_id: str, namespace: str, pod: str,
+                           container: str | None = Query(None), tail: int = Query(1000),
+                           db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    cluster = _readable_cluster_or_403(db, user, cluster_id)
+    detached = schemas.KubeClusterOut.model_validate(cluster)
+    lines = await asyncio.to_thread(_run, kube.fetch_backlog, detached, namespace, pod, container, tail)
+    return {"lines": lines}
 
 
 @router.websocket("/kube-clusters/{cluster_id}/namespaces/{namespace}/pods/{pod}/logs/ws")
-async def pod_log_stream(websocket: WebSocket, cluster_id: str, namespace: str, pod: str):
-    """Live tail -- STUB. Closes immediately with a 'not implemented' reason.
-
-    Will target GET .../pods/{pod}/log?container=&follow=true on the cluster's
-    API and pipe lines into the same viewer the AWS/ECS logs already use.
-    """
+async def pod_log_stream(websocket: WebSocket, cluster_id: str, namespace: str, pod: str,
+                         token: str, container: str | None = None):
+    """Backlog then live follow, over the same socket shape the AWS and agent
+    log viewers use, so the browser side is the same component."""
     await websocket.accept()
-    await websocket.close(code=1011, reason=_NOT_READY)
+
+    db = SessionLocal()
+    try:
+        user = get_user_from_token(token, db)
+        if not user:
+            await websocket.close(code=4401)
+            return
+        cluster = db.query(KubeCluster).filter(KubeCluster.id == cluster_id).first()
+        if not cluster:
+            await websocket.close(code=4404)
+            return
+        if user.role != "admin" and cluster.id not in {a.cluster_id for a in user.kube_access}:
+            await websocket.close(code=4403)
+            return
+        detached = schemas.KubeClusterOut.model_validate(cluster)
+    finally:
+        db.close()
+
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue[str] = asyncio.Queue(maxsize=5000)
+    stop = threading.Event()
+
+    def emit(line: str) -> None:
+        loop.call_soon_threadsafe(lambda: queue.put_nowait(line) if not queue.full() else None)
+
+    def worker() -> None:
+        try:
+            for line in kube.fetch_backlog(detached, namespace, pod, container, limit=BACKLOG_LINES):
+                emit(line)
+        except KubeError as e:
+            emit(f"[InfraWatch] {e}")
+            return
+        kube.tail(detached, namespace, pod, container, stop, emit)
+
+    thread = threading.Thread(target=worker, daemon=True)
+    thread.start()
+
+    async def pump() -> None:
+        while True:
+            line = await queue.get()
+            await websocket.send_text(line)
+
+    pumping = asyncio.create_task(pump())
+    try:
+        while True:
+            await websocket.receive_text()  # the browser sends nothing; this waits for disconnect
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        pass
+    finally:
+        stop.set()
+        pumping.cancel()

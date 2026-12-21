@@ -1,0 +1,299 @@
+"""Reading pod logs from AKS clusters.
+
+Mirrors cloudwatch.py in spirit: nothing here holds a long-lived secret in the
+database. InfraWatch authenticates to Azure with a service principal supplied
+through environment variables, mints a short-lived Azure AD token for the AKS
+AAD server app, and talks to the cluster's API server directly with that token
+as a bearer credential. The token expires within the hour, so built clients are
+cached per cluster and retired early, exactly like the AWS assumed-role sessions.
+
+No kubeconfig is stored and no global `kubectl config use-context` is ever run:
+each request builds its own client targeting one cluster, so concurrent users on
+different clusters never clash.
+
+Service-principal credentials come from the environment, not the DB:
+    AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET
+A cluster may name an `azure_credential_ref` (e.g. "PROD") to use a distinct
+principal from the suffixed variables AZURE_TENANT_ID_PROD, etc. -- so several
+Azure accounts can be read without putting any secret in the database.
+
+The service principal needs read access on each cluster: either the Azure role
+"Azure Kubernetes Service RBAC Reader" scoped to the cluster, or a Kubernetes
+RBAC binding granting get/list on pods, pods/log and namespaces.
+"""
+import os
+import re
+import tempfile
+import threading
+import time
+
+# AKS AAD-integrated clusters accept tokens issued for this well-known server
+# application. The ".default" scope asks for whatever that app grants the SP.
+_AKS_AAD_SCOPE = "6dae42f8-4368-4678-94ff-3960e28e3630/.default"
+
+# AAD tokens last ~60-75 min; rebuild well before expiry so none is used close
+# to the edge. The whole client (which embeds the token) is cached, not just
+# the token, since rebuilding it is cheap and keeps the TTL logic in one place.
+_CLIENT_TTL = 45 * 60
+_clients: dict[str, tuple[float, object, str]] = {}  # key -> (expiry, CoreV1Api, ca_path)
+_lock = threading.Lock()
+
+
+class KubeError(Exception):
+    """Anything Azure or the cluster refused, phrased for an operator."""
+
+
+def _env(name: str, ref: str | None) -> str | None:
+    """Read an env var, suffixed by the cluster's credential ref when set."""
+    if ref:
+        suffix = re.sub(r"[^A-Za-z0-9]", "_", ref).upper()
+        val = os.getenv(f"{name}_{suffix}")
+        if val:
+            return val
+    return os.getenv(name)
+
+
+def _credential(cluster):
+    """Build a ClientSecretCredential for this cluster from the environment.
+
+    Raises KubeError with a setup hint when the SDK is absent or the variables
+    are not set -- a missing credential is an operator problem, not a 500.
+    """
+    try:
+        from azure.identity import ClientSecretCredential
+    except ImportError:
+        raise KubeError("The azure-identity package is not installed on the server.")
+
+    ref = cluster.azure_credential_ref
+    tenant = _env("AZURE_TENANT_ID", ref)
+    client_id = _env("AZURE_CLIENT_ID", ref)
+    secret = _env("AZURE_CLIENT_SECRET", ref)
+    missing = [n for n, v in (("AZURE_TENANT_ID", tenant), ("AZURE_CLIENT_ID", client_id),
+                              ("AZURE_CLIENT_SECRET", secret)) if not v]
+    if missing:
+        hint = f" (ref '{ref}')" if ref else ""
+        raise KubeError(f"Azure credentials are not configured{hint}: set {', '.join(missing)} "
+                        f"in the backend environment.")
+    return ClientSecretCredential(tenant_id=tenant, client_id=client_id, client_secret=secret)
+
+
+def _build_client(cluster):
+    """A CoreV1Api bound to one cluster, authenticated with a fresh AAD token.
+
+    Returns (CoreV1Api, ca_cert_temp_path). The CA cert is written to a temp
+    file because the kubernetes client wants a path, not bytes.
+    """
+    try:
+        from kubernetes import client as k8s
+    except ImportError:
+        raise KubeError("The kubernetes package is not installed on the server.")
+
+    if not cluster.api_server:
+        raise KubeError("This cluster has no API server URL set.")
+    if not cluster.ca_cert:
+        raise KubeError("This cluster has no CA certificate set -- paste the cluster CA "
+                        "so the API server's TLS can be verified.")
+
+    try:
+        from azure.core.exceptions import ClientAuthenticationError
+    except ImportError:
+        ClientAuthenticationError = KubeError  # type: ignore
+
+    cred = _credential(cluster)
+    try:
+        token = cred.get_token(_AKS_AAD_SCOPE).token
+    except Exception as e:  # noqa: BLE001 -- surfaced to the operator verbatim
+        if isinstance(e, KubeError):
+            raise
+        raise KubeError(f"Azure AD token request failed: {_friendly(e)}")
+
+    ca_fd, ca_path = tempfile.mkstemp(prefix="iw-kube-ca-", suffix=".pem")
+    try:
+        with os.fdopen(ca_fd, "w") as fh:
+            fh.write(cluster.ca_cert)
+    except Exception:
+        os.unlink(ca_path)
+        raise
+
+    cfg = k8s.Configuration()
+    cfg.host = cluster.api_server.rstrip("/")
+    cfg.ssl_ca_cert = ca_path
+    cfg.api_key = {"authorization": "Bearer " + token}
+    api = k8s.CoreV1Api(k8s.ApiClient(cfg))
+    return api, ca_path
+
+
+def client_for(cluster):
+    """A cached CoreV1Api for one cluster, rebuilt before its token expires."""
+    key = f"{cluster.id}:{cluster.api_server}:{cluster.azure_credential_ref or ''}"
+    now = time.monotonic()
+    with _lock:
+        cached = _clients.get(key)
+        if cached and cached[0] > now:
+            return cached[1]
+    api, ca_path = _build_client(cluster)
+    with _lock:
+        old = _clients.get(key)
+        _clients[key] = (now + _CLIENT_TTL, api, ca_path)
+    if old:
+        _cleanup(old[2])
+    return api
+
+
+def forget(cluster_id: str) -> None:
+    """Drop any cached client for a cluster -- after an edit or a failed check."""
+    with _lock:
+        for key in [k for k in _clients if k.startswith(f"{cluster_id}:")]:
+            _, _, ca_path = _clients.pop(key)
+            _cleanup(ca_path)
+
+
+def _cleanup(ca_path: str) -> None:
+    try:
+        os.unlink(ca_path)
+    except OSError:
+        pass
+
+
+def _friendly(e: Exception) -> str:
+    """Turn a kubernetes/azure exception into one line an operator can act on."""
+    try:
+        from kubernetes.client.exceptions import ApiException
+    except ImportError:
+        ApiException = ()  # type: ignore
+    if ApiException and isinstance(e, ApiException):
+        if e.status == 401:
+            return "Unauthorized (401) -- the Azure AD token was rejected by the cluster."
+        if e.status == 403:
+            return ("Forbidden (403) -- the service principal can reach the cluster but lacks "
+                    "RBAC for this action. Grant it read on pods, pods/log and namespaces.")
+        if e.status == 404:
+            return "Not found (404) -- the namespace or pod may have been deleted."
+        reason = getattr(e, "reason", "") or ""
+        return f"Cluster API error {e.status}: {reason}".strip()
+    return f"{type(e).__name__}: {e}"
+
+
+def check_connection(cluster) -> dict:
+    """Prove the whole path works: mint a token, reach the API, list namespaces.
+
+    Returns {"ok": bool, "detail": str} -- never raises, so the check endpoint
+    can record the result rather than 500.
+    """
+    try:
+        api = client_for(cluster)
+        ns = api.list_namespace(limit=1, _request_timeout=15)
+        count = len(ns.items)
+        return {"ok": True, "detail": f"Connected -- {count or 'no'} namespace(s) visible."}
+    except KubeError as e:
+        return {"ok": False, "detail": str(e)}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "detail": _friendly(e)}
+
+
+def list_namespaces(cluster) -> list[dict]:
+    try:
+        api = client_for(cluster)
+        res = api.list_namespace(_request_timeout=20)
+        return [{"name": n.metadata.name} for n in res.items]
+    except KubeError as e:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise KubeError(_friendly(e))
+
+
+def list_pods(cluster, namespace: str) -> list[dict]:
+    try:
+        api = client_for(cluster)
+        res = api.list_namespaced_pod(namespace, _request_timeout=20)
+    except KubeError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise KubeError(_friendly(e))
+    pods = []
+    for p in res.items:
+        containers = [c.name for c in (p.spec.containers or [])] if p.spec else []
+        pods.append({
+            "name": p.metadata.name,
+            "namespace": namespace,
+            "phase": p.status.phase if p.status else None,
+            "node": p.spec.node_name if p.spec else None,
+            "containers": containers,
+        })
+    return pods
+
+
+def list_containers(cluster, namespace: str, pod: str) -> list[dict]:
+    try:
+        api = client_for(cluster)
+        p = api.read_namespaced_pod(pod, namespace, _request_timeout=20)
+    except KubeError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise KubeError(_friendly(e))
+    statuses = {s.name: s for s in (p.status.container_statuses or [])} if p.status else {}
+    out = []
+    for c in (p.spec.containers or []) if p.spec else []:
+        st = statuses.get(c.name)
+        out.append({
+            "name": c.name,
+            "pod": pod,
+            "namespace": namespace,
+            "ready": st.ready if st else None,
+            "restart_count": st.restart_count if st else None,
+        })
+    return out
+
+
+def fetch_backlog(cluster, namespace: str, pod: str, container: str | None = None,
+                  limit: int = 3000) -> list[str]:
+    """The last `limit` lines already in the pod log, oldest first."""
+    try:
+        api = client_for(cluster)
+        text = api.read_namespaced_pod_log(
+            name=pod, namespace=namespace, container=container,
+            tail_lines=limit, timestamps=True, _request_timeout=30,
+        )
+    except KubeError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise KubeError(_friendly(e))
+    return [ln for ln in (text or "").splitlines() if ln]
+
+
+def tail(cluster, namespace: str, pod: str, container: str | None,
+         stop: threading.Event, on_line, since_seconds: int = 1) -> None:
+    """Follow the pod log, calling on_line(str) per line, until stop is set.
+
+    Runs in a worker thread (like cloudwatch.tail). `since_seconds` keeps the
+    follow stream from re-sending the backlog the caller already fetched.
+    """
+    try:
+        api = client_for(cluster)
+        resp = api.read_namespaced_pod_log(
+            name=pod, namespace=namespace, container=container,
+            follow=True, since_seconds=since_seconds, timestamps=True,
+            _preload_content=False, _request_timeout=(10, None),
+        )
+    except KubeError as e:
+        on_line(f"[InfraWatch] {e}")
+        return
+    except Exception as e:  # noqa: BLE001
+        on_line(f"[InfraWatch] {_friendly(e)}")
+        return
+
+    try:
+        for raw in resp.stream():
+            if stop.is_set():
+                break
+            chunk = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
+            for line in chunk.splitlines():
+                if line:
+                    on_line(line)
+    except Exception:  # noqa: BLE001 -- disconnects and timeouts end the tail quietly
+        pass
+    finally:
+        try:
+            resp.release_conn()
+        except Exception:  # noqa: BLE001
+            pass

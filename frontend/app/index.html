@@ -1416,6 +1416,20 @@
   .btn.icon-only{ padding-left:9px; padding-right:9px; }
   .btn.icon-only svg{ margin:0; }
 
+  /* ---- Kubernetes logs: header + cascading pickers ---- */
+  .k8s-head{ align-items:center; flex-wrap:wrap; gap:10px; }
+  .k8s-head h1{ margin-right:2px; }
+  .k8s-head-spacer{ flex:1 1 20px; }
+  .k8s-head .btn{ min-height:36px; display:inline-flex; align-items:center; }
+  .k8s-pickers{ display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; }
+  .k8s-pick{ display:flex; flex-direction:column; gap:3px; }
+  .k8s-pick > span{ font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.06em;
+    color:var(--muted); padding-left:2px; }
+  .k8s-pick .log-select{ min-width:150px; max-width:240px; min-height:36px;
+    background:linear-gradient(180deg, var(--surface), var(--raised)); box-shadow:0 1px 1.5px rgba(0,0,0,.05); }
+  .k8s-pick .log-select:disabled{ opacity:.5; cursor:not-allowed; }
+  @media (max-width:640px){ .k8s-pick, .k8s-pick .log-select{ min-width:0; width:100%; max-width:none; } }
+
   /* ---- Kubernetes logs: coming-soon placeholder page ---- */
   .k8s-soon-pill{ font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em;
     padding:4px 10px; border-radius:999px; color:var(--accent-ink);
@@ -1945,7 +1959,7 @@
       <button class="active" id="navOverview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg> Overview</button>
       <button id="navVms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg> VMs <span class="nav-count" id="navVmCount"></span></button>
       <button id="navAwsLogs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10a5 5 0 0 0-9.6-1.6A4 4 0 1 0 7 18h10.5a4.5 4.5 0 0 0 .5-8Z"/><path d="M9 14h6"/></svg> AWS logs</button>
-      <button id="navK8sLogs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l8.5 4v8l-8.5 4-8.5-4v-8z"/><path d="M12 6.5v5l4 2M12 11.5l-4 2"/></svg> Kubernetes logs <span class="nav-soon">Soon</span></button>
+      <button id="navK8sLogs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l8.5 4v8l-8.5 4-8.5-4v-8z"/><path d="M12 6.5v5l4 2M12 11.5l-4 2"/></svg> Kubernetes logs</button>
       <button id="navS3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg> S3 <span class="nav-count" id="navS3Count"></span></button>
       <button id="navUrls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg> URLs <span class="nav-count" id="navUrlCount"></span></button>
       <button id="navAlerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v4M12 16h.01"/></svg> Alerts <span class="nav-count" id="navAlertCount"></span></button>
@@ -2372,23 +2386,110 @@
     </div>
 
     <div class="page" id="viewK8sLogs" style="display:none">
-      <div class="page-head">
-        <h1>Kubernetes logs</h1>
-        <span class="k8s-soon-pill">Coming soon</span>
-      </div>
-      <section class="panel k8s-soon">
-        <div class="k8s-soon-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l8.5 4v8l-8.5 4-8.5-4v-8z"/><path d="M12 6.5v5l4 2M12 11.5l-4 2"/></svg>
+      <div class="page-head k8s-head">
+        <h1 title="Pod logs, read with an Azure AD service principal">Kubernetes logs</h1>
+        <div class="k8s-pickers">
+          <label class="k8s-pick"><span>Cluster</span>
+            <select class="log-select" id="k8sClusterSelect" aria-label="Cluster"></select></label>
+          <label class="k8s-pick"><span>Namespace</span>
+            <select class="log-select" id="k8sNsSelect" aria-label="Namespace" disabled></select></label>
+          <label class="k8s-pick"><span>Pod</span>
+            <select class="log-select" id="k8sPodSelect" aria-label="Pod" disabled></select></label>
+          <label class="k8s-pick"><span>Container</span>
+            <select class="log-select" id="k8sContainerSelect" aria-label="Container" disabled></select></label>
         </div>
-        <h2>Pod &amp; container logs are on the way</h2>
-        <p>Stream live logs from your Kubernetes clusters the same way you do VMs and ECS &mdash; pick a context, drill into a namespace, then a pod and container, and tail it right here.</p>
-        <ul class="k8s-soon-list">
-          <li>Switch between <strong>multiple clusters / contexts</strong> from one place</li>
-          <li>Browse by <strong>namespace &rarr; workload &rarr; pod &rarr; container</strong></li>
-          <li>Live tail across <strong>multiple pods and nodes</strong> at once</li>
-          <li>Same filters, grep, themes and full-screen as the other log viewers</li>
-        </ul>
-        <p class="k8s-soon-note">This is a preview placeholder &mdash; the feature isn't live yet.</p>
+        <div class="k8s-head-spacer"></div>
+        <button class="btn accent icon-only" id="k8sRefreshBtn" aria-label="Refresh" title="Re-read from the cluster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01"/><path d="M20.5 3.5V9H15"/></svg></button>
+        <button class="btn icon-only" id="k8sEditBtn" style="display:none" aria-label="Edit cluster" title="Edit this cluster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+        <button class="btn primary" id="k8sAddBtn" style="display:none">+ Add cluster</button>
+      </div>
+
+      <div class="error-box" id="k8sError" role="alert"></div>
+      <div class="ok-box" id="k8sOk" role="status"></div>
+
+      <div id="k8sClusterForm" class="mon-form" style="display:none">
+        <div class="mon-grid">
+          <div class="field">
+            <label for="k8sName">Cluster name</label>
+            <input id="k8sName" class="input" placeholder="aks-prod" />
+            <div class="help">Shown in the list. Any label you recognise.</div>
+          </div>
+          <div class="field span2">
+            <label for="k8sApiServer">API server URL</label>
+            <input id="k8sApiServer" class="input mono" placeholder="https://aks-prod-dns-xxxx.hcp.eastus.azmk8s.io:443" />
+            <div class="help">From <span class="mono">az aks show</span> &mdash; the cluster's <span class="mono">fqdn</span>.</div>
+          </div>
+          <div class="field span3">
+            <label for="k8sCaCert">Cluster CA certificate (PEM)</label>
+            <textarea id="k8sCaCert" class="input mono" rows="3" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
+            <div class="help">The cluster CA, base64-decoded, so the API server's TLS can be verified. From the kubeconfig's <span class="mono">certificate-authority-data</span>.</div>
+          </div>
+          <div class="field">
+            <label for="k8sSub">Azure subscription ID</label>
+            <input id="k8sSub" class="input mono" placeholder="00000000-0000-0000-0000-000000000000" />
+          </div>
+          <div class="field">
+            <label for="k8sRg">Resource group</label>
+            <input id="k8sRg" class="input mono" placeholder="rg-aks-prod" />
+          </div>
+          <div class="field">
+            <label for="k8sAks">AKS cluster name</label>
+            <input id="k8sAks" class="input mono" placeholder="aks-prod" />
+          </div>
+          <div class="field">
+            <label for="k8sCredRef">Credential ref</label>
+            <input id="k8sCredRef" class="input mono" placeholder="optional" />
+            <div class="help">Names a distinct service principal via suffixed env vars (e.g. <span class="mono">PROD</span> &rarr; <span class="mono">AZURE_CLIENT_ID_PROD</span>). Leave blank for the default.</div>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn primary" id="k8sSaveBtn">Add cluster</button>
+          <button type="button" class="btn" id="k8sCancelBtn">Cancel</button>
+          <button type="button" class="btn danger" id="k8sDeleteBtn" style="display:none;margin-left:auto">Delete</button>
+        </div>
+        <div class="help" id="k8sFormHint" style="margin-top:10px"></div>
+      </div>
+
+      <section class="panel" id="k8sLogsViewer">
+        <div style="padding:16px">
+          <div id="k8sViewerEmpty" class="help">Pick a cluster, then a namespace, pod and container, to stream its log here.</div>
+          <div id="k8sViewerBody" style="display:none">
+            <div class="logs-fs-head">
+              <button type="button" class="btn small" data-exit-fullscreen>&#8592; Back</button>
+              <span class="logs-fs-title" id="k8sFsTitle">&mdash;</span>
+            </div>
+            <div class="log-toolbar log-head">
+              <div class="log-head-title">
+                <span class="log-head-name" id="k8sViewerTitle">Select a pod</span>
+                <span class="log-status" id="k8sLogStatus"></span>
+              </div>
+              <div class="level-toggle" id="k8sLevelToggle">
+                <button class="lvl-chip info"  data-lvl="INFO"  aria-pressed="true">INFO</button>
+                <button class="lvl-chip warn"  data-lvl="WARN"  aria-pressed="true">WARN</button>
+                <button class="lvl-chip error" data-lvl="ERROR" aria-pressed="true">ERROR</button>
+                <button class="lvl-chip debug" data-lvl="DEBUG" aria-pressed="true">DEBUG</button>
+              </div>
+              <div class="log-search">
+                <input type="text" id="k8sSearch" placeholder="grep &hellip;" />
+              </div>
+              <select class="log-theme-select" aria-label="Log viewer colour theme" title="Log viewer colour theme">
+                <option value="solarized-light">Solarized Light</option>
+                <option value="github-dark">GitHub Dark</option>
+                <option value="tokyo-night">Tokyo Night</option>
+                <option value="dracula">Dracula</option>
+                <option value="nord">Nord</option>
+                <option value="monokai">Monokai</option>
+              </select>
+              <label class="autoscroll-label" title="Auto-scroll to newest lines"><input type="checkbox" id="k8sAutoscroll" checked /><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></label>
+              <button class="btn small fs-attn" id="k8sExpandBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M21 16v5h-5"/><path d="M3 16v5h5"/></svg> Full screen</button>
+            </div>
+            <div class="terminal" id="k8sLogContent" data-log-theme="solarized-light"></div>
+            <div class="log-foot">
+              <span id="k8sFootSource">—</span><span class="sep">·</span>
+              <span id="k8sFootCount">0 lines buffered</span>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
 
@@ -4368,7 +4469,7 @@ const isLogTheme = id => LOG_THEMES.some(t => t[0] === id);
 // It never clears or re-fetches the buffered log lines.
 function applyLogTheme(id, persist) {
   logTheme = isLogTheme(id) ? id : LOG_THEME_DEFAULT;
-  ['awsLogContent', 'liveLogsContent'].forEach(pid => {
+  ['awsLogContent', 'liveLogsContent', 'k8sLogContent'].forEach(pid => {
     const t = document.getElementById(pid);
     if (t) t.setAttribute('data-log-theme', logTheme);
   });
@@ -5210,8 +5311,10 @@ function showView(name) {
   if (name === 'settings') { loadSmtpSettings(); loadAlertGroups(); renderEnvironments(); }
   if (name === 'urls') loadAllUrlMonitors();
   if (name === 'awsLogs') loadAwsAccounts();
+  if (name === 'k8sLogs') loadK8sClusters();
   if (name === 's3') loadS3();
   if (name !== 'awsLogs') stopAwsStream();
+  if (name !== 'k8sLogs') stopK8sStream();
 }
 $('#navOverview').addEventListener('click', () => showView('overview'));
 $('#navVms').addEventListener('click', () => showView('vms'));
@@ -6776,6 +6879,318 @@ $('#awsSaveBtn').addEventListener('click', async () => {
     awsNote('err', err.message);
   }
 });
+
+/* ====================== Kubernetes logs (AKS) ======================
+   Mirrors the AWS logs page: a cluster is the account, then the drill-down
+   namespace -> pod -> container picks what to tail, and the stream runs over
+   the same log viewer the AWS and agent viewers use. */
+let k8sClusters = [];
+let k8sPods = [];
+let k8sSelCluster = null, k8sSelNs = null, k8sSelPod = null, k8sSelContainer = null;
+let k8sSocket = null;
+let k8sEditingId = null;
+
+const k8sLogView = createLogStreamView({
+  prefix: 'k8s', pane: 'k8sLogContent', search: 'k8sSearch',
+  levels: 'k8sLevelToggle', autoscroll: 'k8sAutoscroll',
+  footCount: 'k8sFootCount', setStatus: (s, l) => setK8sStatus(s, l),
+  isOpen: () => !!k8sSocket && k8sSocket.readyState === WebSocket.OPEN,
+});
+
+function setK8sStatus(state, label) {
+  const el = $('#k8sLogStatus');
+  el.className = 'log-status ' + state;
+  el.innerHTML = '<i></i>' + escapeHtml(label);
+}
+
+function k8sNote(kind, text) {
+  $('#k8sError').classList.remove('show');
+  $('#k8sOk').classList.remove('show');
+  if (!text) return;
+  const box = kind === 'ok' ? $('#k8sOk') : $('#k8sError');
+  box.textContent = text;
+  box.classList.add('show');
+}
+
+function stopK8sStream() {
+  if (k8sSocket) { try { k8sSocket.close(); } catch (e) { /* already closed */ } k8sSocket = null; }
+  k8sLogView.cancel();
+}
+
+/* One select-filler for all four pickers. Keeps an optional disabled-looking
+   placeholder first; `selected` chooses the initial value. */
+function fillSelect(sel, items, opts) {
+  sel.innerHTML = '';
+  if (opts.placeholder) {
+    const o = document.createElement('option');
+    o.value = ''; o.textContent = opts.placeholder;
+    sel.appendChild(o);
+  }
+  items.forEach(it => {
+    const o = document.createElement('option');
+    o.value = opts.value(it); o.textContent = opts.label(it);
+    sel.appendChild(o);
+  });
+  sel.value = opts.selected != null ? opts.selected : '';
+}
+
+/* Clear every picker and selection below a given level, so a change up the
+   chain never leaves a stale pod or container selected underneath it. */
+function resetK8sBelow(level) {
+  const ns = $('#k8sNsSelect'), pod = $('#k8sPodSelect'), c = $('#k8sContainerSelect');
+  if (level === 'cluster') { k8sSelNs = null; ns.innerHTML = ''; ns.disabled = true; }
+  if (level === 'cluster' || level === 'ns') { k8sSelPod = null; k8sPods = []; pod.innerHTML = ''; pod.disabled = true; }
+  k8sSelContainer = null; c.innerHTML = ''; c.disabled = true;
+}
+
+async function loadK8sClusters() {
+  const isAdmin = me.role === 'admin';
+  $('#k8sAddBtn').style.display = isAdmin ? 'inline-flex' : 'none';
+  try {
+    k8sClusters = await api('/kube-clusters');
+  } catch (err) {
+    k8sClusters = [];
+  }
+  const sel = $('#k8sClusterSelect');
+  if (!k8sClusters.length) {
+    fillSelect(sel, [], { value: c => c.id, label: c => c.name,
+      placeholder: isAdmin ? 'No clusters — add one' : 'No clusters available' });
+    sel.disabled = true;
+    $('#k8sEditBtn').style.display = 'none';
+    k8sSelCluster = null;
+    resetK8sBelow('cluster');
+    stopK8sStream();
+    $('#k8sViewerBody').style.display = 'none';
+    $('#k8sViewerEmpty').style.display = 'block';
+    $('#k8sViewerEmpty').textContent = isAdmin
+      ? 'No clusters yet. Add one with "+ Add cluster" to stream pod logs here.'
+      : 'No Kubernetes clusters are available to you. Ask an administrator to add one.';
+    return;
+  }
+  sel.disabled = false;
+  const keep = k8sClusters.some(c => c.id === k8sSelCluster) ? k8sSelCluster : k8sClusters[0].id;
+  fillSelect(sel, k8sClusters, { value: c => c.id, label: c => c.name, selected: keep });
+  selectK8sCluster(keep);
+}
+
+async function selectK8sCluster(id) {
+  k8sSelCluster = id;
+  $('#k8sClusterSelect').value = id;
+  $('#k8sEditBtn').style.display = me.role === 'admin' ? 'inline-flex' : 'none';
+  stopK8sStream();
+  resetK8sBelow('cluster');
+  const nsSel = $('#k8sNsSelect');
+  nsSel.disabled = true;
+  fillSelect(nsSel, [], { value: n => n.name, label: n => n.name, placeholder: 'Loading…' });
+  try {
+    const namespaces = await api('/kube-clusters/' + id + '/namespaces');
+    if (k8sSelCluster !== id) return;  // user moved on while we waited
+    fillSelect(nsSel, namespaces, { value: n => n.name, label: n => n.name, placeholder: 'Select namespace' });
+    nsSel.disabled = namespaces.length === 0;
+    k8sNote(null, '');
+  } catch (err) {
+    fillSelect(nsSel, [], { value: n => n.name, label: n => n.name, placeholder: 'Could not load namespaces' });
+    nsSel.disabled = true;
+    k8sNote('err', err.message || 'Could not load namespaces.');
+  }
+}
+
+async function selectK8sNamespace(ns) {
+  k8sSelNs = ns;
+  stopK8sStream();
+  resetK8sBelow('ns');
+  $('#k8sViewerBody').style.display = 'none';
+  $('#k8sViewerEmpty').style.display = 'block';
+  if (!ns) return;
+  const podSel = $('#k8sPodSelect');
+  podSel.disabled = true;
+  fillSelect(podSel, [], { value: p => p.name, label: p => p.name, placeholder: 'Loading…' });
+  try {
+    const pods = await api(`/kube-clusters/${k8sSelCluster}/namespaces/${encodeURIComponent(ns)}/pods`);
+    if (k8sSelNs !== ns) return;
+    k8sPods = pods;
+    fillSelect(podSel, pods, { value: p => p.name, label: p => `${p.name}  ·  ${p.phase || '—'}`, placeholder: 'Select pod' });
+    podSel.disabled = pods.length === 0;
+  } catch (err) {
+    fillSelect(podSel, [], { value: p => p.name, label: p => p.name, placeholder: 'Could not load pods' });
+    podSel.disabled = true;
+    k8sNote('err', err.message || 'Could not load pods.');
+  }
+}
+
+async function selectK8sPod(pod) {
+  k8sSelPod = pod;
+  stopK8sStream();
+  k8sSelContainer = null;
+  const cSel = $('#k8sContainerSelect');
+  cSel.innerHTML = ''; cSel.disabled = true;
+  $('#k8sViewerBody').style.display = 'none';
+  $('#k8sViewerEmpty').style.display = 'block';
+  if (!pod) return;
+  // The pod list already carries each pod's containers; only ask the API if it
+  // somehow didn't, so the common case needs no extra round trip.
+  const meta = k8sPods.find(p => p.name === pod);
+  let containers = (meta && meta.containers || []).map(n => ({ name: n }));
+  if (!containers.length) {
+    fillSelect(cSel, [], { value: c => c.name, label: c => c.name, placeholder: 'Loading…' });
+    try {
+      const cs = await api(`/kube-clusters/${k8sSelCluster}/namespaces/${encodeURIComponent(k8sSelNs)}/pods/${encodeURIComponent(pod)}/containers`);
+      if (k8sSelPod !== pod) return;
+      containers = cs.map(c => ({ name: c.name }));
+    } catch (err) {
+      cSel.disabled = true;
+      k8sNote('err', err.message || 'Could not load containers.');
+      return;
+    }
+  }
+  if (!containers.length) { cSel.disabled = true; return; }
+  fillSelect(cSel, containers, { value: c => c.name, label: c => c.name, selected: containers[0].name });
+  cSel.disabled = false;
+  selectK8sContainer(containers[0].name);
+}
+
+function selectK8sContainer(container) {
+  k8sSelContainer = container || null;
+  $('#k8sContainerSelect').value = container || '';
+  if (container) openK8sStream();
+}
+
+function openK8sStream() {
+  stopK8sStream();
+  $('#k8sViewerEmpty').style.display = 'none';
+  $('#k8sViewerBody').style.display = 'block';
+  const cluster = k8sClusters.find(c => c.id === k8sSelCluster);
+  const caption = `${k8sSelNs}/${k8sSelPod}${k8sSelContainer ? ' · ' + k8sSelContainer : ''} · ${cluster ? cluster.name : 'cluster'}`;
+  $('#k8sViewerTitle').textContent = `${k8sSelPod}${k8sSelContainer ? ' · ' + k8sSelContainer : ''}`;
+  $('#k8sViewerTitle').title = caption;
+  $('#k8sFootSource').textContent = `streaming ${caption}`;
+  $('#k8sFsTitle').textContent = caption;
+  k8sLogView.clear();
+  $('#k8sSearch').value = '';
+  document.querySelectorAll('#k8sLevelToggle .lvl-chip').forEach(c => c.setAttribute('aria-pressed', 'true'));
+  setK8sStatus('', 'Connecting…');
+
+  const url = wsBase()
+    + `/kube-clusters/${k8sSelCluster}/namespaces/${encodeURIComponent(k8sSelNs)}/pods/${encodeURIComponent(k8sSelPod)}/logs/ws`
+    + `?token=${encodeURIComponent(token)}`
+    + (k8sSelContainer ? `&container=${encodeURIComponent(k8sSelContainer)}` : '');
+  const socket = new WebSocket(url);
+  k8sSocket = socket;
+  socket.onopen = () => k8sLogView.begin(true, $('#k8sViewerTitle').textContent);
+  socket.onmessage = ev => k8sLogView.push(ev.data);
+  socket.onclose = () => {
+    if (k8sSocket !== socket) return;
+    k8sSocket = null;
+    k8sLogView.finish();
+    setK8sStatus('', 'Disconnected');
+  };
+  socket.onerror = () => setK8sStatus('err', 'Connection error');
+}
+
+function setK8sExpanded(on) {
+  const panel = $('#k8sViewerBody');
+  panel.classList.toggle('logs-expanded', on);
+  panel.style.display = on ? 'flex' : 'block';
+  const btn = $('#k8sExpandBtn');
+  btn.innerHTML = on ? '\u2715 Exit full screen' : '\u2751 Full screen';
+  btn.setAttribute('aria-pressed', String(on));
+  if ($('#k8sAutoscroll').checked) { const box = $('#k8sLogContent'); box.scrollTop = box.scrollHeight; }
+}
+
+$('#k8sClusterSelect').addEventListener('change', e => { if (e.target.value) selectK8sCluster(e.target.value); });
+$('#k8sNsSelect').addEventListener('change', e => selectK8sNamespace(e.target.value));
+$('#k8sPodSelect').addEventListener('change', e => selectK8sPod(e.target.value));
+$('#k8sContainerSelect').addEventListener('change', e => selectK8sContainer(e.target.value));
+$('#k8sRefreshBtn').addEventListener('click', () => { if (k8sSelCluster) selectK8sCluster(k8sSelCluster); else loadK8sClusters(); });
+$('#k8sSearch').addEventListener('input', () => k8sLogView.applyFilters());
+document.querySelectorAll('#k8sLevelToggle .lvl-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
+    k8sLogView.applyFilters();
+  });
+});
+$('#k8sExpandBtn').addEventListener('click', () =>
+  setK8sExpanded(!$('#k8sViewerBody').classList.contains('logs-expanded')));
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-exit-fullscreen]')) return;
+  if ($('#k8sViewerBody').classList.contains('logs-expanded')) setK8sExpanded(false);
+});
+
+/* ---- cluster add / edit / delete (admin) ---- */
+function openK8sForm(cluster) {
+  k8sEditingId = cluster ? cluster.id : null;
+  $('#k8sName').value = cluster ? cluster.name : '';
+  $('#k8sApiServer').value = cluster ? (cluster.api_server || '') : '';
+  $('#k8sCaCert').value = cluster ? (cluster.ca_cert || '') : '';
+  $('#k8sSub').value = cluster ? (cluster.azure_subscription_id || '') : '';
+  $('#k8sRg').value = cluster ? (cluster.azure_resource_group || '') : '';
+  $('#k8sAks').value = cluster ? (cluster.aks_cluster_name || '') : '';
+  $('#k8sCredRef').value = cluster ? (cluster.azure_credential_ref || '') : '';
+  $('#k8sSaveBtn').textContent = cluster ? 'Save changes' : 'Add cluster';
+  $('#k8sDeleteBtn').style.display = cluster ? 'inline-flex' : 'none';
+  $('#k8sFormHint').textContent = cluster
+    ? 'Saving re-checks the connection and drops any cached client for it.'
+    : 'The service principal must have read access on the cluster (AKS RBAC Reader, or a Kubernetes RBAC binding for pods, pods/log and namespaces).';
+  $('#k8sClusterForm').style.display = 'block';
+  k8sNote(null, '');
+  $('#k8sName').focus();
+}
+
+$('#k8sAddBtn').addEventListener('click', () => openK8sForm(null));
+$('#k8sEditBtn').addEventListener('click', () => {
+  const c = k8sClusters.find(x => x.id === k8sSelCluster);
+  if (c) openK8sForm(c);
+});
+$('#k8sCancelBtn').addEventListener('click', () => { $('#k8sClusterForm').style.display = 'none'; });
+
+$('#k8sSaveBtn').addEventListener('click', async () => {
+  const body = {
+    name: $('#k8sName').value.trim(),
+    cloud: 'azure',
+    api_server: $('#k8sApiServer').value.trim(),
+    ca_cert: $('#k8sCaCert').value.trim() || null,
+    region: null,
+    azure_subscription_id: $('#k8sSub').value.trim() || null,
+    azure_resource_group: $('#k8sRg').value.trim() || null,
+    aks_cluster_name: $('#k8sAks').value.trim() || null,
+    azure_credential_ref: $('#k8sCredRef').value.trim() || null,
+    enabled: true,
+  };
+  try {
+    if (!body.name || !body.api_server) throw new Error('A name and API server URL are both required.');
+    const saved = await api(k8sEditingId ? '/kube-clusters/' + k8sEditingId : '/kube-clusters', {
+      method: k8sEditingId ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    $('#k8sClusterForm').style.display = 'none';
+    // Verify straight away: a bad SP, missing RBAC or wrong CA should surface
+    // here, not the first time someone opens a pod.
+    const checked = await api('/kube-clusters/' + saved.id + '/check', { method: 'POST' });
+    k8sSelCluster = saved.id;
+    await loadK8sClusters();
+    k8sNote(checked.last_check_ok ? 'ok' : 'err',
+      checked.last_check_detail || (checked.last_check_ok ? 'Connected.' : 'Check failed.'));
+  } catch (err) {
+    k8sNote('err', err.message);
+  }
+});
+
+$('#k8sDeleteBtn').addEventListener('click', async () => {
+  if (!k8sEditingId) return;
+  const c = k8sClusters.find(x => x.id === k8sEditingId);
+  if (!confirm(`Remove the cluster "${c ? c.name : ''}" from InfraWatch? The cluster itself is untouched.`)) return;
+  try {
+    await api('/kube-clusters/' + k8sEditingId, { method: 'DELETE' });
+    $('#k8sClusterForm').style.display = 'none';
+    if (k8sSelCluster === k8sEditingId) { k8sSelCluster = null; stopK8sStream(); }
+    await loadK8sClusters();
+    k8sNote('ok', 'Cluster removed.');
+  } catch (err) {
+    k8sNote('err', err.message);
+  }
+});
+
 $('#navAlerts').addEventListener('click', () => showView('alerts'));
 
 /* ---------- fleet-wide URL monitors ----------

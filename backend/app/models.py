@@ -28,6 +28,7 @@ class User(Base):
 
     vm_access = relationship("UserVMAccess", back_populates="user", cascade="all, delete-orphan")
     aws_log_access = relationship("UserAwsLogAccess", back_populates="user", cascade="all, delete-orphan")
+    kube_access = relationship("UserKubeAccess", back_populates="user", cascade="all, delete-orphan")
 
 
 class Environment(Base):
@@ -518,3 +519,67 @@ class AwsLogLabel(Base):
     account_id = Column(UUID(as_uuid=False), ForeignKey("aws_log_accounts.id"), nullable=False)
     log_group = Column(String, nullable=False)
     label = Column(String, nullable=False)
+
+
+class KubeCluster(Base):
+    """A Kubernetes cluster whose pod logs InfraWatch can read.
+
+    Like AwsLogAccount, this holds no long-lived secret. We never store a
+    kubeconfig blob -- the client is rebuilt in memory for each request from
+    api_server + ca_cert + a freshly minted token, so there is no stateful
+    'current context' to switch and concurrent users on different clusters
+    never clash.
+
+    Two auth paths, picked by `cloud`:
+      aws   -- assume the referenced aws_log_accounts role, then mint an
+               EKS token for `eks_cluster_name` in `region`. No new AWS creds.
+      azure -- exchange an Azure AD / managed-identity token (referenced by
+               azure_credential_ref, not the secret itself) for the AKS
+               cluster named by subscription/resource-group/aks_cluster_name.
+
+    The CA cert is a public trust anchor, not a secret -- it only lets us
+    verify the API server's TLS, same reasoning as the AWS external ID.
+    """
+    __tablename__ = "kube_clusters"
+    __table_args__ = (UniqueConstraint("name", name="uq_kube_cluster_name"),)
+
+    id = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
+    name = Column(String, nullable=False)
+    cloud = Column(String, nullable=False)              # "aws" | "azure"
+    api_server = Column(String, nullable=False)         # https://... cluster endpoint
+    ca_cert = Column(Text, nullable=True)               # cluster CA bundle (public)
+    region = Column(String, nullable=True)              # EKS region (AWS)
+
+    # AWS (EKS): reuse an existing registered AWS account for the AssumeRole.
+    aws_account_id = Column(UUID(as_uuid=False), ForeignKey("aws_log_accounts.id"), nullable=True)
+    eks_cluster_name = Column(String, nullable=True)
+
+    # Azure (AKS): identifiers + a reference to a managed identity / key-vault
+    # entry. Never the secret itself.
+    azure_subscription_id = Column(String, nullable=True)
+    azure_resource_group = Column(String, nullable=True)
+    aks_cluster_name = Column(String, nullable=True)
+    azure_credential_ref = Column(String, nullable=True)
+
+    enabled = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    last_checked_at = Column(DateTime, nullable=True)
+    last_check_ok = Column(Boolean, nullable=True)
+    last_check_detail = Column(String, nullable=True)
+
+
+class UserKubeAccess(Base):
+    """Which Kubernetes clusters a read-only user may read pod logs from.
+
+    Mirrors UserAwsLogAccess exactly, so the permission model is the same one
+    in a third place rather than a new idea. Admins are not listed here; they
+    see every cluster. Default-deny: a read-only user with no grants sees none.
+    """
+    __tablename__ = "user_kube_access"
+    __table_args__ = (UniqueConstraint("user_id", "cluster_id", name="uq_user_kube_cluster"),)
+
+    id = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
+    user_id = Column(UUID(as_uuid=False), ForeignKey("users.id"), nullable=False, index=True)
+    cluster_id = Column(UUID(as_uuid=False), ForeignKey("kube_clusters.id"), nullable=False)
+
+    user = relationship("User", back_populates="kube_access")

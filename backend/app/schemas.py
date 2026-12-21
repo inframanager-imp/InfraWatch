@@ -535,6 +535,65 @@ class AwsLogAccountOut(BaseModel):
         from_attributes = True
 
 
+class KubeClusterIn(BaseModel):
+    name: str
+    cloud: str  # "aws" | "azure"
+    api_server: str
+    ca_cert: Optional[str] = None
+    region: Optional[str] = None
+    # AWS (EKS)
+    aws_account_id: Optional[str] = None
+    eks_cluster_name: Optional[str] = None
+    # Azure (AKS)
+    azure_subscription_id: Optional[str] = None
+    azure_resource_group: Optional[str] = None
+    aks_cluster_name: Optional[str] = None
+    azure_credential_ref: Optional[str] = None
+    enabled: bool = True
+
+
+class KubeClusterOut(BaseModel):
+    id: str
+    name: str
+    cloud: str
+    api_server: str
+    ca_cert: Optional[str]
+    region: Optional[str]
+    aws_account_id: Optional[str]
+    eks_cluster_name: Optional[str]
+    azure_subscription_id: Optional[str]
+    azure_resource_group: Optional[str]
+    aks_cluster_name: Optional[str]
+    azure_credential_ref: Optional[str]
+    enabled: bool
+    last_checked_at: Optional[datetime]
+    last_check_ok: Optional[bool]
+    last_check_detail: Optional[str]
+
+    class Config:
+        from_attributes = True
+
+
+class KubeNamespaceOut(BaseModel):
+    name: str
+
+
+class KubePodOut(BaseModel):
+    name: str
+    namespace: str
+    phase: Optional[str] = None       # Running | Pending | Succeeded | Failed
+    node: Optional[str] = None
+    containers: list[str] = []
+
+
+class KubeContainerOut(BaseModel):
+    name: str
+    pod: str
+    namespace: str
+    ready: Optional[bool] = None
+    restart_count: Optional[int] = None
+
+
 class LogGroupOut(BaseModel):
     name: str
     stored_bytes: Optional[int] = None

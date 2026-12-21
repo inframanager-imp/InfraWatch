@@ -617,6 +617,10 @@
   .sidebar-nav button.active{ background:color-mix(in oklab, var(--sb-accent) 26%, transparent); color:var(--sb-ink); font-weight:600; }
   .nav-count{ margin-left:auto; font-family:var(--mono); font-size:11px; font-weight:600; color:var(--sb-faint); }
   .sidebar-nav button.active .nav-count{ color:var(--sb-ink); }
+  /* "Soon" pill for a nav item that is a preview placeholder, not yet live. */
+  .nav-soon{ margin-left:auto; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.06em;
+    padding:2px 6px; border-radius:999px; color:var(--sb-ink);
+    background:color-mix(in oklab, var(--sb-accent) 30%, transparent); }
   .nav-count.crit{
     color:oklch(0.98 0.01 25); background:oklch(0.58 0.20 25);
     border-radius:99px; padding:1px 6px; min-width:20px; text-align:center;
@@ -1412,6 +1416,25 @@
   .btn.icon-only{ padding-left:9px; padding-right:9px; }
   .btn.icon-only svg{ margin:0; }
 
+  /* ---- Kubernetes logs: coming-soon placeholder page ---- */
+  .k8s-soon-pill{ font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em;
+    padding:4px 10px; border-radius:999px; color:var(--accent-ink);
+    background:var(--accent-soft); border:1px solid color-mix(in oklab, var(--accent) 36%, var(--border)); }
+  .k8s-soon{ max-width:620px; margin:40px auto; padding:36px 40px; text-align:center;
+    display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .k8s-soon-icon{ width:64px; height:64px; display:flex; align-items:center; justify-content:center;
+    border-radius:16px; color:var(--accent-ink); background:var(--accent-soft);
+    border:1px solid color-mix(in oklab, var(--accent) 30%, var(--border)); }
+  .k8s-soon-icon svg{ width:34px; height:34px; }
+  .k8s-soon h2{ margin:0; font-size:19px; }
+  .k8s-soon p{ margin:0; color:var(--muted); line-height:1.6; max-width:48ch; }
+  .k8s-soon-list{ text-align:left; margin:6px 0 0; padding:0; list-style:none; display:flex;
+    flex-direction:column; gap:9px; width:100%; max-width:44ch; }
+  .k8s-soon-list li{ position:relative; padding-left:26px; color:var(--text); font-size:13.5px; line-height:1.5; }
+  .k8s-soon-list li::before{ content:""; position:absolute; left:4px; top:7px; width:8px; height:8px;
+    border-radius:999px; background:var(--accent); }
+  .k8s-soon-note{ font-size:12px; font-style:italic; color:var(--muted); margin-top:4px; }
+
   /* ---- Merged log panel header: name + Live status on the left, the filter
      toolbar on the right, all in one row (replaces the old panel-head). ---- */
   .log-head{ margin-bottom:10px; }
@@ -1922,6 +1945,7 @@
       <button class="active" id="navOverview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg> Overview</button>
       <button id="navVms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg> VMs <span class="nav-count" id="navVmCount"></span></button>
       <button id="navAwsLogs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10a5 5 0 0 0-9.6-1.6A4 4 0 1 0 7 18h10.5a4.5 4.5 0 0 0 .5-8Z"/><path d="M9 14h6"/></svg> AWS logs</button>
+      <button id="navK8sLogs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l8.5 4v8l-8.5 4-8.5-4v-8z"/><path d="M12 6.5v5l4 2M12 11.5l-4 2"/></svg> Kubernetes logs <span class="nav-soon">Soon</span></button>
       <button id="navS3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg> S3 <span class="nav-count" id="navS3Count"></span></button>
       <button id="navUrls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg> URLs <span class="nav-count" id="navUrlCount"></span></button>
       <button id="navAlerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v4M12 16h.01"/></svg> Alerts <span class="nav-count" id="navAlertCount"></span></button>
@@ -2345,6 +2369,27 @@
         </section>
         </div>
       </div>
+    </div>
+
+    <div class="page" id="viewK8sLogs" style="display:none">
+      <div class="page-head">
+        <h1>Kubernetes logs</h1>
+        <span class="k8s-soon-pill">Coming soon</span>
+      </div>
+      <section class="panel k8s-soon">
+        <div class="k8s-soon-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l8.5 4v8l-8.5 4-8.5-4v-8z"/><path d="M12 6.5v5l4 2M12 11.5l-4 2"/></svg>
+        </div>
+        <h2>Pod &amp; container logs are on the way</h2>
+        <p>Stream live logs from your Kubernetes clusters the same way you do VMs and ECS &mdash; pick a context, drill into a namespace, then a pod and container, and tail it right here.</p>
+        <ul class="k8s-soon-list">
+          <li>Switch between <strong>multiple clusters / contexts</strong> from one place</li>
+          <li>Browse by <strong>namespace &rarr; workload &rarr; pod &rarr; container</strong></li>
+          <li>Live tail across <strong>multiple pods and nodes</strong> at once</li>
+          <li>Same filters, grep, themes and full-screen as the other log viewers</li>
+        </ul>
+        <p class="k8s-soon-note">This is a preview placeholder &mdash; the feature isn't live yet.</p>
+      </section>
     </div>
 
     <div class="page" id="viewS3" style="display:none">
@@ -5153,7 +5198,7 @@ function renderUsers() {
   });
 }
 
-const NAV_PAGES = ['overview', 'vms', 'awsLogs', 's3', 'urls', 'users', 'alerts', 'settings'];
+const NAV_PAGES = ['overview', 'vms', 'awsLogs', 'k8sLogs', 's3', 'urls', 'users', 'alerts', 'settings'];
 function showView(name) {
   NAV_PAGES.forEach(p => {
     const capitalized = p.charAt(0).toUpperCase() + p.slice(1);
@@ -5172,6 +5217,7 @@ $('#navOverview').addEventListener('click', () => showView('overview'));
 $('#navVms').addEventListener('click', () => showView('vms'));
 $('#navUsers').addEventListener('click', () => showView('users'));
 $('#navAwsLogs').addEventListener('click', () => showView('awsLogs'));
+$('#navK8sLogs').addEventListener('click', () => showView('k8sLogs'));
 $('#navS3').addEventListener('click', () => showView('s3'));
 $('#navUrls').addEventListener('click', () => showView('urls'));
 

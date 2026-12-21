@@ -5936,6 +5936,15 @@ async function selectAwsAccount(id) {
   try {
     awsGroups = await api('/aws-log-accounts/' + id + '/log-groups');
     renderAwsGroups();
+    // Auto-open the first group so the page streams immediately instead of
+    // sitting on "Select log group". Honour the active scope: the default
+    // ECS service when any exist, otherwise the first of all groups. Guarded
+    // on the account so a quick switch mid-load doesn't open the wrong one.
+    if (awsSelectedAccount === id && !awsSelectedGroup && awsGroups.length) {
+      const ecsOnly = awsGroups.filter(g => (g.services || []).length > 0);
+      const scoped = (awsScope === 'ecs' && ecsOnly.length) ? ecsOnly : awsGroups;
+      if (scoped.length) openAwsGroup(scoped[0].name);
+    }
   } catch (err) {
     awsGroups = [];
     $('#awsGroupList').innerHTML = '';

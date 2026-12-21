@@ -34,6 +34,13 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       FRONTEND_URL: ${FRONTEND_URL:-}
+      # Azure service principal for AKS pod-log reading. Empty by default, so
+      # the Kubernetes logs feature degrades gracefully until these are set.
+      # For a second principal (another tenant), add AZURE_*_<REF> here too and
+      # set the cluster's "credential ref" to <REF>.
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID:-}
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:-}
+      AZURE_CLIENT_SECRET: ${AZURE_CLIENT_SECRET:-}
     depends_on:
       - db
     ports:

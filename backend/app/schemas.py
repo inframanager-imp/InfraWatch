@@ -549,6 +549,11 @@ class KubeClusterIn(BaseModel):
     azure_resource_group: Optional[str] = None
     aks_cluster_name: Optional[str] = None
     azure_credential_ref: Optional[str] = None
+    # Auth method: "aws" | "aad" | "token". When "token", sa_token carries the
+    # ServiceAccount bearer token (write-only -- never returned). On edit, leave
+    # sa_token null to keep the stored token unchanged.
+    auth_mode: Optional[str] = None
+    sa_token: Optional[str] = None
     enabled: bool = True
 
 
@@ -565,6 +570,11 @@ class KubeClusterOut(BaseModel):
     azure_resource_group: Optional[str]
     aks_cluster_name: Optional[str]
     azure_credential_ref: Optional[str]
+    auth_mode: Optional[str]
+    # Whether a ServiceAccount token is stored -- the token itself is never
+    # returned, only this flag so the UI can show "token set" and let an edit
+    # leave it untouched.
+    has_sa_token: bool = False
     enabled: bool
     last_checked_at: Optional[datetime]
     last_check_ok: Optional[bool]

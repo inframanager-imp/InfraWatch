@@ -27,6 +27,8 @@ import tempfile
 import threading
 import time
 
+from . import secretbox
+
 # AKS AAD-integrated clusters accept tokens issued for this well-known server
 # application. The ".default" scope asks for whatever that app grants the SP.
 _AKS_AAD_SCOPE = "6dae42f8-4368-4678-94ff-3960e28e3630/.default"
@@ -41,6 +43,17 @@ _lock = threading.Lock()
 
 class KubeError(Exception):
     """Anything Azure or the cluster refused, phrased for an operator."""
+
+
+def auth_mode_of(cluster) -> str:
+    """Resolve a cluster's auth method, defaulting a null column by cloud.
+
+    Rows predating the auth_mode column have it null; an azure cluster then
+    means the original Azure AD path, an aws cluster the EKS path.
+    """
+    if cluster.auth_mode:
+        return cluster.auth_mode
+    return "aws" if cluster.cloud == "aws" else "aad"
 
 
 def _env(name: str, ref: str | None) -> str | None:
@@ -77,11 +90,42 @@ def _credential(cluster):
     return ClientSecretCredential(tenant_id=tenant, client_id=client_id, client_secret=secret)
 
 
+def _bearer_token(cluster) -> str:
+    """The bearer token to present to the cluster API server, by auth mode.
+
+      token -- the stored ServiceAccount token, decrypted in memory. Works on
+               any cluster, including a plain AKS cluster with no Azure AD.
+      aad   -- a freshly minted Azure AD token for the service principal.
+      aws   -- EKS token minting is not built yet.
+    """
+    mode = auth_mode_of(cluster)
+    if mode == "token":
+        tok = secretbox.open_secret(cluster.sa_token_enc)
+        if not tok:
+            raise KubeError(
+                "No ServiceAccount token is stored for this cluster (or it could not be "
+                "decrypted -- re-enter it). Edit the cluster and paste the token.")
+        return tok.strip()
+    if mode == "aws":
+        raise KubeError("EKS clusters are not supported yet -- only AKS and "
+                        "ServiceAccount-token clusters can be read.")
+    # aad: mint a short-lived Azure AD token from the service principal.
+    cred = _credential(cluster)
+    try:
+        return cred.get_token(_AKS_AAD_SCOPE).token
+    except Exception as e:  # noqa: BLE001 -- surfaced to the operator verbatim
+        if isinstance(e, KubeError):
+            raise
+        raise KubeError(f"Azure AD token request failed: {_friendly(e)}")
+
+
 def _build_client(cluster):
-    """A CoreV1Api bound to one cluster, authenticated with a fresh AAD token.
+    """A CoreV1Api bound to one cluster, authenticated with a bearer token.
 
     Returns (CoreV1Api, ca_cert_temp_path). The CA cert is written to a temp
-    file because the kubernetes client wants a path, not bytes.
+    file because the kubernetes client wants a path, not bytes. The token is
+    either a stored ServiceAccount token or a freshly minted Azure AD token,
+    depending on the cluster's auth mode.
     """
     try:
         from kubernetes import client as k8s
@@ -94,18 +138,7 @@ def _build_client(cluster):
         raise KubeError("This cluster has no CA certificate set -- paste the cluster CA "
                         "so the API server's TLS can be verified.")
 
-    try:
-        from azure.core.exceptions import ClientAuthenticationError
-    except ImportError:
-        ClientAuthenticationError = KubeError  # type: ignore
-
-    cred = _credential(cluster)
-    try:
-        token = cred.get_token(_AKS_AAD_SCOPE).token
-    except Exception as e:  # noqa: BLE001 -- surfaced to the operator verbatim
-        if isinstance(e, KubeError):
-            raise
-        raise KubeError(f"Azure AD token request failed: {_friendly(e)}")
+    token = _bearer_token(cluster)
 
     ca_fd, ca_path = tempfile.mkstemp(prefix="iw-kube-ca-", suffix=".pem")
     try:
@@ -125,7 +158,7 @@ def _build_client(cluster):
 
 def client_for(cluster):
     """A cached CoreV1Api for one cluster, rebuilt before its token expires."""
-    key = f"{cluster.id}:{cluster.api_server}:{cluster.azure_credential_ref or ''}"
+    key = f"{cluster.id}:{cluster.api_server}:{auth_mode_of(cluster)}:{cluster.azure_credential_ref or ''}"
     now = time.monotonic()
     with _lock:
         cached = _clients.get(key)
@@ -163,15 +196,29 @@ def _friendly(e: Exception) -> str:
         ApiException = ()  # type: ignore
     if ApiException and isinstance(e, ApiException):
         if e.status == 401:
-            return "Unauthorized (401) -- the Azure AD token was rejected by the cluster."
+            return ("Unauthorized (401) -- the cluster rejected the token. For a "
+                    "ServiceAccount token, check it was pasted whole and has not expired; "
+                    "for Azure AD, that the service principal is valid.")
         if e.status == 403:
-            return ("Forbidden (403) -- the service principal can reach the cluster but lacks "
+            return ("Forbidden (403) -- the credential can reach the cluster but lacks "
                     "RBAC for this action. Grant it read on pods, pods/log and namespaces.")
         if e.status == 404:
             return "Not found (404) -- the namespace or pod may have been deleted."
         reason = getattr(e, "reason", "") or ""
         return f"Cluster API error {e.status}: {reason}".strip()
-    return f"{type(e).__name__}: {e}"
+    # Connection-level failures (wrong API server URL, DNS, unreachable host,
+    # TLS verify failure) arrive as urllib3 errors with noisy messages -- give
+    # the operator the likely cause instead of the stack-trace text.
+    name = type(e).__name__
+    text = str(e)
+    if "CERTIFICATE_VERIFY_FAILED" in text or name == "SSLError":
+        return ("TLS verification failed -- the CA certificate does not match the API "
+                "server. Re-copy the cluster CA (certificate-authority-data).")
+    if name in ("MaxRetryError", "NewConnectionError", "ConnectTimeoutError") \
+            or "Failed to resolve" in text or "Max retries exceeded" in text:
+        return ("Could not reach the cluster API server -- check the API server URL is "
+                "correct and reachable from the backend.")
+    return f"{name}: {e}"
 
 
 def check_connection(cluster) -> dict:

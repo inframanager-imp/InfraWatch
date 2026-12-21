@@ -14,7 +14,7 @@ import threading
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
 
-from .. import kube, schemas
+from .. import kube, schemas, secretbox
 from ..audit import log_action
 from ..database import SessionLocal, get_db
 from ..kube import KubeError
@@ -44,7 +44,19 @@ def _apply(db: Session, cluster: KubeCluster, payload: schemas.KubeClusterIn) ->
     if not api_server.startswith("https://"):
         raise HTTPException(status_code=400, detail="api_server should be an https:// URL")
 
-    if cloud == "aws":
+    # Resolve the auth method. A null/blank auth_mode defaults by cloud, keeping
+    # old clients that never sent it working (azure -> aad, aws -> aws).
+    mode = (payload.auth_mode or "").strip().lower() or ("aws" if cloud == "aws" else "aad")
+    if mode not in ("aws", "aad", "token"):
+        raise HTTPException(status_code=400, detail="auth_mode must be 'aws', 'aad' or 'token'")
+
+    if mode == "token":
+        if not (payload.ca_cert or "").strip():
+            raise HTTPException(status_code=400, detail="A cluster CA certificate is required for token auth")
+        token_given = bool((payload.sa_token or "").strip())
+        if not token_given and not cluster.sa_token_enc:
+            raise HTTPException(status_code=400, detail="A ServiceAccount token is required")
+    elif mode == "aws":
         if not payload.aws_account_id:
             raise HTTPException(status_code=400, detail="An AWS account is required for an EKS cluster")
         acct = db.query(AwsLogAccount).filter(AwsLogAccount.id == payload.aws_account_id).first()
@@ -54,7 +66,7 @@ def _apply(db: Session, cluster: KubeCluster, payload: schemas.KubeClusterIn) ->
             raise HTTPException(status_code=400, detail="An EKS cluster name is required")
         if not (payload.region or "").strip():
             raise HTTPException(status_code=400, detail="A region is required for an EKS cluster")
-    else:  # azure
+    else:  # aad
         for field, label in (
             (payload.azure_subscription_id, "subscription id"),
             (payload.azure_resource_group, "resource group"),
@@ -65,15 +77,28 @@ def _apply(db: Session, cluster: KubeCluster, payload: schemas.KubeClusterIn) ->
 
     cluster.name = name
     cluster.cloud = cloud
+    cluster.auth_mode = mode
     cluster.api_server = api_server
     cluster.ca_cert = (payload.ca_cert or "").strip() or None
     cluster.region = (payload.region or "").strip() or None
-    cluster.aws_account_id = payload.aws_account_id if cloud == "aws" else None
-    cluster.eks_cluster_name = (payload.eks_cluster_name or "").strip() or None if cloud == "aws" else None
+    cluster.aws_account_id = payload.aws_account_id if mode == "aws" else None
+    cluster.eks_cluster_name = (payload.eks_cluster_name or "").strip() or None if mode == "aws" else None
+    # Azure identifiers are kept as optional metadata whenever supplied, even in
+    # token mode, but are only required (above) for the aad path.
     cluster.azure_subscription_id = (payload.azure_subscription_id or "").strip() or None if cloud == "azure" else None
     cluster.azure_resource_group = (payload.azure_resource_group or "").strip() or None if cloud == "azure" else None
     cluster.aks_cluster_name = (payload.aks_cluster_name or "").strip() or None if cloud == "azure" else None
-    cluster.azure_credential_ref = (payload.azure_credential_ref or "").strip() or None if cloud == "azure" else None
+    cluster.azure_credential_ref = (payload.azure_credential_ref or "").strip() or None if mode == "aad" else None
+
+    # The ServiceAccount token: encrypt a freshly supplied one; on edit, an
+    # omitted token leaves the stored one untouched; any non-token mode clears it.
+    if mode == "token":
+        new_token = (payload.sa_token or "").strip()
+        if new_token:
+            cluster.sa_token_enc = secretbox.seal(new_token)
+    else:
+        cluster.sa_token_enc = None
+
     cluster.enabled = payload.enabled
 
 

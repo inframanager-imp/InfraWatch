@@ -2415,28 +2415,41 @@
             <div class="help">Shown in the list. Any label you recognise.</div>
           </div>
           <div class="field span2">
+            <label for="k8sAuthMode">Auth method</label>
+            <select id="k8sAuthMode" class="input">
+              <option value="token">Service account token (no Azure AD)</option>
+              <option value="aad">Azure AD service principal</option>
+            </select>
+            <div class="help">Use a ServiceAccount token for a plain AKS cluster (no Azure AD integration). Azure AD needs an AAD-enabled cluster plus a backend service principal.</div>
+          </div>
+          <div class="field span3">
             <label for="k8sApiServer">API server URL</label>
             <input id="k8sApiServer" class="input mono" placeholder="https://aks-prod-dns-xxxx.hcp.eastus.azmk8s.io:443" />
-            <div class="help">From <span class="mono">az aks show</span> &mdash; the cluster's <span class="mono">fqdn</span>.</div>
+            <div class="help">From <span class="mono">az aks show</span> &mdash; the cluster's <span class="mono">fqdn</span>, with <span class="mono">https://</span> in front and <span class="mono">:443</span> on the end.</div>
           </div>
           <div class="field span3">
             <label for="k8sCaCert">Cluster CA certificate (PEM)</label>
             <textarea id="k8sCaCert" class="input mono" rows="3" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
             <div class="help">The cluster CA, base64-decoded, so the API server's TLS can be verified. From the kubeconfig's <span class="mono">certificate-authority-data</span>.</div>
           </div>
-          <div class="field">
+          <div class="field span3 k8s-token-field">
+            <label for="k8sSaToken">ServiceAccount token</label>
+            <textarea id="k8sSaToken" class="input mono" rows="3" placeholder="eyJhbGciOiJSUzI1NiIsImtpZCI6..."></textarea>
+            <div class="help">A read-only ServiceAccount's bearer token (<span class="mono">kubectl create token</span>). Stored encrypted; never shown again. Leave blank when editing to keep the stored token.</div>
+          </div>
+          <div class="field k8s-aad-field">
             <label for="k8sSub">Azure subscription ID</label>
             <input id="k8sSub" class="input mono" placeholder="00000000-0000-0000-0000-000000000000" />
           </div>
-          <div class="field">
+          <div class="field k8s-aad-field">
             <label for="k8sRg">Resource group</label>
             <input id="k8sRg" class="input mono" placeholder="rg-aks-prod" />
           </div>
-          <div class="field">
+          <div class="field k8s-aad-field">
             <label for="k8sAks">AKS cluster name</label>
             <input id="k8sAks" class="input mono" placeholder="aks-prod" />
           </div>
-          <div class="field">
+          <div class="field k8s-aad-field">
             <label for="k8sCredRef">Credential ref</label>
             <input id="k8sCredRef" class="input mono" placeholder="optional" />
             <div class="help">Names a distinct service principal via suffixed env vars (e.g. <span class="mono">PROD</span> &rarr; <span class="mono">AZURE_CLIENT_ID_PROD</span>). Leave blank for the default.</div>
@@ -7117,11 +7130,29 @@ document.addEventListener('click', e => {
 });
 
 /* ---- cluster add / edit / delete (admin) ---- */
+function k8sApplyAuthMode() {
+  const mode = $('#k8sAuthMode').value;
+  const aad = mode === 'aad';
+  document.querySelectorAll('#k8sClusterForm .k8s-aad-field').forEach(el => {
+    el.style.display = aad ? '' : 'none';
+  });
+  document.querySelectorAll('#k8sClusterForm .k8s-token-field').forEach(el => {
+    el.style.display = aad ? 'none' : '';
+  });
+}
+
 function openK8sForm(cluster) {
   k8sEditingId = cluster ? cluster.id : null;
   $('#k8sName').value = cluster ? cluster.name : '';
+  // Default new clusters to token auth (what plain AKS clusters need); keep an
+  // existing cluster's mode (null means the old azure default, aad).
+  $('#k8sAuthMode').value = cluster ? (cluster.auth_mode || 'aad') : 'token';
   $('#k8sApiServer').value = cluster ? (cluster.api_server || '') : '';
   $('#k8sCaCert').value = cluster ? (cluster.ca_cert || '') : '';
+  $('#k8sSaToken').value = '';
+  $('#k8sSaToken').placeholder = (cluster && cluster.has_sa_token)
+    ? 'Token stored \u2014 leave blank to keep it, or paste a new one to replace'
+    : 'eyJhbGciOiJSUzI1NiIsImtpZCI6...';
   $('#k8sSub').value = cluster ? (cluster.azure_subscription_id || '') : '';
   $('#k8sRg').value = cluster ? (cluster.azure_resource_group || '') : '';
   $('#k8sAks').value = cluster ? (cluster.aks_cluster_name || '') : '';
@@ -7130,11 +7161,13 @@ function openK8sForm(cluster) {
   $('#k8sDeleteBtn').style.display = cluster ? 'inline-flex' : 'none';
   $('#k8sFormHint').textContent = cluster
     ? 'Saving re-checks the connection and drops any cached client for it.'
-    : 'The service principal must have read access on the cluster (AKS RBAC Reader, or a Kubernetes RBAC binding for pods, pods/log and namespaces).';
+    : 'For token auth, the ServiceAccount needs read on pods, pods/log and namespaces. For Azure AD, the backend service principal needs AKS RBAC Reader on the cluster.';
+  k8sApplyAuthMode();
   $('#k8sClusterForm').style.display = 'block';
   k8sNote(null, '');
   $('#k8sName').focus();
 }
+$('#k8sAuthMode').addEventListener('change', k8sApplyAuthMode);
 
 $('#k8sAddBtn').addEventListener('click', () => openK8sForm(null));
 $('#k8sEditBtn').addEventListener('click', () => {
@@ -7144,12 +7177,15 @@ $('#k8sEditBtn').addEventListener('click', () => {
 $('#k8sCancelBtn').addEventListener('click', () => { $('#k8sClusterForm').style.display = 'none'; });
 
 $('#k8sSaveBtn').addEventListener('click', async () => {
+  const mode = $('#k8sAuthMode').value;
   const body = {
     name: $('#k8sName').value.trim(),
     cloud: 'azure',
+    auth_mode: mode,
     api_server: $('#k8sApiServer').value.trim(),
     ca_cert: $('#k8sCaCert').value.trim() || null,
     region: null,
+    sa_token: (mode === 'token' ? $('#k8sSaToken').value.trim() : '') || null,
     azure_subscription_id: $('#k8sSub').value.trim() || null,
     azure_resource_group: $('#k8sRg').value.trim() || null,
     aks_cluster_name: $('#k8sAks').value.trim() || null,
@@ -7158,6 +7194,8 @@ $('#k8sSaveBtn').addEventListener('click', async () => {
   };
   try {
     if (!body.name || !body.api_server) throw new Error('A name and API server URL are both required.');
+    if (mode === 'token' && !body.ca_cert) throw new Error('A cluster CA certificate is required for token auth.');
+    if (mode === 'token' && !body.sa_token && !k8sEditingId) throw new Error('A ServiceAccount token is required.');
     const saved = await api(k8sEditingId ? '/kube-clusters/' + k8sEditingId : '/kube-clusters', {
       method: k8sEditingId ? 'PATCH' : 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -561,11 +561,31 @@ class KubeCluster(Base):
     aks_cluster_name = Column(String, nullable=True)
     azure_credential_ref = Column(String, nullable=True)
 
+    # How we authenticate to the cluster:
+    #   "aws"   -- EKS: assume aws_account_id's role, mint an EKS token
+    #   "aad"   -- AKS with Azure AD integration: mint an Azure AD token from the
+    #              service principal in the environment (the original path)
+    #   "token" -- any cluster: replay a stored ServiceAccount bearer token. The
+    #              only mode that works on a plain AKS cluster with no Azure AD
+    #              integration, and the only one that stores a secret at rest.
+    # Null on rows predating this column means the cloud's default ("aad" for
+    # azure, "aws" for aws) -- resolved in kube.auth_mode_of().
+    auth_mode = Column(String, nullable=True)
+    # A ServiceAccount bearer token, Fernet-encrypted (see secretbox.py). This is
+    # the one recoverable secret InfraWatch stores; everything else is hashed or
+    # role-based. Decrypted only in memory, per request, never returned by the API.
+    sa_token_enc = Column(Text, nullable=True)
+
     enabled = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     last_checked_at = Column(DateTime, nullable=True)
     last_check_ok = Column(Boolean, nullable=True)
     last_check_detail = Column(String, nullable=True)
+
+    @property
+    def has_sa_token(self) -> bool:
+        """A ServiceAccount token is stored (its value is never exposed)."""
+        return bool(self.sa_token_enc)
 
 
 class UserKubeAccess(Base):

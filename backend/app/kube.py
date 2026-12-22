@@ -344,3 +344,92 @@ def tail(cluster, namespace: str, pod: str, container: str | None,
             resp.release_conn()
         except Exception:  # noqa: BLE001
             pass
+
+
+# --- Namespace-wide ("all pods") streaming ------------------------------------
+# Follow every pod in a namespace at once, each line tagged with the pod it came
+# from. Capped so a big namespace (kube-system has ~60 pods) can't open hundreds
+# of follow connections; the viewer is told when the cap trims the set.
+ALL_PODS = "__all__"
+MAX_NS_STREAMS = 40
+
+
+def _ns_targets(cluster, namespace: str):
+    """[(pod, container_or_None, label)], and the pod count, for a namespace.
+
+    A pod with one container streams with container=None and is labelled by pod
+    name; a multi-container pod yields one target per container, labelled
+    "pod/container" so the merged view stays unambiguous.
+    """
+    pods = list_pods(cluster, namespace)
+    targets = []
+    for p in pods:
+        name = p.get("name")
+        conts = p.get("containers") or []
+        if len(conts) <= 1:
+            targets.append((name, (conts[0] if conts else None), name))
+        else:
+            for c in conts:
+                targets.append((name, c, f"{name}/{c}"))
+    return targets, len(pods)
+
+
+def fetch_backlog_ns(cluster, namespace: str, limit: int = 3000) -> list[str]:
+    """Recent lines from every pod in the namespace, each tagged `[pod]`.
+
+    Lines are grouped by pod (not globally time-sorted); the live tail that
+    follows interleaves by arrival. Per-pod failures are skipped, not fatal.
+    """
+    targets, total = _ns_targets(cluster, namespace)
+    out: list[str] = []
+    if len(targets) > MAX_NS_STREAMS:
+        out.append(f"[InfraWatch] {namespace}: showing the first {MAX_NS_STREAMS} "
+                   f"of {len(targets)} pod/containers (narrow to one pod to see all)")
+        targets = targets[:MAX_NS_STREAMS]
+    if not targets:
+        return [f"[InfraWatch] no pods in {namespace}"]
+    per = max(50, limit // max(1, len(targets)))
+    api = client_for(cluster)
+    for pod, container, label in targets:
+        try:
+            text = api.read_namespaced_pod_log(
+                name=pod, namespace=namespace, container=container,
+                tail_lines=per, timestamps=True, _request_timeout=30,
+            )
+        except Exception:  # noqa: BLE001 -- one bad pod shouldn't sink the view
+            continue
+        for ln in (text or "").splitlines():
+            if ln:
+                out.append(f"[{label}] {ln}")
+    return out
+
+
+def tail_ns(cluster, namespace: str, stop: threading.Event, on_line,
+            since_seconds: int = 1) -> None:
+    """Follow every pod in the namespace at once, each line tagged `[pod]`.
+
+    One worker thread per pod/container, all funnelling into on_line; returns
+    once stop is set or every follow stream has ended.
+    """
+    try:
+        targets, total = _ns_targets(cluster, namespace)
+    except KubeError as e:
+        on_line(f"[InfraWatch] {e}")
+        return
+    if len(targets) > MAX_NS_STREAMS:
+        on_line(f"[InfraWatch] {namespace}: live-tailing the first {MAX_NS_STREAMS} "
+                f"of {len(targets)} pod/containers")
+        targets = targets[:MAX_NS_STREAMS]
+
+    threads = []
+    for pod, container, label in targets:
+        def run(pod=pod, container=container, label=label):
+            tail(cluster, namespace, pod, container, stop,
+                 lambda line: on_line(f"[{label}] {line}"), since_seconds)
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        threads.append(t)
+
+    for t in threads:
+        while t.is_alive() and not stop.is_set():
+            t.join(timeout=0.5)

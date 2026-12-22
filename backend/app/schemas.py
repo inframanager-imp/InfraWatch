@@ -575,6 +575,10 @@ class KubeClusterOut(BaseModel):
     # returned, only this flag so the UI can show "token set" and let an edit
     # leave it untouched.
     has_sa_token: bool = False
+    # The encrypted token is carried on the detached object the kube layer reads
+    # (token-mode auth needs it), but excluded from every response, so it is
+    # never serialized back to a client -- only the flag above ever is.
+    sa_token_enc: Optional[str] = Field(default=None, exclude=True)
     enabled: bool
     last_checked_at: Optional[datetime]
     last_check_ok: Optional[bool]

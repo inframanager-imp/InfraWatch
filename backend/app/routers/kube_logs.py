@@ -233,7 +233,10 @@ async def pod_log_snapshot(cluster_id: str, namespace: str, pod: str,
                            db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     cluster = _readable_cluster_or_403(db, user, cluster_id)
     detached = schemas.KubeClusterOut.model_validate(cluster)
-    lines = await asyncio.to_thread(_run, kube.fetch_backlog, detached, namespace, pod, container, tail)
+    if pod == kube.ALL_PODS:
+        lines = await asyncio.to_thread(_run, kube.fetch_backlog_ns, detached, namespace, tail)
+    else:
+        lines = await asyncio.to_thread(_run, kube.fetch_backlog, detached, namespace, pod, container, tail)
     return {"lines": lines}
 
 
@@ -268,14 +271,23 @@ async def pod_log_stream(websocket: WebSocket, cluster_id: str, namespace: str, 
     def emit(line: str) -> None:
         loop.call_soon_threadsafe(lambda: queue.put_nowait(line) if not queue.full() else None)
 
+    all_pods = pod == kube.ALL_PODS
+
     def worker() -> None:
         try:
-            for line in kube.fetch_backlog(detached, namespace, pod, container, limit=BACKLOG_LINES):
-                emit(line)
+            if all_pods:
+                for line in kube.fetch_backlog_ns(detached, namespace, limit=BACKLOG_LINES):
+                    emit(line)
+            else:
+                for line in kube.fetch_backlog(detached, namespace, pod, container, limit=BACKLOG_LINES):
+                    emit(line)
         except KubeError as e:
             emit(f"[InfraWatch] {e}")
             return
-        kube.tail(detached, namespace, pod, container, stop, emit)
+        if all_pods:
+            kube.tail_ns(detached, namespace, stop, emit)
+        else:
+            kube.tail(detached, namespace, pod, container, stop, emit)
 
     thread = threading.Thread(target=worker, daemon=True)
     thread.start()

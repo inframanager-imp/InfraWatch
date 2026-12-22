@@ -1,20 +1,26 @@
 # AKS pod logs — setup runbook
 
 How to let InfraWatch read pod logs from an Azure Kubernetes Service (AKS)
-cluster. InfraWatch authenticates with an Azure AD **service principal** and
-talks to the cluster's API server directly with a short-lived token — it stores
-no kubeconfig and no secret in its database.
+cluster. InfraWatch talks to the cluster's API server directly with a bearer
+token — it stores no kubeconfig, and the only secret it ever persists (a
+ServiceAccount token, in method A) is encrypted at rest.
 
-Do this once per environment (the service principal), then once per cluster
-(RBAC + registration). Every command is copy-paste; fill in the three variables
-at the top.
+## Which method?
 
-**Prerequisites**
-- The AKS cluster has **Azure AD integration enabled** (`--enable-aad`). A
-  cluster using only local accounts will not accept the AAD token this uses.
-- You have the Azure CLI (`az`) logged in with rights to create a service
-  principal and assign roles: `az login`.
-- You can set environment variables on the InfraWatch backend host.
+Pick by whether the cluster has **Azure AD integration** enabled. Check:
+
+```bash
+az aks show -g "$RESOURCE_GROUP" -n "$CLUSTER" --query "aadProfile" -o tsv
+```
+
+- **Empty / `null`** → no Azure AD → **Method A: ServiceAccount token.** This is
+  the common case for a plain AKS cluster, and what `CA-UAT-AKS` / `CA-PROD-AKS`
+  use. Start at section A below.
+- **Non-empty** → AAD-integrated → **Method B: Azure AD service principal**
+  (sections 1–5). Slightly less setup per cluster if you have many AAD clusters.
+
+Both are read-only and least-privilege. Fill in the three variables, then follow
+the method your cluster needs.
 
 ```bash
 # Fill these in:
@@ -24,6 +30,116 @@ CLUSTER="aks-prod"
 
 az account set --subscription "$SUBSCRIPTION_ID"
 ```
+
+---
+
+## Method A — ServiceAccount token (non-AAD clusters)
+
+No Azure AD, no service principal, no backend env vars. You create a read-only
+ServiceAccount **inside** the cluster and paste its token into the form. The
+cluster must allow local accounts (`disableLocalAccounts: false`, the default).
+
+### A1. Get admin kubeconfig (per cluster)
+
+```bash
+az aks get-credentials -g "$RESOURCE_GROUP" -n "$CLUSTER" --admin --file ./admin.kubeconfig
+export KUBECONFIG=./admin.kubeconfig
+```
+
+### A2. Create the read-only ServiceAccount + a non-expiring token (per cluster)
+
+Grants get/list on pods, pod logs and namespaces cluster-wide — nothing else
+(no secrets, no write):
+
+```bash
+kubectl apply -f - <<'EOF'
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: infrawatch-logs, namespace: kube-system }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: infrawatch-logs-reader }
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "namespaces"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: infrawatch-logs-reader }
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: infrawatch-logs-reader
+subjects:
+  - kind: ServiceAccount
+    name: infrawatch-logs
+    namespace: kube-system
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: infrawatch-logs-token
+  namespace: kube-system
+  annotations: { kubernetes.io/service-account.name: infrawatch-logs }
+type: kubernetes.io/service-account-token
+EOF
+
+# Print the token — this is what goes in the form's "ServiceAccount token" field:
+kubectl -n kube-system get secret infrawatch-logs-token -o jsonpath='{.data.token}' | base64 -d; echo
+```
+
+> The Secret of type `service-account-token` gives a **non-expiring** token, so
+> you set it once. `kubectl create token infrawatch-logs -n kube-system` is the
+> short-lived alternative (expires, so not suitable here).
+
+### A3. Get the API server URL and CA (per cluster)
+
+```bash
+# API server URL — prefix https:// and append :443
+echo "https://$(az aks show -g "$RESOURCE_GROUP" -n "$CLUSTER" --query fqdn -o tsv):443"
+
+# CA certificate (PEM) — paste the whole block, BEGIN/END lines included
+kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 -d
+```
+
+### A4. Clean up and register
+
+```bash
+unset KUBECONFIG
+rm -f ./admin.kubeconfig
+```
+
+In the UI: **Kubernetes logs → + Add cluster** (admin only), **Auth method =
+Service account token**, then:
+
+| Field | Value |
+|---|---|
+| Cluster name | any label, e.g. `ca-uat` |
+| API server URL | from A3 (`https://….azmk8s.io:443`) |
+| Cluster CA certificate | the PEM block from A3 |
+| ServiceAccount token | the token from A2 |
+
+Saving runs a connection check. Green = token + RBAC + CA all work. Then pick a
+namespace → pod → container to tail. Repeat A1–A4 per cluster (each cluster has
+its own CA and token). No backend restart or migration is needed to add a
+token-mode cluster.
+
+---
+
+## Method B — Azure AD service principal (AAD-integrated clusters)
+
+Only for clusters with Azure AD integration. Do this once per environment (the
+service principal), then once per cluster (RBAC + registration).
+
+**Prerequisites**
+- The AKS cluster has **Azure AD integration enabled** (`--enable-aad`). A
+  cluster using only local accounts will not accept the AAD token this uses —
+  use Method A instead.
+- You have the Azure CLI (`az`) logged in with rights to create a service
+  principal and assign roles: `az login`.
+- You can set environment variables on the InfraWatch backend host.
 
 ---
 
@@ -161,7 +277,8 @@ sudo docker compose up -d backend
 
 ## 5. Register the cluster in InfraWatch
 
-In the UI: **Kubernetes logs → + Add cluster** (admin only). Fill in:
+In the UI: **Kubernetes logs → + Add cluster** (admin only), **Auth method =
+Azure AD service principal**. Fill in:
 
 | Field | Value |
 |---|---|
@@ -187,9 +304,10 @@ The check and the log endpoints return the cluster's own words. Common ones:
 
 | Message | Cause | Fix |
 |---|---|---|
-| `Azure credentials are not configured: set AZURE_…` | env vars missing in the container | step 4, then recreate backend |
-| `Azure AD token request failed` | wrong tenant/app/secret, or secret expired | re-check step 1 values; rotate the secret if expired |
-| `Unauthorized (401) — the Azure AD token was rejected` | cluster isn't AAD-integrated, or wrong API server | confirm `--enable-aad`; re-copy the API URL (step 3) |
-| `Forbidden (403) — … lacks RBAC` | role/binding not applied or wrong subject | redo step 2 (object id, not app id, for Option B) |
-| `has no CA certificate set` | CA field left blank | paste the PEM from step 3 |
-| TLS / certificate verify errors | wrong or truncated CA | re-copy the full PEM, BEGIN/END included |
+| `No ServiceAccount token is stored … (or it could not be decrypted)` | token field left blank, or `jwt_secret` was rotated | edit the cluster and paste the token again (A2) |
+| `Azure credentials are not configured: set AZURE_…` | (Method B) env vars missing in the container | step 4, then recreate backend |
+| `Azure AD token request failed` | (Method B) wrong tenant/app/secret, or secret expired | re-check step 1 values; rotate the secret if expired |
+| `Unauthorized (401) — the cluster rejected the token` | token truncated/expired, or (Method B) cluster isn't AAD-integrated | re-paste the whole token (A2); for B, confirm `--enable-aad` |
+| `Forbidden (403) — … lacks RBAC` | role/binding not applied or wrong subject | redo the RBAC step (A2, or B step 2 — object id, not app id) |
+| `Could not reach the cluster API server` | wrong/unreachable API server URL | re-copy the API URL (https://…:443), check the cluster is running |
+| `TLS verification failed` / `has no CA certificate set` | wrong, truncated or missing CA | re-copy the full PEM, BEGIN/END included |

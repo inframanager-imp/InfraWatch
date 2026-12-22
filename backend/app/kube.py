@@ -354,14 +354,17 @@ ALL_PODS = "__all__"
 MAX_NS_STREAMS = 40
 
 
-def _ns_targets(cluster, namespace: str):
+def _ns_targets(cluster, namespace: str, only: set[str] | None = None):
     """[(pod, container_or_None, label)], and the pod count, for a namespace.
 
     A pod with one container streams with container=None and is labelled by pod
     name; a multi-container pod yields one target per container, labelled
-    "pod/container" so the merged view stays unambiguous.
+    "pod/container" so the merged view stays unambiguous. `only`, when given,
+    keeps just those pod names (the multi-select subset).
     """
     pods = list_pods(cluster, namespace)
+    if only:
+        pods = [p for p in pods if p.get("name") in only]
     targets = []
     for p in pods:
         name = p.get("name")
@@ -374,13 +377,15 @@ def _ns_targets(cluster, namespace: str):
     return targets, len(pods)
 
 
-def fetch_backlog_ns(cluster, namespace: str, limit: int = 3000) -> list[str]:
+def fetch_backlog_ns(cluster, namespace: str, limit: int = 3000,
+                     only: set[str] | None = None) -> list[str]:
     """Recent lines from every pod in the namespace, each tagged `[pod]`.
 
     Lines are grouped by pod (not globally time-sorted); the live tail that
     follows interleaves by arrival. Per-pod failures are skipped, not fatal.
+    `only` limits it to a chosen subset of pods.
     """
-    targets, total = _ns_targets(cluster, namespace)
+    targets, total = _ns_targets(cluster, namespace, only)
     out: list[str] = []
     if len(targets) > MAX_NS_STREAMS:
         out.append(f"[InfraWatch] {namespace}: showing the first {MAX_NS_STREAMS} "
@@ -405,14 +410,15 @@ def fetch_backlog_ns(cluster, namespace: str, limit: int = 3000) -> list[str]:
 
 
 def tail_ns(cluster, namespace: str, stop: threading.Event, on_line,
-            since_seconds: int = 1) -> None:
+            since_seconds: int = 1, only: set[str] | None = None) -> None:
     """Follow every pod in the namespace at once, each line tagged `[pod]`.
 
     One worker thread per pod/container, all funnelling into on_line; returns
-    once stop is set or every follow stream has ended.
+    once stop is set or every follow stream has ended. `only` limits it to a
+    chosen subset of pods.
     """
     try:
-        targets, total = _ns_targets(cluster, namespace)
+        targets, total = _ns_targets(cluster, namespace, only)
     except KubeError as e:
         on_line(f"[InfraWatch] {e}")
         return

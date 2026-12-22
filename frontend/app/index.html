@@ -1429,6 +1429,24 @@
     background:linear-gradient(180deg, var(--surface), var(--raised)); box-shadow:0 1px 1.5px rgba(0,0,0,.05); }
   .k8s-pick .log-select:disabled{ opacity:.5; cursor:not-allowed; }
   @media (max-width:640px){ .k8s-pick, .k8s-pick .log-select{ min-width:0; width:100%; max-width:none; } }
+  /* Pod multi-select: a button that opens a checkbox list. None ticked = all. */
+  .k8s-multi{ position:relative; }
+  .k8s-multi-btn{ display:inline-flex; align-items:center; justify-content:space-between; gap:8px;
+    text-align:left; cursor:pointer; }
+  .k8s-multi-btn > span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .k8s-multi-btn svg{ width:15px; height:15px; flex:0 0 auto; opacity:.7; }
+  .k8s-multi-btn:disabled{ opacity:.5; cursor:not-allowed; }
+  .k8s-multi-menu{ position:absolute; z-index:40; top:calc(100% + 4px); left:0; min-width:260px; max-width:360px;
+    max-height:320px; overflow:auto; background:var(--surface); border:1px solid var(--border);
+    border-radius:10px; box-shadow:0 12px 32px rgba(0,0,0,.22); padding:5px; }
+  .k8s-multi-menu[hidden]{ display:none; }
+  .k8s-opt{ display:flex; align-items:center; gap:9px; padding:7px 9px; border-radius:7px; cursor:pointer;
+    font-size:13px; color:var(--text); white-space:nowrap; }
+  .k8s-opt:hover{ background:var(--hover-row, rgba(127,127,127,.12)); }
+  .k8s-opt input{ flex:0 0 auto; width:15px; height:15px; cursor:pointer; }
+  .k8s-opt.all{ font-weight:700; border-bottom:1px solid var(--border); border-radius:0; margin-bottom:3px; padding-bottom:9px; }
+  .k8s-opt .k8s-opt-phase{ margin-left:auto; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  @media (max-width:640px){ .k8s-multi-menu{ min-width:0; width:100%; max-width:none; } }
   .k8s-counts{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; }
   .k8s-count{ display:inline-flex; align-items:baseline; gap:5px; padding:4px 11px;
     background:var(--surface); border:1px solid var(--border); border-radius:999px;
@@ -1501,21 +1519,14 @@
     --p:#a5d6ff; --ok:#7ee787; --wn:#f0883e; --er:#ff7b72; --ms:#e3b341; --mark:#6e5400; --markfg:#fff;
     --bIb:#0c2d6b; --bIf:#79c0ff; --bWb:#3d2e00; --bWf:#e3b341; --bEb:#490202; --bEf:#ff7b72; --bDb:#21262d; --bDf:#8b949e;
     --rW:#1c1a10; --rE:#1f1012; }
-  .terminal[data-log-theme="tokyo-night"]{
-    --bg:#1a1b26; --fg:#c0caf5; --hover:#24283b; --ln:#3b4261; --ts:#565f89; --lg:#bb9af7; --k:#7aa2f7; --id:#565f89;
-    --p:#7dcfff; --ok:#9ece6a; --wn:#ff9e64; --er:#f7768e; --ms:#e0af68; --mark:#5a4a1e; --markfg:#fff;
-    --bIb:#1f2d5c; --bIf:#7aa2f7; --bWb:#3b2e1a; --bWf:#e0af68; --bEb:#3d1a24; --bEf:#f7768e; --bDb:#292e42; --bDf:#a9b1d6;
-    --rW:#1f1d1a; --rE:#261a22; }
-  .terminal[data-log-theme="dracula"]{
-    --bg:#282a36; --fg:#f8f8f2; --hover:#343746; --ln:#6272a4; --ts:#6272a4; --lg:#ff79c6; --k:#8be9fd; --id:#6272a4;
-    --p:#f1fa8c; --ok:#50fa7b; --wn:#ffb86c; --er:#ff5555; --ms:#bd93f9; --mark:#6b5f20; --markfg:#fff;
-    --bIb:#2d3a5c; --bIf:#8be9fd; --bWb:#4a3a24; --bWf:#ffb86c; --bEb:#4a2229; --bEf:#ff5555; --bDb:#3a3c4e; --bDf:#bfbfbf;
-    --rW:#2f2b2a; --rE:#33242b; }
-  .terminal[data-log-theme="nord"]{
-    --bg:#2e3440; --fg:#d8dee9; --hover:#3b4252; --ln:#4c566a; --ts:#616e88; --lg:#b48ead; --k:#88c0d0; --id:#616e88;
-    --p:#8fbcbb; --ok:#a3be8c; --wn:#d08770; --er:#bf616a; --ms:#ebcb8b; --mark:#5e5233; --markfg:#fff;
-    --bIb:#3b4a63; --bIf:#88c0d0; --bWb:#4a4038; --bWf:#ebcb8b; --bEb:#4a3238; --bEf:#bf616a; --bDb:#3b4252; --bDf:#a7b0c0;
-    --rW:#353a40; --rE:#3a3238; }
+  /* Midnight -- the default: deep dark, high-contrast, bold. */
+  .terminal[data-log-theme="midnight"]{
+    --bg:#070a12; --fg:#eaf1fb; --hover:#121829; --ln:#38425a; --ts:#8595b0; --lg:#c3abff; --k:#6cb6ff; --id:#566179;
+    --p:#8ce3ff; --ok:#5fe794; --wn:#ffb44d; --er:#ff6b6b; --ms:#ffd479; --mark:#5a4600; --markfg:#fff;
+    --bIb:#0d2c54; --bIf:#6cb6ff; --bWb:#3a2b06; --bWf:#ffb44d; --bEb:#48121a; --bEf:#ff6b6b; --bDb:#1a2234; --bDf:#aeb9cc;
+    --rW:#15120a; --rE:#1b0e11;
+    font-weight:600; }
+  .terminal[data-log-theme="midnight"] .log-line .ts{ font-weight:600; }
   .terminal[data-log-theme="monokai"]{
     --bg:#272822; --fg:#f8f8f2; --hover:#3e3d32; --ln:#75715e; --ts:#75715e; --lg:#a6e22e; --k:#66d9ef; --id:#75715e;
     --p:#e6db74; --ok:#a6e22e; --wn:#fd971f; --er:#f92672; --ms:#ae81ff; --mark:#6b6420; --markfg:#fff;
@@ -1965,7 +1976,7 @@
       <button class="active" id="navOverview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg> Overview</button>
       <button id="navVms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg> VMs <span class="nav-count" id="navVmCount"></span></button>
       <button id="navAwsLogs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10a5 5 0 0 0-9.6-1.6A4 4 0 1 0 7 18h10.5a4.5 4.5 0 0 0 .5-8Z"/><path d="M9 14h6"/></svg> AWS logs</button>
-      <button id="navK8sLogs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l8.5 4v8l-8.5 4-8.5-4v-8z"/><path d="M12 6.5v5l4 2M12 11.5l-4 2"/></svg> Kubernetes logs</button>
+      <button id="navK8sLogs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="12,2.5 19.43,6.08 21.26,14.11 16.12,20.56 7.88,20.56 2.74,14.11 4.57,6.08"/><circle cx="12" cy="12" r="2.3"/><path d="M12 12V6M12 12L16.69 8.26M12 12L17.85 13.34M12 12L14.6 17.41M12 12L9.4 17.41M12 12L6.15 13.34M12 12L7.31 8.26"/></svg> Kubernetes logs</button>
       <button id="navS3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg> S3 <span class="nav-count" id="navS3Count"></span></button>
       <button id="navUrls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg> URLs <span class="nav-count" id="navUrlCount"></span></button>
       <button id="navAlerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v4M12 16h.01"/></svg> Alerts <span class="nav-count" id="navAlertCount"></span></button>
@@ -2181,11 +2192,9 @@
                     <input type="text" id="liveLogsSearch" placeholder="grep &hellip;" />
                   </div>
                   <select class="log-theme-select" aria-label="Log viewer colour theme" title="Log viewer colour theme">
+                    <option value="midnight">Midnight</option>
                     <option value="solarized-light">Solarized Light</option>
                     <option value="github-dark">GitHub Dark</option>
-                    <option value="tokyo-night">Tokyo Night</option>
-                    <option value="dracula">Dracula</option>
-                    <option value="nord">Nord</option>
                     <option value="monokai">Monokai</option>
                   </select>
                   <button class="btn small" id="liveLogsPauseBtn">&#10073;&#10073; Pause</button>
@@ -2196,7 +2205,7 @@
                   <button class="btn small fs-attn" id="liveLogsExpandBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M21 16v5h-5"/><path d="M3 16v5h5"/></svg> Full screen</button>
                   <span class="log-status" id="liveLogsUpdated"></span>
                 </div>
-                <div class="terminal" id="liveLogsContent" data-log-theme="solarized-light"></div>
+                <div class="terminal" id="liveLogsContent" data-log-theme="midnight"></div>
                 <div class="log-foot">
                   <span>&#9881; = systemd unit</span><span class="sep">·</span>
                   <span>&#9635; = Docker container</span><span class="sep">·</span>
@@ -2332,18 +2341,16 @@
                   <input type="text" id="awsSearch" placeholder="grep &hellip;" />
                 </div>
                 <select class="log-theme-select" aria-label="Log viewer colour theme" title="Log viewer colour theme">
+                  <option value="midnight">Midnight</option>
                   <option value="solarized-light">Solarized Light</option>
                   <option value="github-dark">GitHub Dark</option>
-                  <option value="tokyo-night">Tokyo Night</option>
-                  <option value="dracula">Dracula</option>
-                  <option value="nord">Nord</option>
                   <option value="monokai">Monokai</option>
                 </select>
                 <label class="autoscroll-label" title="Auto-scroll to newest lines"><input type="checkbox" id="awsAutoscroll" checked /><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></label>
                 <button class="btn small" id="awsExportBtn" title="Download a date range from CloudWatch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg> Export</button>
                 <button class="btn small fs-attn" id="awsExpandBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M21 16v5h-5"/><path d="M3 16v5h5"/></svg> Full screen</button>
               </div>
-              <div class="terminal" id="awsLogContent" data-log-theme="solarized-light"></div>
+              <div class="terminal" id="awsLogContent" data-log-theme="midnight"></div>
               <div class="log-foot">
                 <span id="awsFootSource">—</span><span class="sep">·</span>
                 <span id="awsFootCount">0 lines buffered</span>
@@ -2399,8 +2406,15 @@
             <select class="log-select" id="k8sClusterSelect" aria-label="Cluster"></select></label>
           <label class="k8s-pick"><span>Namespace</span>
             <select class="log-select" id="k8sNsSelect" aria-label="Namespace" disabled></select></label>
-          <label class="k8s-pick"><span>Pod</span>
-            <select class="log-select" id="k8sPodSelect" aria-label="Pod" disabled></select></label>
+          <div class="k8s-pick"><span>Pod</span>
+            <div class="k8s-multi" id="k8sPodMulti">
+              <button type="button" class="log-select k8s-multi-btn" id="k8sPodBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span id="k8sPodBtnLabel">Select pod</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+              <div class="k8s-multi-menu" id="k8sPodMenu" role="listbox" hidden></div>
+            </div>
+          </div>
           <label class="k8s-pick"><span>Container</span>
             <select class="log-select" id="k8sContainerSelect" aria-label="Container" disabled></select></label>
         </div>
@@ -2499,17 +2513,16 @@
                 <input type="text" id="k8sSearch" placeholder="grep &hellip;" />
               </div>
               <select class="log-theme-select" aria-label="Log viewer colour theme" title="Log viewer colour theme">
+                <option value="midnight">Midnight</option>
                 <option value="solarized-light">Solarized Light</option>
                 <option value="github-dark">GitHub Dark</option>
-                <option value="tokyo-night">Tokyo Night</option>
-                <option value="dracula">Dracula</option>
-                <option value="nord">Nord</option>
                 <option value="monokai">Monokai</option>
               </select>
               <label class="autoscroll-label" title="Auto-scroll to newest lines"><input type="checkbox" id="k8sAutoscroll" checked /><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></label>
+              <button class="btn small" id="k8sExportBtn" title="Download the buffered log lines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg> Export</button>
               <button class="btn small fs-attn" id="k8sExpandBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M21 16v5h-5"/><path d="M3 16v5h5"/></svg> Full screen</button>
             </div>
-            <div class="terminal" id="k8sLogContent" data-log-theme="solarized-light"></div>
+            <div class="terminal" id="k8sLogContent" data-log-theme="midnight"></div>
             <div class="log-foot">
               <span id="k8sFootSource">—</span><span class="sep">·</span>
               <span id="k8sFootCount">0 lines buffered</span>
@@ -4482,11 +4495,10 @@ const awsLogView = createLogStreamView({
 // of the app's light/dark mode. Persisted in localStorage; the app has no
 // backend preferences store, so this matches how the app theme is remembered.
 const LOG_THEMES = [
-  ['solarized-light', 'Solarized Light'], ['github-dark', 'GitHub Dark'],
-  ['tokyo-night', 'Tokyo Night'], ['dracula', 'Dracula'],
-  ['nord', 'Nord'], ['monokai', 'Monokai'],
+  ['midnight', 'Midnight'], ['solarized-light', 'Solarized Light'],
+  ['github-dark', 'GitHub Dark'], ['monokai', 'Monokai'],
 ];
-const LOG_THEME_DEFAULT = 'solarized-light';
+const LOG_THEME_DEFAULT = 'midnight';
 const LOG_THEME_KEY = 'iw-log-theme';
 let logTheme = LOG_THEME_DEFAULT;
 const isLogTheme = id => LOG_THEMES.some(t => t[0] === id);
@@ -6913,6 +6925,7 @@ $('#awsSaveBtn').addEventListener('click', async () => {
 let k8sClusters = [];
 let k8sPods = [];
 let k8sNsCount = 0;
+let k8sPodSubset = [];   // chosen pod names; empty = all pods in the namespace
 let k8sSelCluster = null, k8sSelNs = null, k8sSelPod = null, k8sSelContainer = null;
 let k8sSocket = null;
 let k8sEditingId = null;
@@ -6925,13 +6938,10 @@ function updateK8sCounts() {
   const bar = $('#k8sCounts');
   if (!k8sClusters.length) { bar.style.display = 'none'; return; }
   bar.style.display = 'flex';
-  let containers = 0;
-  if (k8sSelPod && k8sSelPod !== K8S_ALL_PODS) {
-    const p = k8sPods.find(x => x.name === k8sSelPod);
-    containers = p ? (p.containers || []).length : 0;
-  } else {
-    containers = k8sPods.reduce((n, p) => n + ((p.containers || []).length || 1), 0);
-  }
+  // Base the container tally on the pod subset directly (empty = all), so it
+  // never lags behind k8sSelPod, which is only derived once a stream opens.
+  const scope = k8sPodSubset.length ? k8sPods.filter(p => k8sPodSubset.includes(p.name)) : k8sPods;
+  const containers = scope.reduce((n, p) => n + ((p.containers || []).length || 1), 0);
   $('#k8sCountClusters').textContent = k8sClusters.length;
   $('#k8sCountNs').textContent = k8sNsCount;
   $('#k8sCountPods').textContent = k8sPods.length;
@@ -6985,9 +6995,15 @@ function fillSelect(sel, items, opts) {
 /* Clear every picker and selection below a given level, so a change up the
    chain never leaves a stale pod or container selected underneath it. */
 function resetK8sBelow(level) {
-  const ns = $('#k8sNsSelect'), pod = $('#k8sPodSelect'), c = $('#k8sContainerSelect');
+  const ns = $('#k8sNsSelect'), c = $('#k8sContainerSelect');
   if (level === 'cluster') { k8sSelNs = null; ns.innerHTML = ''; ns.disabled = true; }
-  if (level === 'cluster' || level === 'ns') { k8sSelPod = null; k8sPods = []; pod.innerHTML = ''; pod.disabled = true; }
+  if (level === 'cluster' || level === 'ns') {
+    k8sSelPod = null; k8sPods = []; k8sPodSubset = [];
+    k8sTogglePodMenu(false);
+    $('#k8sPodMenu').innerHTML = '';
+    $('#k8sPodBtn').disabled = true;
+    $('#k8sPodBtnLabel').textContent = 'Select pod';
+  }
   k8sSelContainer = null; c.innerHTML = ''; c.disabled = true;
 }
 
@@ -7055,67 +7071,111 @@ async function selectK8sNamespace(ns) {
   $('#k8sViewerBody').style.display = 'none';
   $('#k8sViewerEmpty').style.display = 'block';
   if (!ns) return;
-  const podSel = $('#k8sPodSelect');
-  podSel.disabled = true;
-  fillSelect(podSel, [], { value: p => p.name, label: p => p.name, placeholder: 'Loading…' });
+  $('#k8sPodBtn').disabled = true;
+  $('#k8sPodBtnLabel').textContent = 'Loading…';
   try {
     const pods = await api(`/kube-clusters/${k8sSelCluster}/namespaces/${encodeURIComponent(ns)}/pods`);
     if (k8sSelNs !== ns) return;
     k8sPods = pods;
-    // Default to "All pods" — stream the whole namespace, merged and pod-tagged.
-    // Pick a specific pod to narrow down.
-    const items = [{ name: K8S_ALL_PODS, label: `All pods (${pods.length})` }]
-      .concat(pods.map(p => ({ name: p.name, label: `${p.name}  ·  ${p.phase || '—'}` })));
-    fillSelect(podSel, items, { value: p => p.name, label: p => p.label });
-    podSel.disabled = pods.length === 0;
+    k8sPodSubset = [];              // default: all pods
+    k8sTogglePodMenu(false);
+    k8sRenderPodMenu();
+    $('#k8sPodBtn').disabled = pods.length === 0;
     updateK8sCounts();
-    if (pods.length) { podSel.value = K8S_ALL_PODS; selectK8sPod(K8S_ALL_PODS); }
+    if (pods.length) k8sApplyPodSelection();   // stream all pods by default
+    else { $('#k8sPodBtnLabel').textContent = 'No pods'; }
   } catch (err) {
-    fillSelect(podSel, [], { value: p => p.name, label: p => p.name, placeholder: 'Could not load pods' });
-    podSel.disabled = true;
+    $('#k8sPodBtn').disabled = true;
+    $('#k8sPodBtnLabel').textContent = 'Could not load pods';
     k8sNote('err', err.message || 'Could not load pods.');
   }
 }
 
-async function selectK8sPod(pod) {
-  k8sSelPod = pod;
+/* The pod multi-select: an "All pods" row plus one checkbox per pod. None (or
+   all) ticked streams the whole namespace; a subset streams just those,
+   merged and pod-tagged; exactly one lets you drill into its containers. */
+function k8sRenderPodMenu() {
+  const menu = $('#k8sPodMenu');
+  const subset = new Set(k8sPodSubset);
+  const allOn = k8sPodSubset.length === 0;
+  const rows = [`<label class="k8s-opt all"><input type="checkbox" data-all ${allOn ? 'checked' : ''}><span>All pods (${k8sPods.length})</span></label>`];
+  for (const p of k8sPods) {
+    rows.push(`<label class="k8s-opt"><input type="checkbox" value="${escapeHtml(p.name)}" ${subset.has(p.name) ? 'checked' : ''}>`
+      + `<span>${escapeHtml(p.name)}</span><span class="k8s-opt-phase">${escapeHtml(p.phase || '—')}</span></label>`);
+  }
+  menu.innerHTML = rows.join('');
+  menu.querySelectorAll('input').forEach(cb => cb.addEventListener('change', k8sOnPodCheck));
+  k8sUpdatePodLabel();
+}
+
+function k8sUpdatePodLabel() {
+  const n = k8sPodSubset.length;
+  $('#k8sPodBtnLabel').textContent =
+    n === 0 ? `All pods (${k8sPods.length})` : n === 1 ? k8sPodSubset[0] : `${n} pods selected`;
+}
+
+function k8sTogglePodMenu(open) {
+  const menu = $('#k8sPodMenu'), btn = $('#k8sPodBtn');
+  const show = open == null ? menu.hidden : open;
+  menu.hidden = !show;
+  btn.setAttribute('aria-expanded', String(show));
+}
+
+function k8sOnPodCheck(e) {
+  const menu = $('#k8sPodMenu');
+  if (e.target.hasAttribute('data-all')) {
+    // Ticking "All pods" clears the subset; unticking it is a no-op (stay all).
+    k8sPodSubset = [];
+    menu.querySelectorAll('input[value]').forEach(cb => { cb.checked = false; });
+    menu.querySelector('input[data-all]').checked = true;
+  } else {
+    k8sPodSubset = [...menu.querySelectorAll('input[value]:checked')].map(cb => cb.value);
+    menu.querySelector('input[data-all]').checked = k8sPodSubset.length === 0;
+  }
+  k8sUpdatePodLabel();
+  updateK8sCounts();
+  k8sApplyPodSelection();
+}
+
+/* Turn the current subset into a stream: 0 or 2+ pods -> merged namespace
+   stream (container fixed to "All containers"); exactly 1 -> single-pod mode
+   with a working container picker. */
+async function k8sApplyPodSelection() {
   stopK8sStream();
   k8sSelContainer = null;
   const cSel = $('#k8sContainerSelect');
   cSel.innerHTML = ''; cSel.disabled = true;
-  $('#k8sViewerBody').style.display = 'none';
-  $('#k8sViewerEmpty').style.display = 'block';
-  updateK8sCounts();
-  if (!pod) return;
-  // "All pods" streams the whole namespace merged; the container picker is
-  // fixed to "All containers" and we open the stream straight away.
-  if (pod === K8S_ALL_PODS) {
-    const o = document.createElement('option');
-    o.value = ''; o.textContent = 'All containers';
-    cSel.appendChild(o); cSel.value = ''; cSel.disabled = true;
-    openK8sStream();
+
+  if (k8sPodSubset.length === 1) {
+    const pod = k8sPodSubset[0];
+    k8sSelPod = pod;
+    const meta = k8sPods.find(p => p.name === pod);
+    let containers = (meta && meta.containers || []).map(n => ({ name: n }));
+    if (!containers.length) {
+      fillSelect(cSel, [], { value: c => c.name, label: c => c.name, placeholder: 'Loading…' });
+      try {
+        const cs = await api(`/kube-clusters/${k8sSelCluster}/namespaces/${encodeURIComponent(k8sSelNs)}/pods/${encodeURIComponent(pod)}/containers`);
+        if (k8sSelPod !== pod) return;
+        containers = cs.map(c => ({ name: c.name }));
+      } catch (err) {
+        cSel.disabled = true;
+        k8sNote('err', err.message || 'Could not load containers.');
+        return;
+      }
+    }
+    if (!containers.length) { cSel.disabled = true; return; }
+    fillSelect(cSel, containers, { value: c => c.name, label: c => c.name, selected: containers[0].name });
+    cSel.disabled = false;
+    selectK8sContainer(containers[0].name);   // opens the stream
     return;
   }
-  // The pod list already carries each pod's containers; only ask the API if it
-  // somehow didn't, so the common case needs no extra round trip.
-  const meta = k8sPods.find(p => p.name === pod);
-  let containers = (meta && meta.containers || []).map(n => ({ name: n }));
-  if (!containers.length) {
-    fillSelect(cSel, [], { value: c => c.name, label: c => c.name, placeholder: 'Loading…' });
-    try {
-      const cs = await api(`/kube-clusters/${k8sSelCluster}/namespaces/${encodeURIComponent(k8sSelNs)}/pods/${encodeURIComponent(pod)}/containers`);
-      if (k8sSelPod !== pod) return;
-      containers = cs.map(c => ({ name: c.name }));
-    } catch (err) {
-      cSel.disabled = true;
-      k8sNote('err', err.message || 'Could not load containers.');
-      return;
-    }
-  }
-  if (!containers.length) { cSel.disabled = true; return; }
-  fillSelect(cSel, containers, { value: c => c.name, label: c => c.name, selected: containers[0].name });
-  cSel.disabled = false;
-  selectK8sContainer(containers[0].name);
+
+  // 0 (all) or 2+ pods: merged namespace stream, container fixed.
+  k8sSelPod = K8S_ALL_PODS;
+  const o = document.createElement('option');
+  o.value = ''; o.textContent = 'All containers';
+  cSel.appendChild(o); cSel.value = ''; cSel.disabled = true;
+  openK8sStream();
 }
 
 function selectK8sContainer(container) {
@@ -7130,11 +7190,13 @@ function openK8sStream() {
   $('#k8sViewerBody').style.display = 'block';
   const cluster = k8sClusters.find(c => c.id === k8sSelCluster);
   const allPods = k8sSelPod === K8S_ALL_PODS;
-  const podLabel = allPods ? `all pods (${k8sPods.length})` : k8sSelPod;
+  const subset = allPods ? k8sPodSubset : [];
+  const podLabel = !allPods ? k8sSelPod
+    : subset.length ? `${subset.length} pods` : `all pods (${k8sPods.length})`;
   const caption = `${k8sSelNs}/${podLabel}${k8sSelContainer ? ' · ' + k8sSelContainer : ''} · ${cluster ? cluster.name : 'cluster'}`;
-  $('#k8sViewerTitle').textContent = allPods
-    ? `${k8sSelNs} · all pods`
-    : `${k8sSelPod}${k8sSelContainer ? ' · ' + k8sSelContainer : ''}`;
+  $('#k8sViewerTitle').textContent = !allPods
+    ? `${k8sSelPod}${k8sSelContainer ? ' · ' + k8sSelContainer : ''}`
+    : subset.length ? `${k8sSelNs} · ${subset.length} pods` : `${k8sSelNs} · all pods`;
   $('#k8sViewerTitle').title = caption;
   $('#k8sFootSource').textContent = `streaming ${caption}`;
   $('#k8sFsTitle').textContent = caption;
@@ -7146,7 +7208,8 @@ function openK8sStream() {
   const url = wsBase()
     + `/kube-clusters/${k8sSelCluster}/namespaces/${encodeURIComponent(k8sSelNs)}/pods/${encodeURIComponent(k8sSelPod)}/logs/ws`
     + `?token=${encodeURIComponent(token)}`
-    + (k8sSelContainer ? `&container=${encodeURIComponent(k8sSelContainer)}` : '');
+    + (k8sSelContainer ? `&container=${encodeURIComponent(k8sSelContainer)}` : '')
+    + (subset.length ? `&pods=${encodeURIComponent(subset.join(','))}` : '');
   const socket = new WebSocket(url);
   k8sSocket = socket;
   socket.onopen = () => k8sLogView.begin(true, $('#k8sViewerTitle').textContent);
@@ -7172,7 +7235,10 @@ function setK8sExpanded(on) {
 
 $('#k8sClusterSelect').addEventListener('change', e => { if (e.target.value) selectK8sCluster(e.target.value); });
 $('#k8sNsSelect').addEventListener('change', e => selectK8sNamespace(e.target.value));
-$('#k8sPodSelect').addEventListener('change', e => selectK8sPod(e.target.value));
+$('#k8sPodBtn').addEventListener('click', () => { if (!$('#k8sPodBtn').disabled) k8sTogglePodMenu(); });
+document.addEventListener('click', e => {
+  if (!e.target.closest('#k8sPodMulti')) k8sTogglePodMenu(false);
+});
 $('#k8sContainerSelect').addEventListener('change', e => selectK8sContainer(e.target.value));
 $('#k8sRefreshBtn').addEventListener('click', () => { if (k8sSelCluster) selectK8sCluster(k8sSelCluster); else loadK8sClusters(); });
 $('#k8sSearch').addEventListener('input', () => k8sLogView.applyFilters());
@@ -7182,6 +7248,17 @@ document.querySelectorAll('#k8sLevelToggle .lvl-chip').forEach(chip => {
     k8sLogView.applyFilters();
   });
 });
+/* Download the buffered lines as they stand. The K8s stream has no server-side
+   export (unlike the VM/CloudWatch date-range exports), so this is the client
+   buffer -- what you can currently see, filters not applied. */
+function exportVisibleK8sLogs() {
+  const lines = [...document.querySelectorAll('#k8sLogContent .log-line')].map(el => el.textContent.trim());
+  if (!lines.length) return;
+  const parts = [k8sSelNs || 'ns', (k8sSelPod === K8S_ALL_PODS ? 'all-pods' : (k8sSelPod || 'pod'))];
+  const safe = parts.join('-').replace(/[^a-z0-9_.-]/gi, '_');
+  downloadBlob(new Blob([lines.join('\n')], { type: 'text/plain' }), `${safe}-${Date.now()}.log`);
+}
+$('#k8sExportBtn').addEventListener('click', exportVisibleK8sLogs);
 $('#k8sExpandBtn').addEventListener('click', () =>
   setK8sExpanded(!$('#k8sViewerBody').classList.contains('logs-expanded')));
 document.addEventListener('click', e => {

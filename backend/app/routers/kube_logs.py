@@ -227,14 +227,24 @@ async def list_containers(cluster_id: str, namespace: str, pod: str, db: Session
     return await asyncio.to_thread(_run, kube.list_containers, detached, namespace, pod)
 
 
+def _pods_subset(pods: str | None) -> set[str] | None:
+    """Parse the optional `pods=a,b,c` query into a set, or None for all."""
+    if not pods:
+        return None
+    names = {p.strip() for p in pods.split(",") if p.strip()}
+    return names or None
+
+
 @router.get("/kube-clusters/{cluster_id}/namespaces/{namespace}/pods/{pod}/log")
 async def pod_log_snapshot(cluster_id: str, namespace: str, pod: str,
                            container: str | None = Query(None), tail: int = Query(1000),
+                           pods: str | None = Query(None),
                            db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     cluster = _readable_cluster_or_403(db, user, cluster_id)
     detached = schemas.KubeClusterOut.model_validate(cluster)
     if pod == kube.ALL_PODS:
-        lines = await asyncio.to_thread(_run, kube.fetch_backlog_ns, detached, namespace, tail)
+        lines = await asyncio.to_thread(_run, kube.fetch_backlog_ns, detached, namespace, tail,
+                                        _pods_subset(pods))
     else:
         lines = await asyncio.to_thread(_run, kube.fetch_backlog, detached, namespace, pod, container, tail)
     return {"lines": lines}
@@ -242,10 +252,11 @@ async def pod_log_snapshot(cluster_id: str, namespace: str, pod: str,
 
 @router.websocket("/kube-clusters/{cluster_id}/namespaces/{namespace}/pods/{pod}/logs/ws")
 async def pod_log_stream(websocket: WebSocket, cluster_id: str, namespace: str, pod: str,
-                         token: str, container: str | None = None):
+                         token: str, container: str | None = None, pods: str | None = None):
     """Backlog then live follow, over the same socket shape the AWS and agent
     log viewers use, so the browser side is the same component."""
     await websocket.accept()
+    subset = _pods_subset(pods)
 
     db = SessionLocal()
     try:
@@ -276,7 +287,7 @@ async def pod_log_stream(websocket: WebSocket, cluster_id: str, namespace: str, 
     def worker() -> None:
         try:
             if all_pods:
-                for line in kube.fetch_backlog_ns(detached, namespace, limit=BACKLOG_LINES):
+                for line in kube.fetch_backlog_ns(detached, namespace, limit=BACKLOG_LINES, only=subset):
                     emit(line)
             else:
                 for line in kube.fetch_backlog(detached, namespace, pod, container, limit=BACKLOG_LINES):
@@ -285,7 +296,7 @@ async def pod_log_stream(websocket: WebSocket, cluster_id: str, namespace: str, 
             emit(f"[InfraWatch] {e}")
             return
         if all_pods:
-            kube.tail_ns(detached, namespace, stop, emit)
+            kube.tail_ns(detached, namespace, stop, emit, only=subset)
         else:
             kube.tail(detached, namespace, pod, container, stop, emit)
 

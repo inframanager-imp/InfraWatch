@@ -1976,7 +1976,7 @@
       <button class="active" id="navOverview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg> Overview</button>
       <button id="navVms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg> VMs <span class="nav-count" id="navVmCount"></span></button>
       <button id="navAwsLogs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10a5 5 0 0 0-9.6-1.6A4 4 0 1 0 7 18h10.5a4.5 4.5 0 0 0 .5-8Z"/><path d="M9 14h6"/></svg> AWS logs</button>
-      <button id="navK8sLogs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="12,2.5 19.43,6.08 21.26,14.11 16.12,20.56 7.88,20.56 2.74,14.11 4.57,6.08"/><circle cx="12" cy="12" r="2.3"/><path d="M12 12V6M12 12L16.69 8.26M12 12L17.85 13.34M12 12L14.6 17.41M12 12L9.4 17.41M12 12L6.15 13.34M12 12L7.31 8.26"/></svg> Kubernetes logs</button>
+      <button id="navK8sLogs"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1.5 20.21,5.45 22.24,14.34 16.56,21.46 7.44,21.46 1.76,14.34 3.79,5.45" fill="#326ce5"/><g fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12,6 16.69,8.26 17.85,13.34 14.6,17.41 9.4,17.41 6.15,13.34 7.31,8.26"/><path d="M12 12V6M12 12L16.69 8.26M12 12L17.85 13.34M12 12L14.6 17.41M12 12L9.4 17.41M12 12L6.15 13.34M12 12L7.31 8.26"/></g><circle cx="12" cy="12" r="1.7" fill="#fff"/></svg> Kubernetes logs</button>
       <button id="navS3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg> S3 <span class="nav-count" id="navS3Count"></span></button>
       <button id="navUrls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg> URLs <span class="nav-count" id="navUrlCount"></span></button>
       <button id="navAlerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v4M12 16h.01"/></svg> Alerts <span class="nav-count" id="navAlertCount"></span></button>
@@ -4517,7 +4517,21 @@ function applyLogTheme(id, persist) {
 
 function initLogTheme() {
   let id = LOG_THEME_DEFAULT;
-  try { const v = localStorage.getItem(LOG_THEME_KEY); if (v && isLogTheme(v)) id = v; } catch (e) { /* blocked */ }
+  try {
+    let v = localStorage.getItem(LOG_THEME_KEY);
+    // One-time migration to the new bold Midnight default: anyone still sitting
+    // on the old 'solarized-light' default (or on a now-removed theme, or with
+    // no saved choice) is moved to Midnight once and it persists. A deliberate
+    // pick of GitHub Dark / Monokai is kept; after this they can re-pick freely.
+    if (localStorage.getItem('iw-log-theme-mv2') !== '1') {
+      if (!v || v === 'solarized-light' || !isLogTheme(v)) {
+        v = LOG_THEME_DEFAULT;
+        localStorage.setItem(LOG_THEME_KEY, v);
+      }
+      localStorage.setItem('iw-log-theme-mv2', '1');
+    }
+    if (v && isLogTheme(v)) id = v;
+  } catch (e) { /* blocked */ }
   document.querySelectorAll('.log-theme-select').forEach(s => {
     s.addEventListener('change', e => applyLogTheme(e.target.value, true));
   });

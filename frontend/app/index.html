@@ -530,13 +530,13 @@
     backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
     box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.05);
     animation:bootEnter .8s cubic-bezier(.2,.8,.2,1); }
-  .boot-stage{ position:relative; height:200px; max-width:520px; margin:0 auto; }
-  .boot-sources{ position:absolute; left:0; top:0; bottom:0; display:flex; flex-direction:column; justify-content:center; gap:56px; }
+  .boot-stage{ position:relative; height:300px; max-width:520px; margin:0 auto; }
+  .boot-sources{ position:absolute; left:0; top:0; bottom:0; display:flex; flex-direction:column; justify-content:space-between; }
   .boot-src{ display:flex; flex-direction:column; align-items:center; gap:7px; }
-  .boot-src-icon{ width:62px; height:62px; border-radius:16px; display:flex; align-items:center; justify-content:center;
+  .boot-src-icon{ width:56px; height:56px; border-radius:15px; display:flex; align-items:center; justify-content:center;
     background:#111c38; border:1px solid #243457; color:#93c5fd; transition:box-shadow .25s,border-color .25s; }
   .boot-src-icon.ping{ border-color:#3b82f6; box-shadow:0 0 22px rgba(59,130,246,.6); }
-  .boot-src-icon svg{ width:30px; height:30px; }
+  .boot-src-icon svg{ width:27px; height:27px; }
   .boot-src-name{ font-family:var(--mono); font-size:12px; color:#94a3b8; letter-spacing:1px; }
   .boot-target{ position:absolute; right:14px; top:50%; width:116px; height:116px; transform:translateY(-50%); }
   .boot-ring{ position:absolute; inset:-14px; border-radius:32px; border:3px solid transparent;
@@ -1420,15 +1420,26 @@
   .k8s-head{ align-items:center; flex-wrap:wrap; gap:10px; }
   .k8s-head h1{ margin-right:2px; }
   .k8s-head-spacer{ flex:1 1 20px; }
-  .k8s-head .btn{ min-height:36px; display:inline-flex; align-items:center; }
-  .k8s-pickers{ display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; }
-  .k8s-pick{ display:flex; flex-direction:column; gap:3px; }
-  .k8s-pick > span{ font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.06em;
-    color:var(--muted); padding-left:2px; }
-  .k8s-pick .log-select{ min-width:150px; max-width:240px; min-height:36px;
-    background:linear-gradient(180deg, var(--surface), var(--raised)); box-shadow:0 1px 1.5px rgba(0,0,0,.05); }
-  .k8s-pick .log-select:disabled{ opacity:.5; cursor:not-allowed; }
-  @media (max-width:640px){ .k8s-pick, .k8s-pick .log-select{ min-width:0; width:100%; max-width:none; } }
+  .k8s-head .btn{ min-height:38px; display:inline-flex; align-items:center; }
+  .k8s-pickers{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  /* Each picker is a bordered box: a tiny label on top, a borderless control below --
+     the same polished shape as the AWS log pickers, so the two views read as one system. */
+  .k8s-pick{ display:flex; flex-direction:column; justify-content:center; gap:1px;
+    min-width:162px; max-width:240px; min-height:38px; padding:4px 12px;
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--r-md);
+    box-shadow:0 1px 1.5px rgba(0,0,0,.04); transition:border-color .12s ease, box-shadow .12s ease; }
+  .k8s-pick:hover{ border-color:var(--accent); }
+  .k8s-pick:focus-within{ border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .k8s-pick:has(.log-select:disabled){ opacity:.55; }
+  .k8s-pick:has(.log-select:disabled):hover{ border-color:var(--border); box-shadow:0 1px 1.5px rgba(0,0,0,.04); }
+  .k8s-pick > span{ font-size:9.5px; font-weight:600; text-transform:uppercase; letter-spacing:.07em;
+    color:var(--muted); line-height:1.3; }
+  .k8s-pick .log-select{ width:100%; min-width:0; max-width:none; min-height:0; height:20px;
+    border:0; background:transparent; box-shadow:none; padding:0;
+    font-family:inherit; font-size:13px; font-weight:600; color:var(--text); cursor:pointer; }
+  .k8s-pick .log-select:disabled{ opacity:1; cursor:not-allowed; }
+  .k8s-pick .k8s-multi{ width:100%; }
+  @media (max-width:640px){ .k8s-pick{ min-width:0; width:100%; max-width:none; } }
   /* Pod multi-select: a button that opens a checkbox list. None ticked = all. */
   .k8s-multi{ position:relative; }
   .k8s-multi-btn{ display:inline-flex; align-items:center; justify-content:space-between; gap:8px;

@@ -2519,11 +2519,19 @@
       <div id="k8sClusterForm" class="mon-form" style="display:none">
         <div class="mon-grid">
           <div class="field">
+            <label for="k8sCloud">Cloud</label>
+            <select id="k8sCloud" class="input">
+              <option value="azure">Azure (AKS)</option>
+              <option value="aws">AWS (EKS)</option>
+            </select>
+            <div class="help" id="k8sCloudHelp">Azure Kubernetes Service.</div>
+          </div>
+          <div class="field">
             <label for="k8sName">Cluster name</label>
             <input id="k8sName" class="input" placeholder="aks-prod" />
             <div class="help">Shown in the list. Any label you recognise.</div>
           </div>
-          <div class="field span2">
+          <div class="field span2" id="k8sAuthModeField">
             <label for="k8sAuthMode">Auth method</label>
             <select id="k8sAuthMode" class="input">
               <option value="token">Service account token (no Azure AD)</option>
@@ -2534,7 +2542,7 @@
           <div class="field span3">
             <label for="k8sApiServer">API server URL</label>
             <input id="k8sApiServer" class="input mono" placeholder="https://aks-prod-dns-xxxx.hcp.eastus.azmk8s.io:443" />
-            <div class="help">From <span class="mono">az aks show</span> &mdash; the cluster's <span class="mono">fqdn</span>, with <span class="mono">https://</span> in front and <span class="mono">:443</span> on the end.</div>
+            <div class="help" id="k8sApiServerHelp">From <span class="mono">az aks show</span> &mdash; the cluster's <span class="mono">fqdn</span>, with <span class="mono">https://</span> in front and <span class="mono">:443</span> on the end.</div>
           </div>
           <div class="field span3">
             <label for="k8sCaCert">Cluster CA certificate (PEM)</label>
@@ -2562,6 +2570,20 @@
             <label for="k8sCredRef">Credential ref</label>
             <input id="k8sCredRef" class="input mono" placeholder="optional" />
             <div class="help">Names a distinct service principal via suffixed env vars (e.g. <span class="mono">PROD</span> &rarr; <span class="mono">AZURE_CLIENT_ID_PROD</span>). Leave blank for the default.</div>
+          </div>
+          <div class="field k8s-aws-field" style="display:none">
+            <label for="k8sRegion">AWS region</label>
+            <input id="k8sRegion" class="input mono" placeholder="us-east-1" />
+            <div class="help">Optional label &mdash; e.g. from <span class="mono">aws eks describe-cluster</span>.</div>
+          </div>
+          <div class="field k8s-aws-field" style="display:none">
+            <label for="k8sEks">EKS cluster name</label>
+            <input id="k8sEks" class="input mono" placeholder="eks-prod" />
+            <div class="help">Optional label. The connection uses the API server URL above.</div>
+          </div>
+          <div class="field k8s-aws-field" style="display:none">
+            <label for="k8sAwsAcct">AWS account ID</label>
+            <input id="k8sAwsAcct" class="input mono" placeholder="optional" />
           </div>
         </div>
         <div class="form-actions">
@@ -7610,8 +7632,39 @@ function k8sApplyAuthMode() {
   });
 }
 
+function k8sApplyCloud() {
+  const aws = $('#k8sCloud').value === 'aws';
+  // EKS is read with a ServiceAccount token (IAM token-minting isn't built), so
+  // force token auth and hide the Azure-only auth picker for AWS.
+  if (aws) $('#k8sAuthMode').value = 'token';
+  $('#k8sAuthModeField').style.display = aws ? 'none' : '';
+  document.querySelectorAll('#k8sClusterForm .k8s-aws-field').forEach(el => {
+    el.style.display = aws ? '' : 'none';
+  });
+  $('#k8sCloudHelp').textContent = aws
+    ? 'Amazon Elastic Kubernetes Service (ServiceAccount token).'
+    : 'Azure Kubernetes Service.';
+  $('#k8sName').placeholder = aws ? 'eks-prod' : 'aks-prod';
+  $('#k8sApiServer').placeholder = aws
+    ? 'https://XXXXXXXXXXXX.gr7.us-east-1.eks.amazonaws.com'
+    : 'https://aks-prod-dns-xxxx.hcp.eastus.azmk8s.io:443';
+  $('#k8sApiServerHelp').innerHTML = aws
+    ? 'From <span class="mono">aws eks describe-cluster --query cluster.endpoint</span>.'
+    : 'From <span class="mono">az aks show</span> \u2014 the cluster\u2019s <span class="mono">fqdn</span>, with <span class="mono">https://</span> and <span class="mono">:443</span>.';
+  if (!k8sEditingId) {
+    $('#k8sFormHint').textContent = aws
+      ? 'The read-only ServiceAccount needs get/list on pods, pods/log and namespaces across the cluster.'
+      : 'For token auth, the ServiceAccount needs read on pods, pods/log and namespaces. For Azure AD, the backend service principal needs AKS RBAC Reader on the cluster.';
+  }
+  k8sApplyAuthMode();
+}
+
 function openK8sForm(cluster) {
   k8sEditingId = cluster ? cluster.id : null;
+  $('#k8sCloud').value = cluster ? (cluster.cloud || 'azure') : 'azure';
+  $('#k8sRegion').value = cluster ? (cluster.region || '') : '';
+  $('#k8sEks').value = cluster ? (cluster.eks_cluster_name || '') : '';
+  $('#k8sAwsAcct').value = cluster ? (cluster.aws_account_id || '') : '';
   $('#k8sName').value = cluster ? cluster.name : '';
   // Default new clusters to token auth (what plain AKS clusters need); keep an
   // existing cluster's mode (null means the old azure default, aad).
@@ -7631,12 +7684,13 @@ function openK8sForm(cluster) {
   $('#k8sFormHint').textContent = cluster
     ? 'Saving re-checks the connection and drops any cached client for it.'
     : 'For token auth, the ServiceAccount needs read on pods, pods/log and namespaces. For Azure AD, the backend service principal needs AKS RBAC Reader on the cluster.';
-  k8sApplyAuthMode();
+  k8sApplyCloud();
   $('#k8sClusterForm').style.display = 'block';
   k8sNote(null, '');
   $('#k8sName').focus();
 }
 $('#k8sAuthMode').addEventListener('change', k8sApplyAuthMode);
+$('#k8sCloud').addEventListener('change', k8sApplyCloud);
 
 $('#k8sAddBtn').addEventListener('click', () => openK8sForm(null));
 $('#k8sEditBtn').addEventListener('click', () => {
@@ -7646,19 +7700,22 @@ $('#k8sEditBtn').addEventListener('click', () => {
 $('#k8sCancelBtn').addEventListener('click', () => { $('#k8sClusterForm').style.display = 'none'; });
 
 $('#k8sSaveBtn').addEventListener('click', async () => {
-  const mode = $('#k8sAuthMode').value;
+  const cloud = $('#k8sCloud').value;
+  const mode = cloud === 'aws' ? 'token' : $('#k8sAuthMode').value;
   const body = {
     name: $('#k8sName').value.trim(),
-    cloud: 'azure',
+    cloud: cloud,
     auth_mode: mode,
     api_server: $('#k8sApiServer').value.trim(),
     ca_cert: $('#k8sCaCert').value.trim() || null,
-    region: null,
+    region: cloud === 'aws' ? ($('#k8sRegion').value.trim() || null) : null,
     sa_token: (mode === 'token' ? $('#k8sSaToken').value.trim() : '') || null,
-    azure_subscription_id: $('#k8sSub').value.trim() || null,
-    azure_resource_group: $('#k8sRg').value.trim() || null,
-    aks_cluster_name: $('#k8sAks').value.trim() || null,
-    azure_credential_ref: $('#k8sCredRef').value.trim() || null,
+    aws_account_id: cloud === 'aws' ? ($('#k8sAwsAcct').value.trim() || null) : null,
+    eks_cluster_name: cloud === 'aws' ? ($('#k8sEks').value.trim() || null) : null,
+    azure_subscription_id: cloud === 'aws' ? null : ($('#k8sSub').value.trim() || null),
+    azure_resource_group: cloud === 'aws' ? null : ($('#k8sRg').value.trim() || null),
+    aks_cluster_name: cloud === 'aws' ? null : ($('#k8sAks').value.trim() || null),
+    azure_credential_ref: cloud === 'aws' ? null : ($('#k8sCredRef').value.trim() || null),
     enabled: true,
   };
   try {

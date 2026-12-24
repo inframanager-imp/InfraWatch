@@ -398,6 +398,48 @@ class SmtpTestResult(BaseModel):
     recipient: str
 
 
+# ---- AI log-diagnosis assistant ----
+
+class AiConfigOut(BaseModel):
+    provider: str                 # "claude" | "gemini"
+    model_claude: str
+    model_gemini: str
+    claude_key_set: bool          # key values themselves are never returned
+    gemini_key_set: bool
+
+
+class AiConfigIn(BaseModel):
+    provider: str = "claude"
+    model_claude: str = ""
+    model_gemini: str = ""
+    claude_key: Optional[str] = None   # omitted/blank keeps the stored key
+    gemini_key: Optional[str] = None
+
+
+class AiStatusOut(BaseModel):
+    enabled: bool                 # a key exists for the active provider
+    provider: str
+
+
+class DiagnoseRequest(BaseModel):
+    source: str = "logs"          # "vm" | "aws" | "k8s"
+    context: dict = {}            # {cluster, namespace, pod} / {account, logGroup} / {vm}
+    lines: list[str] = []
+
+
+class DiagnosisOut(BaseModel):
+    summary: str
+    root_cause: str
+    severity: str                 # info | warning | critical | unknown
+    suggested_fix: list[str] = []
+    confidence: str               # low | medium | high
+    evidence_lines: list[int] = []
+    provider: str
+    model: str
+    stub: bool = False            # True while the model call is not yet wired
+    note: Optional[str] = None
+
+
 class AlertGroupOut(BaseModel):
     id: str
     name: str

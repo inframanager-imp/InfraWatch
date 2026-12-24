@@ -20,6 +20,17 @@ class Settings(BaseSettings):
     smtp_from: str = ""
     frontend_url: str = ""  # used to build a link back into the app in alert emails
 
+    # AI log-diagnosis assistant — entirely optional, same "degrades
+    # gracefully" pattern as SMTP above. With no key set for the active
+    # provider the Diagnose button stays hidden. Keys entered in the UI are
+    # stored encrypted in app_settings (see ai_store.py) and win over these
+    # env values; these remain as a deploy-time fallback.
+    ai_provider: str = "claude"        # "claude" | "gemini"
+    anthropic_api_key: str = ""
+    gemini_api_key: str = ""
+    ai_model_claude: str = "claude-opus-5-5"
+    ai_model_gemini: str = "gemini-2.5-pro"
+
     class Config:
         env_file = ".env"
 

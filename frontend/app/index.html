@@ -1734,6 +1734,64 @@
   .checkbox-row input{ flex:none; margin-top:3px; accent-color:var(--accent); }
   .checkbox-row > span{ flex:1; min-width:0; overflow-wrap:anywhere; }
   .vm-access-list{ max-height:180px; overflow-y:auto; border:1px solid var(--border); border-radius:var(--r-md); padding:6px 10px; }
+
+  /* ================= AI log-diagnosis assistant ================= */
+  /* The Diagnose button sits in each log toolbar next to Export. */
+  .ai-diagnose-btn{ display:inline-flex; align-items:center; gap:6px; }
+  .ai-diagnose-btn svg{ width:15px; height:15px; }
+  .ai-diagnose-btn.busy{ opacity:.65; pointer-events:none; }
+
+  /* Settings panel: per-provider key blocks. */
+  .ai-key-state{ font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em;
+    padding:1px 7px; border-radius:999px; margin-left:6px; vertical-align:middle; }
+  .ai-key-state.set{ color:var(--ok-ink, #15803d); background:color-mix(in oklab, #22c55e 16%, var(--surface)); }
+  .ai-key-state.unset{ color:var(--muted); background:var(--raised); }
+  .ai-forget{ color:var(--danger-ink, #dc2626); text-decoration:none; }
+  .ai-forget:hover{ text-decoration:underline; }
+  .ai-prov{ border:1px solid var(--border); border-radius:var(--r-md); padding:12px 14px 2px; margin:10px 0;
+    background:var(--raised); }
+  .ai-prov.active-prov{ border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .ai-prov-tag{ display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em;
+    color:var(--accent-ink); margin-bottom:4px; }
+
+  /* Right-side result drawer, reused by all three log viewers. */
+  .ai-drawer-backdrop{ position:fixed; inset:0; background:rgba(0,0,0,.34); z-index:120; }
+  .ai-drawer-backdrop[hidden]{ display:none; }
+  .ai-drawer{ position:fixed; top:0; right:0; height:100vh; width:min(460px,94vw); z-index:121;
+    background:var(--surface); border-left:1px solid var(--border); box-shadow:-18px 0 48px rgba(0,0,0,.22);
+    display:flex; flex-direction:column; animation:aiDrawerIn .18s ease; }
+  .ai-drawer[hidden]{ display:none; }
+  @keyframes aiDrawerIn{ from{ transform:translateX(26px); opacity:.4; } to{ transform:none; opacity:1; } }
+  .ai-drawer-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px;
+    padding:16px 18px; border-bottom:1px solid var(--divider); }
+  .ai-drawer-title{ display:flex; align-items:center; gap:8px; font-size:15px; font-weight:700; }
+  .ai-drawer-title svg{ width:17px; height:17px; color:var(--accent); }
+  .ai-drawer-sub{ font-size:12px; color:var(--muted); margin-top:3px; overflow-wrap:anywhere; }
+  .ai-drawer-body{ padding:16px 18px; overflow-y:auto; flex:1; }
+  .ai-loading{ display:flex; align-items:center; gap:10px; color:var(--muted); font-size:13px; padding:10px 0; }
+  .ai-spin{ width:16px; height:16px; border:2px solid var(--border); border-top-color:var(--accent);
+    border-radius:50%; animation:aiSpin .7s linear infinite; flex:none; }
+  @keyframes aiSpin{ to{ transform:rotate(360deg); } }
+  .ai-sevrow{ display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .ai-chip{ font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.05em;
+    padding:3px 10px; border-radius:999px; }
+  .ai-chip.critical{ color:#fff; background:#dc2626; }
+  .ai-chip.warning{ color:#78350f; background:#fbbf24; }
+  .ai-chip.info{ color:#fff; background:var(--accent); }
+  .ai-chip.unknown{ color:var(--muted); background:var(--raised); border:1px solid var(--border); }
+  .ai-conf{ font-size:11.5px; color:var(--muted); }
+  .ai-conf b{ color:var(--text); text-transform:capitalize; }
+  .ai-sec{ margin:0 0 16px; }
+  .ai-sec h4{ font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.06em;
+    color:var(--muted); margin:0 0 5px; }
+  .ai-sec p{ margin:0; font-size:13.5px; line-height:1.55; }
+  .ai-fixlist{ margin:0; padding-left:18px; }
+  .ai-fixlist li{ font-size:13.5px; line-height:1.55; margin-bottom:6px; }
+  .ai-stub-note{ margin-top:4px; padding:10px 12px; border:1px dashed var(--border); border-radius:var(--r-md);
+    font-size:12px; color:var(--muted); background:var(--raised); }
+  .ai-scrub-note{ display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--muted); margin-top:14px; }
+  .ai-scrub-note svg{ width:13px; height:13px; flex:none; color:#22c55e; }
+  @media (max-width:560px){ .ai-drawer{ width:100vw; } }
 </style>
 </head>
 
@@ -2223,6 +2281,7 @@
                   <label class="autoscroll-label"><input type="checkbox" id="liveLogsAutoscroll" checked /> Auto-scroll</label>
                   <button class="btn small accent" id="liveLogsReloadBtn" title="Reconnect and replay the recent history again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01"/><path d="M20.5 3.5V9H15"/></svg> Reload</button>
                   <button class="btn small" id="liveLogsClearBtn">Clear</button>
+                  <button class="btn small ai-diagnose-btn" id="liveLogsDiagnoseBtn" style="display:none" data-ai-source="vm" title="Analyze the visible logs for likely errors and fixes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M5 15l.6 1.6L7.2 17.2l-1.6.6L5 19.4l-.6-1.6L2.8 17.2l1.6-.6L5 15z"/></svg> Diagnose</button>
                   <button class="btn small" id="liveLogsExportBtn" title="Download a date range straight from the VM"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg> Export</button>
                   <button class="btn small fs-attn" id="liveLogsExpandBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M21 16v5h-5"/><path d="M3 16v5h5"/></svg> Full screen</button>
                   <span class="log-status" id="liveLogsUpdated"></span>
@@ -2369,6 +2428,7 @@
                   <option value="monokai">Monokai</option>
                 </select>
                 <label class="autoscroll-label" title="Auto-scroll to newest lines"><input type="checkbox" id="awsAutoscroll" checked /><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></label>
+                <button class="btn small ai-diagnose-btn" id="awsDiagnoseBtn" style="display:none" data-ai-source="aws" title="Analyze the visible logs for likely errors and fixes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M5 15l.6 1.6L7.2 17.2l-1.6.6L5 19.4l-.6-1.6L2.8 17.2l1.6-.6L5 15z"/></svg> Diagnose</button>
                 <button class="btn small" id="awsExportBtn" title="Download a date range from CloudWatch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg> Export</button>
                 <button class="btn small fs-attn" id="awsExpandBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M21 16v5h-5"/><path d="M3 16v5h5"/></svg> Full screen</button>
               </div>
@@ -2541,6 +2601,7 @@
                 <option value="monokai">Monokai</option>
               </select>
               <label class="autoscroll-label" title="Auto-scroll to newest lines"><input type="checkbox" id="k8sAutoscroll" checked /><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg></label>
+              <button class="btn small ai-diagnose-btn" id="k8sDiagnoseBtn" style="display:none" data-ai-source="k8s" title="Analyze the visible logs for likely errors and fixes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M5 15l.6 1.6L7.2 17.2l-1.6.6L5 19.4l-.6-1.6L2.8 17.2l1.6-.6L5 15z"/></svg> Diagnose</button>
               <button class="btn small" id="k8sExportBtn" title="Download the buffered log lines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M7.5 10l4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg> Export</button>
               <button class="btn small fs-attn" id="k8sExpandBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M21 16v5h-5"/><path d="M3 16v5h5"/></svg> Full screen</button>
             </div>
@@ -2596,7 +2657,7 @@
       <div class="page-head">
         <div>
           <h1>Settings</h1>
-          <div class="page-sub">Email delivery for alert notifications</div>
+          <div class="page-sub">Email, AI assistant, and alert groups</div>
         </div>
       </div>
       <section class="panel" style="max-width:660px">
@@ -2648,6 +2709,63 @@
                 <div class="help">Uses the saved settings. Leave blank to send it to your own address.</div>
               </div>
               <button type="button" class="btn" id="smtpTestBtn">Send test email</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="panel" style="max-width:660px;margin-top:16px">
+        <div class="panel-head"><h2>AI Assistant</h2><span class="count" id="aiState">—</span></div>
+        <div class="settings-body">
+          <p class="help" style="margin:0 0 14px">
+            Adds a <b>Diagnose</b> button to the log viewers. It reads the lines on screen,
+            strips out any secrets, and asks the chosen model for the likely cause and a fix.
+            Keys are stored encrypted and never shown again — leave a key blank to keep the stored one.
+          </p>
+          <div class="error-box" id="aiError" role="alert"></div>
+          <div class="ok-box" id="aiOk" role="status"></div>
+          <form id="aiForm">
+            <div class="field">
+              <label for="aiProvider">Active provider</label>
+              <select id="aiProvider" class="input">
+                <option value="claude">Claude (Anthropic)</option>
+                <option value="gemini">Gemini (Google)</option>
+              </select>
+              <div class="help">The Diagnose button uses this provider. You can store keys for both.</div>
+            </div>
+
+            <div class="ai-prov" data-prov="claude">
+              <span class="ai-prov-tag">Claude · Anthropic</span>
+              <div class="modal-grid2">
+                <div class="field">
+                  <label for="aiModelClaude">Model</label>
+                  <input id="aiModelClaude" class="mono" autocomplete="off" placeholder="claude-opus-5-5" />
+                </div>
+                <div class="field">
+                  <label for="aiKeyClaude">API key <span class="ai-key-state unset" id="aiKeyClaudeState">not set</span></label>
+                  <input id="aiKeyClaude" type="password" autocomplete="new-password" placeholder="sk-ant-…" />
+                  <div class="help">From console.anthropic.com. <a href="#" id="aiForgetClaude" class="ai-forget" style="display:none">Forget stored key</a></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="ai-prov" data-prov="gemini">
+              <span class="ai-prov-tag">Gemini · Google</span>
+              <div class="modal-grid2">
+                <div class="field">
+                  <label for="aiModelGemini">Model</label>
+                  <input id="aiModelGemini" class="mono" autocomplete="off" placeholder="gemini-2.5-pro" />
+                </div>
+                <div class="field">
+                  <label for="aiKeyGemini">API key <span class="ai-key-state unset" id="aiKeyGeminiState">not set</span></label>
+                  <input id="aiKeyGemini" type="password" autocomplete="new-password" placeholder="AIza…" />
+                  <div class="help">From aistudio.google.com. <a href="#" id="aiForgetGemini" class="ai-forget" style="display:none">Forget stored key</a></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn primary" id="aiSaveBtn">Save settings</button>
             </div>
           </form>
         </div>
@@ -2837,6 +2955,21 @@
     </div>
   </div>
 </div>
+
+<div class="ai-drawer-backdrop" id="aiDiagBackdrop" hidden></div>
+<aside class="ai-drawer" id="aiDiagDrawer" hidden role="dialog" aria-modal="true" aria-labelledby="aiDrawerTitleText">
+  <div class="ai-drawer-head">
+    <div>
+      <div class="ai-drawer-title" id="aiDrawerTitleText">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/></svg>
+        AI Diagnosis
+      </div>
+      <div class="ai-drawer-sub" id="aiDrawerSub">—</div>
+    </div>
+    <button class="btn icon-only" id="aiDrawerClose" aria-label="Close">&#10005;</button>
+  </div>
+  <div class="ai-drawer-body" id="aiDrawerBody"></div>
+</aside>
 
 <div class="modal-overlay" id="logExportOverlay" style="display:none">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="logExportTitle">
@@ -5382,7 +5515,8 @@ function showView(name) {
   });
   if (name !== 'vms') stopLiveLogsPolling();
   if (name === 'alerts') renderFleetAlerts();
-  if (name === 'settings') { loadSmtpSettings(); loadAlertGroups(); renderEnvironments(); }
+  if (name === 'settings') { loadSmtpSettings(); loadAiSettings(); loadAlertGroups(); renderEnvironments(); }
+  if (['vms', 'awsLogs', 'k8sLogs'].includes(name)) aiRefreshStatus();
   if (name === 'urls') loadAllUrlMonitors();
   if (name === 'awsLogs') loadAwsAccounts();
   if (name === 'k8sLogs') loadK8sClusters();
@@ -7295,6 +7429,168 @@ function exportVisibleK8sLogs() {
   downloadBlob(new Blob([lines.join('\n')], { type: 'text/plain' }), `${safe}-${Date.now()}.log`);
 }
 $('#k8sExportBtn').addEventListener('click', exportVisibleK8sLogs);
+
+/* ===================== AI log-diagnosis assistant ===================== */
+let aiEnabled = false;
+
+async function aiRefreshStatus() {
+  try {
+    const st = await api('/ai/status');
+    aiEnabled = !!st.enabled;
+  } catch (_) { aiEnabled = false; }
+  // The button is always shown so the feature is discoverable; when no key is
+  // configured, clicking it explains setup instead of erroring.
+  document.querySelectorAll('.ai-diagnose-btn').forEach(b => { b.style.display = 'inline-flex'; });
+}
+
+// Where each log viewer keeps its lines, plus a human sub-title and the context
+// passed to the backend. Mirrors the three exportVisible* scrapers.
+function aiSourceContext(source) {
+  if (source === 'k8s') {
+    const cl = (k8sClusters || []).find(c => c.id === k8sSelCluster);
+    return {
+      sel: '#k8sLogContent',
+      sub: [cl && cl.name, k8sSelNs, (k8sSelPod === K8S_ALL_PODS ? 'all pods' : k8sSelPod)].filter(Boolean).join(' · ') || 'Kubernetes logs',
+      context: { cluster: cl && cl.name, namespace: k8sSelNs, pod: (k8sSelPod === K8S_ALL_PODS ? 'all' : k8sSelPod), container: k8sSelContainer },
+    };
+  }
+  if (source === 'aws') {
+    return {
+      sel: '#awsLogContent',
+      sub: awsSelectedGroup || 'AWS CloudWatch logs',
+      context: { account: awsSelectedAccount, log_group: awsSelectedGroup },
+    };
+  }
+  const label = ($('#liveLogsSelect') && $('#liveLogsSelect').value.split('::')[1]) || '';
+  return { sel: '#liveLogsContent', sub: label || 'VM logs', context: { vm: selectedVmId, log: label } };
+}
+
+function aiCloseDrawer() { $('#aiDiagDrawer').hidden = true; $('#aiDiagBackdrop').hidden = true; }
+function aiOpenDrawer(sub) {
+  $('#aiDrawerSub').textContent = sub;
+  $('#aiDiagBackdrop').hidden = false;
+  $('#aiDiagDrawer').hidden = false;
+}
+
+function aiRenderResult(d) {
+  const sev = ['info', 'warning', 'critical', 'unknown'].includes(d.severity) ? d.severity : 'unknown';
+  const fixes = (d.suggested_fix || []).map(f => `<li>${escapeHtml(f)}</li>`).join('') || '<li>No specific fix suggested.</li>';
+  const stub = d.stub
+    ? `<div class="ai-stub-note">Preview only — the model isn't wired up yet. Add an API key in Settings → AI Assistant to enable live diagnosis.</div>`
+    : '';
+  $('#aiDrawerBody').innerHTML = `
+    <div class="ai-sevrow">
+      <span class="ai-chip ${sev}">${escapeHtml(sev)}</span>
+      <span class="ai-conf">Confidence: <b>${escapeHtml(d.confidence || 'low')}</b></span>
+    </div>
+    <div class="ai-sec"><h4>Summary</h4><p>${escapeHtml(d.summary)}</p></div>
+    <div class="ai-sec"><h4>Likely cause</h4><p>${escapeHtml(d.root_cause)}</p></div>
+    <div class="ai-sec"><h4>Suggested fix</h4><ul class="ai-fixlist">${fixes}</ul></div>
+    ${stub}
+    <div class="ai-scrub-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg> ${escapeHtml(d.model || d.provider || '')} · secrets removed before sending</div>
+  `;
+}
+
+async function runDiagnosis(source) {
+  const info = aiSourceContext(source);
+  const lines = [...document.querySelectorAll(info.sel + ' .log-line')]
+    .map(el => el.textContent.trim()).filter(Boolean);
+  aiOpenDrawer(info.sub);
+  if (!aiEnabled) {
+    $('#aiDrawerBody').innerHTML = `<div class="ai-stub-note">AI diagnosis isn't set up yet. Add a Claude or Gemini API key in <b>Settings → AI Assistant</b>, then click Diagnose again.</div>`;
+    return;
+  }
+  if (!lines.length) {
+    $('#aiDrawerBody').innerHTML = `<div class="ai-stub-note">No log lines on screen yet. Stream some logs, then click Diagnose.</div>`;
+    return;
+  }
+  $('#aiDrawerBody').innerHTML = `<div class="ai-loading"><span class="ai-spin"></span> Analyzing ${lines.length} lines…</div>`;
+  try {
+    const d = await api('/ai/diagnose', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source, context: info.context, lines }),
+    });
+    aiRenderResult(d);
+  } catch (err) {
+    $('#aiDrawerBody').innerHTML = `<div class="error-box show">${escapeHtml(err.message)}</div>`;
+  }
+}
+
+document.querySelectorAll('.ai-diagnose-btn').forEach(btn => {
+  btn.addEventListener('click', () => runDiagnosis(btn.dataset.aiSource));
+});
+$('#aiDrawerClose').addEventListener('click', aiCloseDrawer);
+$('#aiDiagBackdrop').addEventListener('click', aiCloseDrawer);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#aiDiagDrawer').hidden) aiCloseDrawer(); });
+
+/* ---- Settings: AI Assistant form ---- */
+function aiNote(kind, text) {
+  const err = $('#aiError'), ok = $('#aiOk');
+  err.classList.remove('show'); ok.classList.remove('show');
+  if (!text) return;
+  const box = kind === 'ok' ? ok : err;
+  box.textContent = text; box.classList.add('show');
+}
+function aiSetKeyState(provider, isSet) {
+  const el = $(provider === 'claude' ? '#aiKeyClaudeState' : '#aiKeyGeminiState');
+  el.textContent = isSet ? 'stored' : 'not set';
+  el.className = 'ai-key-state ' + (isSet ? 'set' : 'unset');
+  $(provider === 'claude' ? '#aiForgetClaude' : '#aiForgetGemini').style.display = isSet ? '' : 'none';
+}
+function aiMarkActiveProv(provider) {
+  document.querySelectorAll('.ai-prov').forEach(p => p.classList.toggle('active-prov', p.dataset.prov === provider));
+}
+
+async function loadAiSettings() {
+  try {
+    const cfg = await api('/ai/config');
+    $('#aiProvider').value = cfg.provider;
+    $('#aiModelClaude').value = cfg.model_claude || '';
+    $('#aiModelGemini').value = cfg.model_gemini || '';
+    $('#aiKeyClaude').value = ''; $('#aiKeyGemini').value = '';
+    aiSetKeyState('claude', cfg.claude_key_set);
+    aiSetKeyState('gemini', cfg.gemini_key_set);
+    aiMarkActiveProv(cfg.provider);
+    const activeSet = cfg.provider === 'claude' ? cfg.claude_key_set : cfg.gemini_key_set;
+    $('#aiState').textContent = activeSet ? 'Configured' : 'Not configured';
+    aiNote(null, '');
+  } catch (err) {
+    aiNote('err', 'Could not load AI settings: ' + err.message);
+  }
+}
+
+$('#aiProvider').addEventListener('change', () => aiMarkActiveProv($('#aiProvider').value));
+
+$('#aiForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('#aiSaveBtn'); btn.disabled = true;
+  try {
+    const body = {
+      provider: $('#aiProvider').value,
+      model_claude: $('#aiModelClaude').value.trim(),
+      model_gemini: $('#aiModelGemini').value.trim(),
+    };
+    const ck = $('#aiKeyClaude').value; if (ck) body.claude_key = ck;
+    const gk = $('#aiKeyGemini').value; if (gk) body.gemini_key = gk;
+    await api('/ai/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    await loadAiSettings();
+    await aiRefreshStatus();
+    aiNote('ok', 'AI settings saved.');
+  } catch (err) {
+    aiNote('err', err.message);
+  } finally { btn.disabled = false; }
+});
+
+async function aiForgetKey(provider) {
+  try {
+    await api('/ai/config/keys/' + provider, { method: 'DELETE' });
+    await loadAiSettings();
+    await aiRefreshStatus();
+    aiNote('ok', 'Stored ' + provider + ' key removed.');
+  } catch (err) { aiNote('err', err.message); }
+}
+$('#aiForgetClaude').addEventListener('click', e => { e.preventDefault(); aiForgetKey('claude'); });
+$('#aiForgetGemini').addEventListener('click', e => { e.preventDefault(); aiForgetKey('gemini'); });
 $('#k8sExpandBtn').addEventListener('click', () =>
   setK8sExpanded(!$('#k8sViewerBody').classList.contains('logs-expanded')));
 document.addEventListener('click', e => {

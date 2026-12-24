@@ -17,7 +17,8 @@ from .rollups import ROLLUP_INTERVAL_SECONDS, build_rollups, prune_rollups
 from .notifications import alert_summary, send_alert_notification
 from .recipients import recipients_for_vm
 from .routers import (
-    agent, alerts as alerts_router, auth, environments, metrics as metrics_router,
+    agent, ai as ai_router, alerts as alerts_router, auth, environments,
+    metrics as metrics_router,
     alert_groups as alert_groups_router, aws_logs as aws_logs_router,
     kube_logs as kube_logs_router,
     s3 as s3_router, search as search_router, settings as settings_router,
@@ -60,6 +61,7 @@ app.include_router(aws_logs_router.router)
 app.include_router(kube_logs_router.router)
 app.include_router(s3_router.router)
 app.include_router(search_router.router)
+app.include_router(ai_router.router)
 
 OFFLINE_SWEEP_INTERVAL_SECONDS = 60
 # A log that rolls over at midnight means the file anyone wants in the

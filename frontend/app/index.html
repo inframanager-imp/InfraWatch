@@ -2539,6 +2539,36 @@
             </select>
             <div class="help">Use a ServiceAccount token for a plain AKS cluster (no Azure AD integration). Azure AD needs an AAD-enabled cluster plus a backend service principal.</div>
           </div>
+          <div class="field span3" id="k8sGenBox" style="grid-column:1/-1;border:1px solid var(--border);border-radius:var(--r-md);padding:12px;background:var(--raised)">
+            <label style="font-weight:600;display:block">Get the token &mdash; run one command in your cloud shell</label>
+            <div class="help" style="margin:4px 0 10px">Type the cluster&rsquo;s real name and its <span class="k8s-gen-azure">resource group</span><span class="k8s-gen-aws" style="display:none">region</span>, click <b>Generate</b>, paste the command into <span class="k8s-gen-azure">Azure Cloud Shell</span><span class="k8s-gen-aws" style="display:none">AWS CloudShell</span>, then copy the three printed values into the fields below.</div>
+            <div class="mon-grid" style="margin-bottom:10px">
+              <div class="field">
+                <label for="k8sGenName">Cluster name (in the cloud)</label>
+                <input id="k8sGenName" class="input mono" placeholder="CA-UAT-AKS-uat" />
+              </div>
+              <div class="field k8s-gen-azure">
+                <label for="k8sGenRg">Resource group</label>
+                <input id="k8sGenRg" class="input mono" placeholder="CA-UAT-AKS-uat-rg" />
+              </div>
+              <div class="field k8s-gen-azure">
+                <label for="k8sGenSub">Subscription ID <span style="color:var(--muted)">(optional)</span></label>
+                <input id="k8sGenSub" class="input mono" placeholder="2188c761-7a2a-442e-..." />
+              </div>
+              <div class="field k8s-gen-aws" style="display:none">
+                <label for="k8sGenRegion">AWS region</label>
+                <input id="k8sGenRegion" class="input mono" placeholder="us-east-1" />
+              </div>
+            </div>
+            <button type="button" class="btn" id="k8sGenBtn">Generate Cloud Shell command</button>
+            <div id="k8sGenResult" style="display:none;margin-top:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                <span class="help">Paste this into your cloud shell &mdash; it prints the API server, CA and token:</span>
+                <button type="button" class="btn" id="k8sGenCopy" style="padding:2px 12px">Copy</button>
+              </div>
+              <pre id="k8sGenOut" class="mono" style="max-height:240px;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:10px;white-space:pre;font-size:12px;margin:0;color:var(--text)"></pre>
+            </div>
+          </div>
           <div class="field span3">
             <label for="k8sApiServer">API server URL</label>
             <input id="k8sApiServer" class="input mono" placeholder="https://aks-prod-dns-xxxx.hcp.eastus.azmk8s.io:443" />
@@ -7641,6 +7671,13 @@ function k8sApplyCloud() {
   document.querySelectorAll('#k8sClusterForm .k8s-aws-field').forEach(el => {
     el.style.display = aws ? '' : 'none';
   });
+  document.querySelectorAll('#k8sClusterForm .k8s-gen-aws').forEach(el => {
+    el.style.display = aws ? '' : 'none';
+  });
+  document.querySelectorAll('#k8sClusterForm .k8s-gen-azure').forEach(el => {
+    el.style.display = aws ? 'none' : '';
+  });
+  $('#k8sGenName').placeholder = aws ? 'eks-prod' : 'CA-UAT-AKS-uat';
   $('#k8sCloudHelp').textContent = aws
     ? 'Amazon Elastic Kubernetes Service (ServiceAccount token).'
     : 'Azure Kubernetes Service.';
@@ -7684,6 +7721,12 @@ function openK8sForm(cluster) {
   $('#k8sFormHint').textContent = cluster
     ? 'Saving re-checks the connection and drops any cached client for it.'
     : 'For token auth, the ServiceAccount needs read on pods, pods/log and namespaces. For Azure AD, the backend service principal needs AKS RBAC Reader on the cluster.';
+  $('#k8sGenName').value = cluster ? (cluster.aks_cluster_name || cluster.eks_cluster_name || cluster.name || '') : '';
+  $('#k8sGenRg').value = cluster ? (cluster.azure_resource_group || '') : '';
+  $('#k8sGenSub').value = cluster ? (cluster.azure_subscription_id || '') : '';
+  $('#k8sGenRegion').value = cluster ? (cluster.region || '') : '';
+  $('#k8sGenOut').textContent = '';
+  $('#k8sGenResult').style.display = 'none';
   k8sApplyCloud();
   $('#k8sClusterForm').style.display = 'block';
   k8sNote(null, '');
@@ -7691,6 +7734,103 @@ function openK8sForm(cluster) {
 }
 $('#k8sAuthMode').addEventListener('change', k8sApplyAuthMode);
 $('#k8sCloud').addEventListener('change', k8sApplyCloud);
+
+/* ---- one-command token helper (Cloud Shell snippet) ---- */
+const K8S_SA_YAML =
+`kubectl apply -f - <<'YAML'
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: infrawatch-logs
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: infrawatch-logs-reader
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "namespaces"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: infrawatch-logs-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: infrawatch-logs-reader
+subjects:
+  - kind: ServiceAccount
+    name: infrawatch-logs
+    namespace: kube-system
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: infrawatch-logs-token
+  namespace: kube-system
+  annotations:
+    kubernetes.io/service-account.name: infrawatch-logs
+type: kubernetes.io/service-account-token
+YAML`;
+
+const K8S_PRINT =
+`sleep 3
+echo
+echo "===== API SERVER URL (paste into InfraWatch) ====="
+kubectl config view --minify --raw -o jsonpath='{.clusters[0].cluster.server}'; echo
+echo
+echo "===== CLUSTER CA CERTIFICATE (paste into InfraWatch) ====="
+kubectl -n kube-system get secret infrawatch-logs-token -o jsonpath='{.data.ca\\.crt}' | base64 -d
+echo
+echo "===== SERVICEACCOUNT TOKEN (paste into InfraWatch) ====="
+kubectl -n kube-system get secret infrawatch-logs-token -o jsonpath='{.data.token}' | base64 -d; echo`;
+
+function k8sBuildCommand() {
+  const aws = $('#k8sCloud').value === 'aws';
+  const name = $('#k8sGenName').value.trim();
+  if (!name) { k8sNote('err', 'Enter the cluster\u2019s real name to generate the command.'); return null; }
+  let head;
+  if (aws) {
+    const region = $('#k8sGenRegion').value.trim();
+    if (!region) { k8sNote('err', 'Enter the AWS region to generate the command.'); return null; }
+    head =
+`# 1. Point kubectl at the EKS cluster
+aws eks update-kubeconfig --region ${region} --name ${name}`;
+  } else {
+    const rg = $('#k8sGenRg').value.trim();
+    if (!rg) { k8sNote('err', 'Enter the resource group to generate the command.'); return null; }
+    const sub = $('#k8sGenSub').value.trim();
+    const subLine = sub ? `az account set --subscription ${sub}\n` : '';
+    head =
+`# 1. Point kubectl at the AKS cluster
+${subLine}az aks get-credentials -g ${rg} -n ${name} --admin --overwrite-existing`;
+  }
+  return head + '\n\n# 2. Create the read-only ServiceAccount InfraWatch uses\n' + K8S_SA_YAML +
+         '\n\n# 3. Print the three values to paste back into InfraWatch\n' + K8S_PRINT + '\n';
+}
+
+$('#k8sGenBtn').addEventListener('click', () => {
+  const cmd = k8sBuildCommand();
+  if (!cmd) return;
+  $('#k8sGenOut').textContent = cmd;
+  $('#k8sGenResult').style.display = 'block';
+  k8sNote(null, '');
+});
+
+$('#k8sGenCopy').addEventListener('click', async () => {
+  const txt = $('#k8sGenOut').textContent;
+  try {
+    await navigator.clipboard.writeText(txt);
+    const b = $('#k8sGenCopy'); const old = b.textContent;
+    b.textContent = 'Copied'; setTimeout(() => { b.textContent = old; }, 1500);
+  } catch (e) {
+    const r = document.createRange(); r.selectNodeContents($('#k8sGenOut'));
+    const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+});
 
 $('#k8sAddBtn').addEventListener('click', () => openK8sForm(null));
 $('#k8sEditBtn').addEventListener('click', () => {

@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     gemini_api_key: str = ""
     ai_model_claude: str = "claude-opus-5-5"
-    ai_model_gemini: str = "gemini-2.5-pro"
+    ai_model_gemini: str = "gemini-3.6-flash"
 
     class Config:
         env_file = ".env"

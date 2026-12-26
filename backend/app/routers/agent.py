@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 from .. import schemas
 from ..alerts import evaluate_heartbeat_alerts
 from ..database import SessionLocal, get_db
-from ..models import Container, DiskSample, MetricSample, Pod, ResourceSetting, Service, VM
+from ..models import (Container, DiskSample, MetricSample, Pm2App, Pod, Process,
+                      ResourceSetting, Service, VM)
 from ..notifications import alert_summary, send_alert_notification
 from ..recipients import recipients_for_vm
 from ..security import verify_password
@@ -100,6 +101,23 @@ def heartbeat(payload: schemas.HeartbeatIn, background_tasks: BackgroundTasks, d
                 containers=",".join(p.containers) or None, node=p.node,
             ))
 
+    if payload.pm2 is not None:
+        db.query(Pm2App).filter(Pm2App.vm_id == vm.id).delete()
+        for a in payload.pm2:
+            db.add(Pm2App(
+                vm_id=vm.id, user=a.user, name=a.name, pm_id=a.pm_id, pid=a.pid,
+                status=a.status, cpu_percent=a.cpu_percent, mem_bytes=a.mem_bytes,
+                restarts=a.restarts, started_at=a.started_at, interpreter=a.interpreter,
+            ))
+    if payload.processes is not None:
+        db.query(Process).filter(Process.vm_id == vm.id).delete()
+        for p in payload.processes:
+            db.add(Process(
+                vm_id=vm.id, pid=p.pid, user=p.user, name=p.name, cmdline=p.cmdline,
+                cpu_percent=p.cpu_percent, mem_percent=p.mem_percent,
+                rss_bytes=p.rss_bytes, started_at=p.started_at,
+            ))
+
     # First-sight default: a service the agent flags as a hand-written unit
     # (not shipped by an OS package) starts Monitor+Logs on; anything else
     # starts both off, so a fresh VM with hundreds of OS services doesn't
@@ -128,7 +146,7 @@ def heartbeat(payload: schemas.HeartbeatIn, background_tasks: BackgroundTasks, d
         # that happens, because evaluation runs before the commit.
         with db.begin_nested():
             opened, resolved = evaluate_heartbeat_alerts(
-                db, vm, payload.containers, payload.services)
+                db, vm, payload.containers, payload.services, payload.pm2)
     except Exception as e:
         print(f"alert evaluation failed for {vm.name}: {type(e).__name__}: {e}",
               file=sys.stderr)

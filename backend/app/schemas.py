@@ -124,6 +124,40 @@ class ServiceOut(BaseModel):
         from_attributes = True
 
 
+class Pm2AppOut(BaseModel):
+    id: str
+    user: str
+    name: str
+    pm_id: Optional[int] = None
+    pid: Optional[int] = None
+    status: str
+    cpu_percent: Optional[float] = None
+    mem_bytes: Optional[int] = None
+    restarts: Optional[int] = None
+    started_at: Optional[datetime] = None
+    interpreter: Optional[str] = None
+    last_seen: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class ProcessOut(BaseModel):
+    id: str
+    pid: int
+    user: Optional[str] = None
+    name: str
+    cmdline: Optional[str] = None
+    cpu_percent: Optional[float] = None
+    mem_percent: Optional[float] = None
+    rss_bytes: Optional[int] = None
+    started_at: Optional[datetime] = None
+    last_seen: datetime
+
+    class Config:
+        from_attributes = True
+
+
 class PodOut(BaseModel):
     id: str
     namespace: str
@@ -360,6 +394,40 @@ class PodIn(BaseModel):
         return _naive_utc(value)
 
 
+class Pm2AppIn(BaseModel):
+    user: str = Field(max_length=64)
+    name: str = Field(max_length=200)
+    pm_id: Optional[int] = None
+    pid: Optional[int] = None
+    status: str = Field(max_length=32)
+    cpu_percent: Optional[float] = None
+    mem_bytes: Optional[int] = None
+    restarts: Optional[int] = None
+    started_at: Optional[datetime] = None
+    interpreter: Optional[str] = Field(default=None, max_length=64)
+
+    @field_validator("started_at")
+    @classmethod
+    def _as_naive_utc(cls, value):
+        return _naive_utc(value)
+
+
+class ProcessIn(BaseModel):
+    pid: int
+    user: Optional[str] = Field(default=None, max_length=64)
+    name: str = Field(max_length=64)
+    cmdline: Optional[str] = Field(default=None, max_length=400)
+    cpu_percent: Optional[float] = None
+    mem_percent: Optional[float] = None
+    rss_bytes: Optional[int] = None
+    started_at: Optional[datetime] = None
+
+    @field_validator("started_at")
+    @classmethod
+    def _as_naive_utc(cls, value):
+        return _naive_utc(value)
+
+
 class HeartbeatIn(BaseModel):
     name: str
     token: str
@@ -382,6 +450,9 @@ class HeartbeatIn(BaseModel):
     # None means this agent has no cluster to read (or predates pods), which
     # is different from an empty list: a cluster with nothing running.
     pods: Optional[list[PodIn]] = Field(default=None, max_length=2000)
+    # Same rule as pods: None is "nothing to report on", [] is "none running".
+    pm2: Optional[list[Pm2AppIn]] = Field(default=None, max_length=400)
+    processes: Optional[list[ProcessIn]] = Field(default=None, max_length=64)
 
     @field_validator("swap_percent")
     @classmethod

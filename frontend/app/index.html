@@ -1059,6 +1059,9 @@
   .tab[data-tab="logpaths"]{ --tint:#8b5cf6; }
   .tab[data-tab="systemd"]{ --tint:#f59e0b; }
   .tab[data-tab="pods"]{ --tint:#326ce5; }
+  .tab[data-tab="processes"]{ --tint:#0d9488; }
+  .proc-cmd{ max-width:clamp(180px,19vw,520px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #pm2Section{ margin-bottom:20px; }
   .tab[data-tab="metrics"]{ --tint:#10b981; }
   .tab[data-tab="urls"]{ --tint:#6366f1; }
   .tab[data-tab="logs"]{ --tint:#14b8a6; }
@@ -2185,6 +2188,7 @@
               <button class="tab" data-tab="logpaths"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2.5H7A2 2 0 0 0 5 4.5v15a2 2 0 0 0 2 2h4"/><path d="M14 2.5V7h4.5"/><path d="M18.5 7 14 2.5"/><path d="M18.5 7v3"/><path d="M9 11h5"/><path d="M9 15h3"/><path d="M19.4 13.6a1.5 1.5 0 0 1 2.1 2.1L16.5 20.7l-3 .8.8-3z"/></svg></span> Custom logs</button>
               <button class="tab" data-tab="systemd"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span> Systemd</button>
               <button class="tab" data-tab="pods" id="tabPods" style="display:none"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 19.2 6.3 21 14.1 16 20.4H8L3 14.1 4.8 6.3Z"/><circle cx="12" cy="12" r="2.6"/><path d="M12 5.6v3.8M12 14.6v3M6.6 9.4l3.1 1.4M17.4 9.4l-3.1 1.4"/></svg></span> Pods <span class="tab-count" id="tabPodCount"></span></button>
+              <button class="tab" data-tab="processes" id="tabProcesses" style="display:none"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="1.8"/><rect x="10" y="10" width="4" height="4" rx=".6"/><path d="M9.5 3v3.5M14.5 3v3.5M9.5 17.5V21M14.5 17.5V21M3 9.5h3.5M3 14.5h3.5M17.5 9.5H21M17.5 14.5H21"/></svg></span> Processes <span class="tab-count" id="tabProcCount"></span></button>
               <button class="tab" data-tab="metrics"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 13h4l2.5-7 4 14 2.5-7h6"/></svg></span> Metrics</button>
               <button class="tab" data-tab="urls"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5a14.5 14.5 0 0 1 0 19 14.5 14.5 0 0 1 0-19z"/></svg></span> URLs <span class="tab-count" id="tabUrlCount"></span></button>
               <button class="tab" data-tab="logs"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="m6.5 9.5 3 2.5-3 2.5"/><path d="M11.5 15h5"/><circle cx="18" cy="7.5" r="1.4" fill="#22c55e" stroke="none"/></svg></span> Live logs</button>
@@ -2229,6 +2233,38 @@
                   <th>Monitor</th><th>Logs</th><th></th>
                 </tr></thead>
                 <tbody id="systemdBody"></tbody></table>
+              </div>
+            </div>
+
+            <div class="tab-panel" data-panel="processes">
+              <div id="pm2Section" hidden>
+                <div class="section-head">
+                  <span class="label">PM2 apps</span>
+                  <span class="cell-sub" id="pm2Note"></span>
+                </div>
+                <div class="table-scroll">
+                  <table><thead><tr>
+                    <th>Name</th><th>User</th><th>Status</th><th>CPU</th><th>Memory</th><th>Restarts</th><th>Up since</th><th></th>
+                  </tr></thead>
+                  <tbody id="pm2Body"></tbody></table>
+                </div>
+              </div>
+              <div class="section-head">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                  <span class="label">Top processes</span>
+                  <div class="seg" id="procSortSeg">
+                    <button data-proc-sort="cpu" aria-pressed="true">By CPU</button>
+                    <button data-proc-sort="mem" aria-pressed="false">By memory</button>
+                  </div>
+                  <input class="input mono" type="search" id="procSearch" placeholder="Search processes" aria-label="Search processes" style="width:240px;max-width:100%" />
+                </div>
+                <span class="cell-sub" id="procNote"></span>
+              </div>
+              <div class="table-scroll">
+                <table><thead><tr>
+                  <th>Process</th><th>PID</th><th>User</th><th>CPU</th><th>Memory</th><th>Up since</th><th>Command</th>
+                </tr></thead>
+                <tbody id="procBody"></tbody></table>
               </div>
             </div>
 
@@ -3750,15 +3786,17 @@ async function openVmDetail(id) {
     vmDetails[id] = { containers: [], services: [], logSources: [], alerts: [], loading: true };
     if (selectedVmId === id) renderDetail(id);
   }
-  const [containers, services, logSources, alerts, pods] = await Promise.all([
+  const [containers, services, logSources, alerts, pods, pm2, processes] = await Promise.all([
     api('/vms/' + id + '/containers').catch(() => []),
     api('/vms/' + id + '/services').catch(() => []),
     api('/vms/' + id + '/log-sources').catch(() => []),
     api('/vms/' + id + '/alerts').catch(() => []),
     // Only a VM whose own kubectl reaches a cluster reports any.
     api('/vms/' + id + '/pods').catch(() => []),
+    api('/vms/' + id + '/pm2').catch(() => []),
+    api('/vms/' + id + '/processes').catch(() => []),
   ]);
-  vmDetails[id] = { containers, services, logSources, alerts, pods };
+  vmDetails[id] = { containers, services, logSources, alerts, pods, pm2, processes };
   // Guard against a slow fetch landing after the operator moved on.
   if (selectedVmId === id) renderDetail(id);
 }
@@ -4443,6 +4481,7 @@ function renderDetail(id) {
   updateSortIndicators('[data-panel="systemd"] table', systemdSort);
 
   renderPods(data.pods || []);
+  renderProcesses(data.pm2 || [], data.processes || []);
 
   const alertsList = data.alerts || [];
   $('#alertsEmpty').style.display = alertsList.length === 0 ? 'block' : 'none';
@@ -4459,6 +4498,85 @@ function renderDetail(id) {
     </tr>`).join('');
   wireAlertActions('#alertsBody');
 }
+
+/* PM2 apps and the heaviest processes: what runs on the box outside Docker
+   and systemd. The tab appears once an agent new enough to report either
+   has checked in. */
+let procSort = 'cpu';
+let procSearch = '';
+
+function fmtBytes(n) {
+  if (n == null) return '—';
+  if (n >= 1073741824) return (n / 1073741824).toFixed(1) + ' GB';
+  if (n >= 1048576) return Math.round(n / 1048576) + ' MB';
+  return Math.round(n / 1024) + ' KB';
+}
+
+function pm2Tone(status) {
+  if (status === 'online') return 'ok';
+  if (status === 'errored') return 'crit';
+  if (status === 'launching' || status === 'stopping' || status === 'waiting restart') return 'warn';
+  return 'neutral';
+}
+
+function renderProcesses(pm2, processes) {
+  const tab = $('#tabProcesses');
+  const any = pm2.length || processes.length;
+  tab.style.display = any ? '' : 'none';
+  if (!any && tab.classList.contains('active')) activateTab('overview');
+  $('#tabProcCount').textContent = pm2.filter(a => a.status !== 'online').length || '';
+
+  $('#pm2Section').hidden = pm2.length === 0;
+  $('#pm2Note').textContent = pm2.length
+    ? `${pm2.filter(a => a.status === 'online').length} of ${pm2.length} online` : '';
+  $('#pm2Body').innerHTML = pm2.map(a => `
+        <tr>
+          <td class="cell-name">${escapeHtml(a.name)}${a.pm_id != null ? ` <span class="cell-sub">#${a.pm_id}</span>` : ''}</td>
+          <td class="cell-sub">${escapeHtml(a.user)}</td>
+          <td><span class="pill ${pm2Tone(a.status)}">${escapeHtml(a.status)}</span></td>
+          <td class="mono">${a.cpu_percent != null ? a.cpu_percent + '%' : '—'}</td>
+          <td class="mono">${fmtBytes(a.mem_bytes)}</td>
+          <td class="mono">${a.restarts != null ? a.restarts : '—'}</td>
+          <td>${a.started_at ? upSince(a.started_at) : '<span class="cell-sub">—</span>'}</td>
+          <td><button class="link" data-live-pm2="${escapeHtml(a.user + '/' + a.name)}">Logs</button></td>
+        </tr>`).join('');
+  $('#pm2Body').querySelectorAll('[data-live-pm2]').forEach(btn => {
+    btn.addEventListener('click', () => jumpToLiveLogs('pm2', btn.dataset.livePm2));
+  });
+
+  document.querySelectorAll('#procSortSeg [data-proc-sort]').forEach(btn => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.procSort === procSort));
+  });
+  const q = procSearch.trim().toLowerCase();
+  const shown = processes
+    .filter(r => !q || `${r.name} ${r.user || ''} ${r.pid} ${r.cmdline || ''}`.toLowerCase().includes(q))
+    .sort((a, b) => procSort === 'mem'
+      ? (b.rss_bytes || 0) - (a.rss_bytes || 0)
+      : (b.cpu_percent || 0) - (a.cpu_percent || 0) || (b.rss_bytes || 0) - (a.rss_bytes || 0));
+  $('#procNote').textContent = processes.length ? `heaviest ${processes.length} on this VM` : '';
+  $('#procBody').innerHTML = shown.length === 0
+    ? `<tr><td colspan="7" class="empty-state">${processes.length ? 'No processes match.' : 'No processes reported yet.'}</td></tr>`
+    : shown.map(r => `
+        <tr>
+          <td class="cell-name">${escapeHtml(r.name)}</td>
+          <td class="mono">${r.pid}</td>
+          <td class="cell-sub">${escapeHtml(r.user || '—')}</td>
+          <td class="mono">${r.cpu_percent != null ? r.cpu_percent + '%' : '—'}</td>
+          <td class="mono">${r.mem_percent != null ? r.mem_percent + '%' : '—'} <span class="cell-sub">${fmtBytes(r.rss_bytes)}</span></td>
+          <td>${r.started_at ? upSince(r.started_at) : '<span class="cell-sub">—</span>'}</td>
+          <td class="cell-sub"><div class="proc-cmd mono" title="${escapeHtml(r.cmdline || '')}">${escapeHtml(r.cmdline || '—')}</div></td>
+        </tr>`).join('');
+}
+
+function rerenderProcesses() {
+  const d = vmDetails[selectedVmId] || {};
+  if (selectedVmId) renderProcesses(d.pm2 || [], d.processes || []);
+}
+document.querySelectorAll('#procSortSeg [data-proc-sort]').forEach(btn => btn.addEventListener('click', () => {
+  procSort = btn.dataset.procSort;
+  rerenderProcesses();
+}));
+$('#procSearch').addEventListener('input', e => { procSearch = e.target.value; rerenderProcesses(); });
 
 /* Pods this VM's own kubectl can see. The tab only exists for a VM that
    reports some, so the other VMs do not grow an empty tab. */
@@ -5018,6 +5136,10 @@ function startLiveLogsPolling() {
         .map(c => ({ key: `container::${c.name}`, type: 'container', name: c.name })),
     ...data.services.filter(s => s.logs_enabled)
         .map(s => ({ key: `service::${s.name}`, type: 'service', name: s.name })),
+    // One entry per app, not per instance: cluster mode runs several under
+    // one name and they are read together.
+    ...[...new Set((data.pm2 || []).map(a => `${a.user}/${a.name}`))].map(key => ({
+        key: `pm2::${key}`, type: 'pm2', name: key, label: `pm2 / ${key.split('/').slice(1).join('/')}` })),
     // Asked for as namespace/pod, which is how the agent names it to kubectl.
     ...(data.pods || []).map(p => ({ key: `pod::${p.namespace}/${p.name}`, type: 'pod',
         name: `${p.namespace}/${p.name}`, label: `${p.namespace} / ${p.name}` })),
@@ -5044,7 +5166,7 @@ function startLiveLogsPolling() {
   $('#liveLogsSelect').innerHTML = targets
     // The container is an attribute, not part of the value: the value is
     // split on '::' and a path may contain anything.
-    .map(t => `<option value="${escapeHtml(t.key)}" data-type="${escapeHtml(t.type)}" data-name="${escapeHtml(t.name)}" data-container="${escapeHtml(t.container || '')}">${t.type === 'service' ? '⚙' : t.type === 'file' ? '📄' : t.type === 'pod' ? '☸' : '▣'} ${escapeHtml(t.label || t.name)}</option>`).join('');
+    .map(t => `<option value="${escapeHtml(t.key)}" data-type="${escapeHtml(t.type)}" data-name="${escapeHtml(t.name)}" data-container="${escapeHtml(t.container || '')}">${t.type === 'service' ? '⚙' : t.type === 'file' ? '📄' : t.type === 'pod' ? '☸' : t.type === 'pm2' ? '◆' : '▣'} ${escapeHtml(t.label || t.name)}</option>`).join('');
   connectLiveLogsStream();
 }
 

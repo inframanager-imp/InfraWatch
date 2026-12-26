@@ -92,6 +92,8 @@ import glob
 import hashlib
 import json
 import os
+import pwd
+import re
 import shutil
 import subprocess
 import sys
@@ -662,6 +664,225 @@ def kube_logs_cmd(target, container=None):
     return cmd + (["-c", container] if container else ["--all-containers=true"])
 
 
+# ---- PM2 apps ----
+#
+# PM2 keeps one daemon per account, each with its own PM2_HOME, and only that
+# account's `pm2` talks to it. So the daemons are found first -- their process
+# title names the home they serve -- and each is asked through its own owner.
+PM2_DAEMON = re.compile(r"God Daemon \((.+?)\)")
+PM2_BIN_GLOBS = (
+    "/usr/local/bin/pm2", "/usr/bin/pm2", "/usr/local/lib/node_modules/pm2/bin/pm2",
+    "/root/.nvm/versions/node/*/bin/pm2", "/home/*/.nvm/versions/node/*/bin/pm2",
+    "/root/.npm-global/bin/pm2", "/home/*/.npm-global/bin/pm2",
+)
+MAX_PM2_APPS = 200
+
+
+def pm2_daemons():
+    """(user, pm2_home, node_bin_dir) for every PM2 daemon running here."""
+    found = []
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open("/proc/%s/cmdline" % pid, "rb") as f:
+                title = f.read(512).replace(b"\0", b" ").decode("utf-8", "replace")
+            match = PM2_DAEMON.search(title)
+            if not match:
+                continue
+            user = pwd.getpwuid(os.stat("/proc/%s" % pid).st_uid).pw_name
+            try:
+                node_dir = os.path.dirname(os.readlink("/proc/%s/exe" % pid))
+            except Exception:
+                node_dir = ""
+            found.append((user, match.group(1), node_dir))
+        except Exception:
+            continue
+    return found
+
+
+def _pm2_jlist(user, home, node_dir):
+    """That daemon's app list, or None if it could not be asked.
+
+    Run as the daemon's owner, never as root: PM2 writes to its home on
+    every call, and root-owned files in there lock the owner out of it.
+    """
+    candidates = [os.path.join(node_dir, "pm2")] if node_dir else []
+    candidates.append(shutil.which("pm2") or "")
+    for pattern in PM2_BIN_GLOBS:
+        candidates += sorted(glob.glob(pattern))
+    pm2 = next((c for c in candidates if c and os.path.exists(c)), None)
+    if pm2 is None:
+        return None
+    try:
+        user_home = pwd.getpwnam(user).pw_dir
+    except Exception:
+        user_home = os.path.dirname(home)
+    # pm2 is a node script: without node's own directory first on PATH its
+    # shebang finds nothing under systemd, where nvm's shell setup never ran.
+    env = {
+        "PM2_HOME": home, "HOME": user_home, "USER": user,
+        "PATH": ":".join(x for x in (node_dir, os.path.dirname(pm2),
+                                     "/usr/local/bin:/usr/bin:/bin") if x),
+    }
+    cmd = [pm2, "jlist"]
+    if user != "root":
+        cmd = ["runuser", "-u", user, "--"] + cmd
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, timeout=15, env=env)
+    except Exception:
+        return None
+    # The list is one line of JSON; PM2 may print notices of its own before it.
+    for line in reversed(done.stdout.splitlines()):
+        line = line.strip()
+        if line.startswith("[") and line.endswith("]"):
+            try:
+                apps = json.loads(line)
+                if isinstance(apps, list):
+                    return apps
+            except Exception:
+                continue
+    return None
+
+
+def collect_pm2():
+    """Every app under every PM2 daemon on this machine, or None when no
+    daemon could be read -- so the server can tell "PM2 is not used here"
+    apart from "PM2 is running nothing"."""
+    daemons = pm2_daemons()
+    if not daemons:
+        return None
+    apps, answered = [], False
+    for user, home, node_dir in daemons:
+        listed = _pm2_jlist(user, home, node_dir)
+        if listed is None:
+            continue
+        answered = True
+        for app in listed:
+            env, monit = app.get("pm2_env") or {}, app.get("monit") or {}
+            status = env.get("status") or "unknown"
+            started = env.get("pm_uptime")
+            apps.append({
+                "user": user,
+                "name": str(app.get("name") or ""),
+                "pm_id": app.get("pm_id"),
+                "pid": app.get("pid") or None,
+                "status": status,
+                "cpu_percent": monit.get("cpu"),
+                "mem_bytes": monit.get("memory"),
+                "restarts": env.get("restart_time"),
+                # pm_uptime is when it last started, and only means anything
+                # while it is running.
+                "started_at": iso_utc(started / 1000) if started and status == "online" else None,
+                "interpreter": env.get("exec_interpreter"),
+            })
+    return [a for a in apps if a["name"]][:MAX_PM2_APPS] if answered else None
+
+
+def pm2_log_paths(target):
+    """The log files of the app named user/name, read back from PM2 itself.
+    The server names the app; where its logs are is never taken on trust."""
+    user, _, name = target.partition("/")
+    paths = []
+    for d_user, home, node_dir in pm2_daemons():
+        if d_user != user:
+            continue
+        for app in _pm2_jlist(d_user, home, node_dir) or []:
+            if app.get("name") != name:
+                continue
+            env = app.get("pm2_env") or {}
+            for key in ("pm_out_log_path", "pm_err_log_path"):
+                path = env.get(key)
+                if path and path != "/dev/null" and os.path.isfile(path) and path not in paths:
+                    paths.append(path)
+    return paths
+
+
+# ---- Top processes ----
+#
+# What is using this machine, whoever started it: a java -jar in a screen
+# session and a php-fpm pool are in no service manager's list. Not every
+# process -- a box runs hundreds -- only the heaviest by CPU and by memory.
+MAX_PROCESSES = 30
+PROCESS_CMD_CHARS = 200
+# A command line is where people put credentials. Whatever follows a word
+# that says so is dropped before it leaves the machine.
+SECRET_ARG = re.compile(
+    r"(?i)((?:pass(?:word|wd)?|pwd|secret|token|api[-_]?key|access[-_]?key|credential|auth)[\w-]*[=:\s]+)\S+")
+_proc_prev, _proc_prev_at = {}, 0.0
+_user_names = {}
+
+
+def _user_name(uid):
+    if uid not in _user_names:
+        try:
+            _user_names[uid] = pwd.getpwuid(uid).pw_name
+        except Exception:
+            _user_names[uid] = str(uid)
+    return _user_names[uid]
+
+
+def collect_processes():
+    global _proc_prev, _proc_prev_at
+    try:
+        hz, page = os.sysconf("SC_CLK_TCK"), os.sysconf("SC_PAGE_SIZE")
+        with open("/proc/uptime") as f:
+            uptime = float(f.read().split()[0])
+        mem_total = 0
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    mem_total = int(line.split()[1]) * 1024
+                    break
+    except Exception:
+        return None
+    now = time.time()
+    elapsed = now - _proc_prev_at if _proc_prev_at else 0
+    seen, rows = {}, []
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open("/proc/%s/stat" % pid) as f:
+                stat = f.read()
+            close = stat.rindex(")")
+            name = stat[stat.index("(") + 1:close]
+            fields = stat[close + 2:].split()
+            ticks, start, rss = int(fields[11]) + int(fields[12]), int(fields[19]), int(fields[21]) * page
+            with open("/proc/%s/cmdline" % pid, "rb") as f:
+                cmdline = f.read(4096).replace(b"\0", b" ").decode("utf-8", "replace").strip()
+            if not cmdline:
+                continue  # a kernel thread
+            uid = os.stat("/proc/%s" % pid).st_uid
+        except Exception:
+            continue  # exited while being read
+        seen[pid] = (ticks, start)
+        before = _proc_prev.get(pid)
+        cpu = None
+        # Same pid and same start time, or it is a different process that
+        # was handed a recycled pid.
+        if before and before[1] == start and elapsed > 0:
+            cpu = round(100.0 * (ticks - before[0]) / hz / elapsed, 1)
+        rows.append({
+            "pid": int(pid), "user": _user_name(uid), "name": name,
+            "cmdline": SECRET_ARG.sub(r"\1***", cmdline)[:PROCESS_CMD_CHARS],
+            "cpu_percent": cpu,
+            "mem_percent": round(100.0 * rss / mem_total, 1) if mem_total else None,
+            "rss_bytes": rss,
+            "started_at": iso_utc(now - uptime + start / hz),
+        })
+    _proc_prev, _proc_prev_at = seen, now
+    half = MAX_PROCESSES // 2
+    by_cpu = sorted(rows, key=lambda r: r["cpu_percent"] or 0, reverse=True)[:half]
+    by_mem = sorted(rows, key=lambda r: r["rss_bytes"], reverse=True)
+    picked = {r["pid"]: r for r in by_cpu}
+    for r in by_mem:
+        if len(picked) >= MAX_PROCESSES:
+            break
+        picked.setdefault(r["pid"], r)
+    return list(picked.values())
+
+
 STREAM_BACKLOG = 3000
 REATTACH_MAX_DELAY = 15
 # Long enough for any deploy, short enough that an abandoned viewer
@@ -1105,6 +1326,12 @@ def handle_ws_message(ws, msg):
             if not kube_ready():
                 return
             cmd = kube_logs_cmd(target_name, container) + ["-f", "--tail", backlog]
+        elif target_type == "pm2":
+            paths = pm2_log_paths(target_name)
+            # -q: with two files tail would otherwise put a header line
+            # between every switch from stdout to stderr.
+            cmd = (["tail", "-n", backlog, "-q", "-F", "--"] + paths) if paths \
+                else ["echo", "[agent] PM2 reports no log file for " + target_name]
         elif target_type == "file":
             if is_glob(target_name):
                 # A pattern has no one file to tail: its own worker resolves
@@ -1149,6 +1376,10 @@ def handle_ws_message(ws, msg):
             if since:
                 stamp = since if since.endswith("Z") or "+" in since[10:] else since + "Z"
                 cmd += ["--since-time=" + stamp]
+        elif target_type == "pm2":
+            paths = pm2_log_paths(target_name)
+            cmd = (["cat", "--"] + paths) if paths \
+                else ["echo", "[agent] PM2 reports no log file for " + target_name]
         elif target_type == "file":
             # One file has no notion of a time range, and anything already
             # rotated away is simply gone, so the whole current file is sent
@@ -1296,6 +1527,12 @@ def send_heartbeat(server, token, name):
     pods = collect_pods()
     if pods is not None:
         payload["pods"] = pods
+    pm2_apps = collect_pm2()
+    if pm2_apps is not None:
+        payload["pm2"] = pm2_apps
+    processes = collect_processes()
+    if processes is not None:
+        payload["processes"] = processes
     data = json.dumps(payload).encode()
     req = urllib.request.Request(
         server.rstrip("/") + "/agent/heartbeat",

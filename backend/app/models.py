@@ -61,6 +61,8 @@ class VM(Base):
     containers = relationship("Container", back_populates="vm", cascade="all, delete-orphan")
     services = relationship("Service", back_populates="vm", cascade="all, delete-orphan")
     pods = relationship("Pod", back_populates="vm", cascade="all, delete-orphan")
+    pm2_apps = relationship("Pm2App", back_populates="vm", cascade="all, delete-orphan")
+    processes = relationship("Process", back_populates="vm", cascade="all, delete-orphan")
     log_sources = relationship("LogSource", back_populates="vm", cascade="all, delete-orphan")
     resource_settings = relationship("ResourceSetting", back_populates="vm", cascade="all, delete-orphan")
     alerts = relationship("Alert", back_populates="vm", cascade="all, delete-orphan")
@@ -133,6 +135,48 @@ class Pod(Base):
     last_seen = Column(DateTime, default=datetime.utcnow)
 
     vm = relationship("VM", back_populates="pods")
+
+
+class Pm2App(Base):
+    """One app instance under a PM2 daemon on a VM. PM2 keeps a daemon per
+    account, so the account is part of what identifies an app."""
+    __tablename__ = "pm2_apps"
+
+    id = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
+    vm_id = Column(UUID(as_uuid=False), ForeignKey("vms.id"), nullable=False, index=True)
+    user = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    pm_id = Column(Integer, nullable=True)
+    pid = Column(Integer, nullable=True)
+    status = Column(String, nullable=False)  # online | stopped | errored | launching ...
+    cpu_percent = Column(Float, nullable=True)
+    mem_bytes = Column(BigInteger, nullable=True)
+    restarts = Column(Integer, nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    interpreter = Column(String, nullable=True)
+    last_seen = Column(DateTime, default=datetime.utcnow)
+
+    vm = relationship("VM", back_populates="pm2_apps")
+
+
+class Process(Base):
+    """One of the heaviest processes on a VM as of its last heartbeat. A
+    snapshot of the top of the list, not an inventory of everything running."""
+    __tablename__ = "processes"
+
+    id = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
+    vm_id = Column(UUID(as_uuid=False), ForeignKey("vms.id"), nullable=False, index=True)
+    pid = Column(Integer, nullable=False)
+    user = Column(String, nullable=True)
+    name = Column(String, nullable=False)
+    cmdline = Column(String, nullable=True)
+    cpu_percent = Column(Float, nullable=True)
+    mem_percent = Column(Float, nullable=True)
+    rss_bytes = Column(BigInteger, nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    last_seen = Column(DateTime, default=datetime.utcnow)
+
+    vm = relationship("VM", back_populates="processes")
 
 
 class LogSource(Base):

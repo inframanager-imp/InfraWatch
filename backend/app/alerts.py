@@ -186,7 +186,8 @@ def _sustained_high(db: Session, vm: VM, field: str, threshold: float, rule: str
     return all(v is not None and v >= threshold for _, v in values)
 
 
-def evaluate_heartbeat_alerts(db: Session, vm: VM, containers: list, services: list) -> tuple[list[Alert], list[Alert]]:
+def evaluate_heartbeat_alerts(db: Session, vm: VM, containers: list, services: list,
+                              pm2: list | None = None) -> tuple[list[Alert], list[Alert]]:
     """Returns (opened, resolved) -- the alerts that changed state on this
     heartbeat, in each direction."""
     opened, resolved = [], []
@@ -281,6 +282,34 @@ def evaluate_heartbeat_alerts(db: Session, vm: VM, containers: list, services: l
             severity="warning", message="Application service is inactive (expected to be running)",
             grace=RESTART_GRACE,
         )
+
+    # None: this agent could not read PM2 (or has none), so there is nothing
+    # to judge and whatever is open stays as it was.
+    if pm2 is not None:
+        # One alert per app, not per instance: cluster mode runs several
+        # under one name, and "2 of 4 down" is one problem, not two.
+        by_app: dict[str, list] = {}
+        for a in pm2:
+            by_app.setdefault(f"{a.user}/{a.name}", []).append(a)
+        for key, instances in by_app.items():
+            # "errored" is PM2 giving up after repeated crashes. "stopped" is
+            # someone running `pm2 stop`, which is a decision, not a fault.
+            down = [i for i in instances if i.status == "errored"]
+            upsert(
+                vm.id, "pm2", key, "pm2_errored", condition=bool(down),
+                severity="critical",
+                message=("PM2 app has crashed and PM2 stopped restarting it" if len(instances) == 1
+                         else f"{len(down)} of {len(instances)} PM2 instances have crashed"),
+                grace=RESTART_GRACE,
+            )
+        # An app deleted from PM2 stops being reported, so nothing above
+        # would ever clear its alert.
+        for stale in db.query(Alert).filter(
+                Alert.vm_id == vm.id, Alert.resource_type == "pm2",
+                Alert.rule == "pm2_errored", Alert.status == "active").all():
+            if stale.resource_name not in by_app:
+                upsert(vm.id, "pm2", stale.resource_name, "pm2_errored",
+                       condition=False, quiet=True)
 
     return opened, resolved
 

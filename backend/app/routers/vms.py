@@ -11,7 +11,8 @@ from .. import schemas
 from ..audit import log_action
 from ..database import SessionLocal, get_db
 from ..logfolders import ScanUnavailable, apply_scan, is_pattern, scan_folder
-from ..models import (AlertGroup, Container, Environment, LogSource, Pod, ResourceSetting,
+from ..models import (AlertGroup, Container, Environment, LogSource, Pm2App, Pod, Process,
+                      ResourceSetting,
                       Service, User, VM, VMAlertGroup)
 from ..security import get_current_user, get_user_from_token, hash_password, require_admin, get_download_user
 from ..streams import (
@@ -192,6 +193,20 @@ def list_services(vm_id: str, db: Session = Depends(get_db), user: User = Depend
             item.logs_enabled = s.logs_enabled
         out.append(item)
     return out
+
+
+@router.get("/{vm_id}/pm2", response_model=list[schemas.Pm2AppOut])
+def list_pm2(vm_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    vm = _get_accessible_vm(db, user, vm_id)
+    return db.query(Pm2App).filter(Pm2App.vm_id == vm.id).order_by(
+        Pm2App.user, Pm2App.name, Pm2App.pm_id).all()
+
+
+@router.get("/{vm_id}/processes", response_model=list[schemas.ProcessOut])
+def list_processes(vm_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    vm = _get_accessible_vm(db, user, vm_id)
+    return db.query(Process).filter(Process.vm_id == vm.id).order_by(
+        Process.cpu_percent.desc().nullslast(), Process.rss_bytes.desc().nullslast()).all()
 
 
 @router.get("/{vm_id}/pods", response_model=list[schemas.PodOut])
@@ -402,6 +417,20 @@ def _resolve_log_target(db: Session, vm: VM, target_type: str, name: str,
                                 detail=f"That pod has no container called {wanted!r}")
         return f"{pod.namespace}/{pod.name}", wanted
 
+    if target_type == "pm2":
+        # `name` is account/app. The agent finds the log files itself from
+        # PM2, so all that has to hold here is that the app is one this VM
+        # reported.
+        account, _, app_name = name.partition("/")
+        app = db.query(Pm2App).filter(Pm2App.vm_id == vm.id, Pm2App.user == account,
+                                      Pm2App.name == app_name).first()
+        if app is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"This VM is not reporting a PM2 app called {name!r}",
+            )
+        return f"{app.user}/{app.name}", None
+
     if target_type == "container":
         row = db.query(Container).filter(Container.vm_id == vm.id,
                                          Container.name == name).first()
@@ -410,7 +439,7 @@ def _resolve_log_target(db: Session, vm: VM, target_type: str, name: str,
                                        Service.name == name).first()
     else:
         raise HTTPException(status_code=400,
-                            detail="type must be container, service, pod or file")
+                            detail="type must be container, service, pod, pm2 or file")
     if row is None:
         raise HTTPException(
             status_code=404,

@@ -11,7 +11,7 @@ from .. import schemas
 from ..audit import log_action
 from ..database import SessionLocal, get_db
 from ..logfolders import ScanUnavailable, apply_scan, is_pattern, scan_folder
-from ..models import (AlertGroup, Container, Environment, LogSource, ResourceSetting,
+from ..models import (AlertGroup, Container, Environment, LogSource, Pod, ResourceSetting,
                       Service, User, VM, VMAlertGroup)
 from ..security import get_current_user, get_user_from_token, hash_password, require_admin, get_download_user
 from ..streams import (
@@ -192,6 +192,12 @@ def list_services(vm_id: str, db: Session = Depends(get_db), user: User = Depend
             item.logs_enabled = s.logs_enabled
         out.append(item)
     return out
+
+
+@router.get("/{vm_id}/pods", response_model=list[schemas.PodOut])
+def list_pods(vm_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    vm = _get_accessible_vm(db, user, vm_id)
+    return db.query(Pod).filter(Pod.vm_id == vm.id).order_by(Pod.namespace, Pod.name).all()
 
 
 @router.put("/{vm_id}/resource-settings", response_model=schemas.ResourceSettingOut)
@@ -379,6 +385,23 @@ def _resolve_log_target(db: Session, vm: VM, target_type: str, name: str,
             )
         return source.path, source.container
 
+    if target_type == "pod":
+        # `name` is namespace/pod. Both halves, and the container if one was
+        # asked for, must be what this VM itself reported.
+        namespace, _, pod_name = name.partition("/")
+        pod = db.query(Pod).filter(Pod.vm_id == vm.id, Pod.namespace == namespace,
+                                   Pod.name == pod_name).first()
+        if pod is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"This VM is not reporting a pod called {name!r}",
+            )
+        wanted = (container or "").strip() or None
+        if wanted and wanted not in (pod.containers or "").split(","):
+            raise HTTPException(status_code=404,
+                                detail=f"That pod has no container called {wanted!r}")
+        return f"{pod.namespace}/{pod.name}", wanted
+
     if target_type == "container":
         row = db.query(Container).filter(Container.vm_id == vm.id,
                                          Container.name == name).first()
@@ -387,7 +410,7 @@ def _resolve_log_target(db: Session, vm: VM, target_type: str, name: str,
                                        Service.name == name).first()
     else:
         raise HTTPException(status_code=400,
-                            detail="type must be container, service or file")
+                            detail="type must be container, service, pod or file")
     if row is None:
         raise HTTPException(
             status_code=404,

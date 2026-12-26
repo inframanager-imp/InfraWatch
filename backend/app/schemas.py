@@ -124,6 +124,22 @@ class ServiceOut(BaseModel):
         from_attributes = True
 
 
+class PodOut(BaseModel):
+    id: str
+    namespace: str
+    name: str
+    ready: Optional[str] = None
+    status: str
+    restarts: Optional[int] = None
+    started_at: Optional[datetime] = None
+    containers: Optional[str] = None
+    node: Optional[str] = None
+    last_seen: datetime
+
+    class Config:
+        from_attributes = True
+
+
 def _naive_utc(value: Optional[datetime]) -> Optional[datetime]:
     """A stamp from the agent, as the rest of this app keeps time.
 
@@ -328,6 +344,22 @@ class DiskIn(BaseModel):
         return None if value is None or value < 0 else float(value)
 
 
+class PodIn(BaseModel):
+    namespace: str = Field(max_length=253)
+    name: str = Field(max_length=253)
+    ready: Optional[str] = Field(default=None, max_length=16)
+    status: str = Field(max_length=64)
+    restarts: Optional[int] = None
+    started_at: Optional[datetime] = None
+    containers: list[str] = Field(default_factory=list, max_length=32)
+    node: Optional[str] = Field(default=None, max_length=253)
+
+    @field_validator("started_at")
+    @classmethod
+    def _as_naive_utc(cls, value):
+        return _naive_utc(value)
+
+
 class HeartbeatIn(BaseModel):
     name: str
     token: str
@@ -347,6 +379,9 @@ class HeartbeatIn(BaseModel):
     disks: list[DiskIn] = Field(default_factory=list, max_length=64)
     containers: list[ContainerIn] = []
     services: list[ServiceIn] = []
+    # None means this agent has no cluster to read (or predates pods), which
+    # is different from an empty list: a cluster with nothing running.
+    pods: Optional[list[PodIn]] = Field(default=None, max_length=2000)
 
     @field_validator("swap_percent")
     @classmethod

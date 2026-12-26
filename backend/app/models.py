@@ -60,6 +60,7 @@ class VM(Base):
     access = relationship("UserVMAccess", back_populates="vm", cascade="all, delete-orphan")
     containers = relationship("Container", back_populates="vm", cascade="all, delete-orphan")
     services = relationship("Service", back_populates="vm", cascade="all, delete-orphan")
+    pods = relationship("Pod", back_populates="vm", cascade="all, delete-orphan")
     log_sources = relationship("LogSource", back_populates="vm", cascade="all, delete-orphan")
     resource_settings = relationship("ResourceSetting", back_populates="vm", cascade="all, delete-orphan")
     alerts = relationship("Alert", back_populates="vm", cascade="all, delete-orphan")
@@ -108,6 +109,30 @@ class Service(Base):
     last_seen = Column(DateTime, default=datetime.utcnow)
 
     vm = relationship("VM", back_populates="services")
+
+
+class Pod(Base):
+    """A Kubernetes pod as seen by the kubectl on one VM.
+
+    Belongs to the VM that reported it rather than to a registered cluster:
+    the VM is the only thing that can reach the cluster, so it is the only
+    thing that can be asked for the logs.
+    """
+    __tablename__ = "pods"
+
+    id = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
+    vm_id = Column(UUID(as_uuid=False), ForeignKey("vms.id"), nullable=False, index=True)
+    namespace = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    ready = Column(String, nullable=True)      # kubectl's own "1/1"
+    status = Column(String, nullable=False)    # Running | CrashLoopBackOff | Error | Completed ...
+    restarts = Column(Integer, nullable=True)
+    started_at = Column(DateTime, nullable=True)  # when the pod was created
+    containers = Column(String, nullable=True)  # comma-separated container names
+    node = Column(String, nullable=True)
+    last_seen = Column(DateTime, default=datetime.utcnow)
+
+    vm = relationship("VM", back_populates="pods")
 
 
 class LogSource(Base):

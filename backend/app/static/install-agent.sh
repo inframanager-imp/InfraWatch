@@ -539,6 +539,122 @@ def collect_services():
     return services
 
 
+# ---- Kubernetes pods, read through this machine's own kubectl ----
+#
+# A VM that administers a cluster already has everything needed to read it:
+# kubectl, a kubeconfig, and whatever identity that kubeconfig uses. Reading
+# through it means the server needs no route to the cluster's API and holds
+# no credential for it -- which is the only option when the API is private
+# or limited to this machine's address.
+KUBECONFIG_CANDIDATES = ("/root/.kube/config", "/etc/rancher/k3s/k3s.yaml", "/etc/kubernetes/admin.conf")
+MAX_PODS = 1000
+# A cluster that does not answer costs a full timeout per attempt, and that
+# attempt sits inside the heartbeat. Back off rather than pay it every 30s.
+KUBE_RETRY_AFTER = 300
+_kube_retry_at = 0
+
+
+def kube_ready():
+    """True when kubectl exists and has a config to use. Also fills in the
+    environment kubectl needs: systemd starts this agent with no HOME, so
+    kubectl would look for its config nowhere, and with a PATH that leaves
+    out where snap puts binaries."""
+    path = os.environ.get("PATH", "")
+    for extra in ("/usr/local/bin", "/snap/bin"):
+        if extra not in path.split(":"):
+            path = path + ":" + extra if path else extra
+    os.environ["PATH"] = path
+    if shutil.which("kubectl") is None:
+        return False
+    if not os.environ.get("HOME"):
+        os.environ["HOME"] = "/root"
+    if not os.environ.get("KUBECONFIG"):
+        for candidate in list(KUBECONFIG_CANDIDATES) + sorted(glob.glob("/home/*/.kube/config")):
+            if os.path.isfile(candidate):
+                os.environ["KUBECONFIG"] = candidate
+                break
+        else:
+            return False
+    return True
+
+
+def _pod_status(pod):
+    """The STATUS column of `kubectl get pods`, near enough: the reason a
+    container is waiting or died says far more than the pod's phase, which
+    stays "Running" through a crash loop."""
+    meta, st = pod.get("metadata") or {}, pod.get("status") or {}
+    if meta.get("deletionTimestamp"):
+        return "Terminating"
+    reason = st.get("reason") or st.get("phase") or "Unknown"
+    for cs in st.get("initContainerStatuses") or []:
+        state = cs.get("state") or {}
+        term = state.get("terminated")
+        if term and term.get("exitCode") == 0:
+            continue
+        if term:
+            return "Init:" + (term.get("reason") or "Error")
+        waiting = (state.get("waiting") or {}).get("reason")
+        if waiting and waiting != "PodInitializing":
+            return "Init:" + waiting
+    for cs in st.get("containerStatuses") or []:
+        state = cs.get("state") or {}
+        waiting = (state.get("waiting") or {}).get("reason")
+        if waiting:
+            return waiting
+        if state.get("terminated"):
+            reason = state["terminated"].get("reason") or "Error"
+    return reason
+
+
+def _kubectl_pods(scope):
+    out = run(["kubectl", "get", "pods"] + scope + ["-o", "json", "--request-timeout=10s"], timeout=20)
+    try:
+        return json.loads(out)["items"]
+    except Exception:
+        return None
+
+
+def collect_pods():
+    """Every pod this machine's kubectl can see, or None when there is no
+    cluster to ask -- None, not an empty list, so the server can tell "no
+    cluster here" from "a cluster with nothing running"."""
+    global _kube_retry_at
+    if time.time() < _kube_retry_at or not kube_ready():
+        return None
+    items = _kubectl_pods(["-A"])
+    if items is None:
+        # An identity allowed to read one namespace is refused the
+        # cluster-wide list; its kubeconfig's own namespace still answers.
+        items = _kubectl_pods([])
+    if items is None:
+        _kube_retry_at = time.time() + KUBE_RETRY_AFTER
+        return None
+    pods = []
+    for pod in items[:MAX_PODS]:
+        meta, spec, st = pod.get("metadata") or {}, pod.get("spec") or {}, pod.get("status") or {}
+        names = [c.get("name") for c in spec.get("containers") or [] if c.get("name")]
+        statuses = st.get("containerStatuses") or []
+        pods.append({
+            "namespace": meta.get("namespace") or "default",
+            "name": meta.get("name") or "",
+            "ready": "%d/%d" % (sum(1 for cs in statuses if cs.get("ready")), len(names)),
+            "status": _pod_status(pod),
+            "restarts": sum(int(cs.get("restartCount") or 0) for cs in statuses),
+            "started_at": meta.get("creationTimestamp"),
+            "containers": names,
+            "node": spec.get("nodeName"),
+        })
+    return [p for p in pods if p["name"]]
+
+
+def kube_logs_cmd(target, container=None):
+    """`target` is namespace/pod. With no container named, every container
+    in the pod is read: kubectl refuses to guess between several."""
+    namespace, _, pod = target.partition("/")
+    cmd = ["kubectl", "logs", "-n", namespace, pod]
+    return cmd + (["-c", container] if container else ["--all-containers=true"])
+
+
 STREAM_BACKLOG = 3000
 REATTACH_MAX_DELAY = 15
 # Long enough for any deploy, short enough that an abandoned viewer
@@ -978,6 +1094,10 @@ def handle_ws_message(ws, msg):
             rebuild = lambda tail: docker_follow_cmd(target_name, tail)
         elif target_type == "service":
             cmd = ["journalctl", "-u", target_name, "-f", "-n", backlog, "--no-pager"]
+        elif target_type == "pod":
+            if not kube_ready():
+                return
+            cmd = kube_logs_cmd(target_name, container) + ["-f", "--tail", backlog]
         elif target_type == "file":
             if is_glob(target_name):
                 # A pattern has no one file to tail: its own worker resolves
@@ -1013,6 +1133,15 @@ def handle_ws_message(ws, msg):
                 cmd += ["--since", _journal_time(since)]
             if until:
                 cmd += ["--until", _journal_time(until)]
+        elif target_type == "pod":
+            if not kube_ready():
+                return
+            # kubectl has a start for a range and no end, so `until` cannot
+            # be applied; and it wants RFC 3339, zone included.
+            cmd = kube_logs_cmd(target_name, (data.get("container") or "").strip() or None) + ["--timestamps"]
+            if since:
+                stamp = since if since.endswith("Z") or "+" in since[10:] else since + "Z"
+                cmd += ["--since-time=" + stamp]
         elif target_type == "file":
             # One file has no notion of a time range, and anything already
             # rotated away is simply gone, so the whole current file is sent
@@ -1155,6 +1284,11 @@ def send_heartbeat(server, token, name):
         "containers": collect_containers(),
         "services": collect_services(),
     }
+    # Left out entirely on a machine with no cluster to read, so the server
+    # keeps whatever it has rather than being told there are no pods.
+    pods = collect_pods()
+    if pods is not None:
+        payload["pods"] = pods
     data = json.dumps(payload).encode()
     req = urllib.request.Request(
         server.rstrip("/") + "/agent/heartbeat",

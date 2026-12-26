@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from .. import schemas
 from ..alerts import evaluate_heartbeat_alerts
 from ..database import SessionLocal, get_db
-from ..models import Container, DiskSample, MetricSample, ResourceSetting, Service, VM
+from ..models import Container, DiskSample, MetricSample, Pod, ResourceSetting, Service, VM
 from ..notifications import alert_summary, send_alert_notification
 from ..recipients import recipients_for_vm
 from ..security import verify_password
@@ -87,6 +87,18 @@ def heartbeat(payload: schemas.HeartbeatIn, background_tasks: BackgroundTasks, d
     for s in payload.services:
         db.add(Service(vm_id=vm.id, name=s.name, status=s.status, sub_state=s.sub_state,
                        is_custom=s.custom, started_at=s.started_at))
+
+    # Replaced only when the agent sent a list. An agent whose kubectl did
+    # not answer this tick sends nothing, and the last list it did send is
+    # more use than an empty tab.
+    if payload.pods is not None:
+        db.query(Pod).filter(Pod.vm_id == vm.id).delete()
+        for p in payload.pods:
+            db.add(Pod(
+                vm_id=vm.id, namespace=p.namespace, name=p.name, ready=p.ready,
+                status=p.status, restarts=p.restarts, started_at=p.started_at,
+                containers=",".join(p.containers) or None, node=p.node,
+            ))
 
     # First-sight default: a service the agent flags as a hand-written unit
     # (not shipped by an OS package) starts Monitor+Logs on; anything else

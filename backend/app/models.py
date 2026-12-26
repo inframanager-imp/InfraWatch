@@ -108,6 +108,9 @@ class Service(Base):
     # When the unit last entered active state. Null for a unit that has never
     # been active, or an agent that predates this field.
     started_at = Column(DateTime, nullable=True)
+    # Memory systemd accounts to the unit's cgroup. Null when the unit is
+    # stopped, the host has memory accounting off, or the agent is older.
+    mem_bytes = Column(BigInteger, nullable=True)
     last_seen = Column(DateTime, default=datetime.utcnow)
 
     vm = relationship("VM", back_populates="services")

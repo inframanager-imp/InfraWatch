@@ -87,7 +87,7 @@ def heartbeat(payload: schemas.HeartbeatIn, background_tasks: BackgroundTasks, d
         ))
     for s in payload.services:
         db.add(Service(vm_id=vm.id, name=s.name, status=s.status, sub_state=s.sub_state,
-                       is_custom=s.custom, started_at=s.started_at))
+                       is_custom=s.custom, started_at=s.started_at, mem_bytes=s.mem_bytes))
 
     # Replaced only when the agent sent a list. An agent whose kubectl did
     # not answer this tick sends nothing, and the last list it did send is

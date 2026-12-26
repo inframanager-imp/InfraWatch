@@ -190,6 +190,13 @@
     color:var(--accent-ink); font-size:12px; font-weight:600;
   }
   .link:hover{ text-decoration:underline; }
+  /* A resource name that opens its logs: reads as the name, acts as a link. */
+  .name-link{
+    background:none; border:0; padding:0; margin:0; cursor:pointer;
+    font:inherit; color:inherit; text-align:left;
+  }
+  .name-link:hover,.name-link:focus-visible{ color:var(--accent-ink); text-decoration:underline; }
+  .name-link:disabled{ cursor:default; color:inherit; text-decoration:none; }
   .link:disabled{ color:var(--muted); cursor:not-allowed; text-decoration:none; }
   @media (pointer:coarse){
     .btn,.tab,.sidebar-nav button,.link{ min-height:44px; }
@@ -2229,6 +2236,7 @@
                   <th class="sortable-th" data-sort-key="name">Name<span class="sort-arrow">&#8645;</span></th>
                   <th class="sortable-th" data-sort-key="status">Active<span class="sort-arrow">&#8645;</span></th>
                   <th class="sortable-th" data-sort-key="sub_state">Sub-state<span class="sort-arrow">&#8645;</span></th>
+                  <th class="sortable-th" data-sort-key="mem_bytes">Memory<span class="sort-arrow">&#8645;</span></th>
                   <th class="sortable-th" data-sort-key="started_at">Up since<span class="sort-arrow">&#8645;</span></th>
                   <th>Monitor</th><th>Logs</th><th></th>
                 </tr></thead>
@@ -4434,16 +4442,19 @@ function renderDetail(id) {
   }
 
   const sortedContainers = sortList(data.containers, dockerSort, dockerAccessors);
+  // A container with no limit of its own reports the VM's whole memory as
+  // its limit, so the largest limit on the box is the VM, not a setting.
+  const hostMemLimit = Math.max(0, ...data.containers.map(c => dockerMem(c.mem_usage).limit || 0));
   $('#dockerBody').innerHTML = sortedContainers.length === 0
     ? `<tr><td colspan="8" class="empty-state">No containers reported yet.</td></tr>`
     : sortedContainers.map(c => {
         const up = /up/i.test(c.status || '');
         return `
         <tr class="${c.monitor_enabled ? '' : 'row-dimmed'}">
-          <td class="cell-name">${escapeHtml(c.name)}</td>
+          <td class="cell-name"><button class="name-link" title="${c.logs_enabled ? 'Open live logs' : ''}" data-live-container="${escapeHtml(c.name)}" ${c.logs_enabled ? '' : 'disabled'}>${escapeHtml(c.name)}</button></td>
           <td><span class="pill ${up ? 'ok' : 'neutral'}">${escapeHtml(up ? 'running' : (c.status || 'stopped'))}</span></td>
           <td class="mono">${c.cpu_percent != null ? c.cpu_percent + '%' : '—'}</td>
-          <td class="cell-sub">${escapeHtml(c.mem_usage || '—')}</td>
+          <td class="mono">${dockerMemHtml(c.mem_usage, hostMemLimit)}</td>
           <td>${up ? upSince(c.started_at) : '<span class="cell-sub">—</span>'}</td>
           <td>${toggleHtml('container', c.name, 'monitor_enabled', c.monitor_enabled)}</td>
           <td>${toggleHtml('container', c.name, 'logs_enabled', c.logs_enabled)}</td>
@@ -4463,12 +4474,13 @@ function renderDetail(id) {
     btn.setAttribute('aria-pressed', String(btn.dataset.groupFilter === systemdGroupFilter));
   });
   $('#systemdBody').innerHTML = sortedServices.length === 0
-    ? `<tr><td colspan="7" class="empty-state">${data.services.length === 0 ? 'No services reported yet.' : 'No services in this group.'}</td></tr>`
+    ? `<tr><td colspan="8" class="empty-state">${data.services.length === 0 ? 'No services reported yet.' : 'No services in this group.'}</td></tr>`
     : sortedServices.map(s => `
         <tr class="${s.monitor_enabled ? '' : 'row-dimmed'}">
-          <td class="cell-name">${escapeHtml(s.name)}</td>
+          <td class="cell-name"><button class="name-link" title="${s.logs_enabled ? 'Open live logs' : ''}" data-live-service="${escapeHtml(s.name)}" ${s.logs_enabled ? '' : 'disabled'}>${escapeHtml(s.name)}</button></td>
           <td><span class="pill ${s.status === 'active' ? 'ok' : s.status === 'failed' ? 'crit' : 'neutral'}">${escapeHtml(s.status)}</span></td>
           <td class="cell-sub">${escapeHtml(s.sub_state || '—')}</td>
+          <td class="mono">${s.mem_bytes != null ? fmtBytes(s.mem_bytes) : '<span class="cell-sub">—</span>'}</td>
           <td>${s.status === 'active' ? upSince(s.started_at) : '<span class="cell-sub">—</span>'}</td>
           <td>${toggleHtml('service', s.name, 'monitor_enabled', s.monitor_enabled)}</td>
           <td>${toggleHtml('service', s.name, 'logs_enabled', s.logs_enabled)}</td>
@@ -4512,6 +4524,27 @@ function fmtBytes(n) {
   return Math.round(n / 1024) + ' KB';
 }
 
+// Docker reports memory as its own text, "8.578MiB / 61.91GiB". Read both
+// halves as bytes so they can be shown plainly and sorted as numbers.
+function dockerMem(text) {
+  const UNIT = { b: 1, kb: 1e3, mb: 1e6, gb: 1e9, tb: 1e12, kib: 1024, mib: 1048576, gib: 1073741824, tib: 1099511627776 };
+  const one = part => {
+    const m = /^\s*([\d.]+)\s*([a-z]+)\s*$/i.exec(part || '');
+    const mult = m && UNIT[m[2].toLowerCase()];
+    return mult ? parseFloat(m[1]) * mult : null;
+  };
+  const [used, limit] = String(text || '').split('/');
+  return { used: one(used), limit: one(limit) };
+}
+
+function dockerMemHtml(text, hostLimit) {
+  const m = dockerMem(text);
+  if (m.used == null) return text ? escapeHtml(text) : '<span class="cell-sub">—</span>';
+  // Only a limit someone set is worth showing; the VM's own size is not.
+  const capped = m.limit != null && m.limit < hostLimit * 0.99;
+  return fmtBytes(m.used) + (capped ? ` <span class="cell-sub">/ ${fmtBytes(m.limit)}</span>` : '');
+}
+
 function pm2Tone(status) {
   if (status === 'online') return 'ok';
   if (status === 'errored') return 'crit';
@@ -4531,7 +4564,7 @@ function renderProcesses(pm2, processes) {
     ? `${pm2.filter(a => a.status === 'online').length} of ${pm2.length} online` : '';
   $('#pm2Body').innerHTML = pm2.map(a => `
         <tr>
-          <td class="cell-name">${escapeHtml(a.name)}${a.pm_id != null ? ` <span class="cell-sub">#${a.pm_id}</span>` : ''}</td>
+          <td class="cell-name"><button class="name-link" title="Open live logs" data-live-pm2="${escapeHtml(a.user + '/' + a.name)}">${escapeHtml(a.name)}</button>${a.pm_id != null ? ` <span class="cell-sub">#${a.pm_id}</span>` : ''}</td>
           <td class="cell-sub">${escapeHtml(a.user)}</td>
           <td><span class="pill ${pm2Tone(a.status)}">${escapeHtml(a.status)}</span></td>
           <td class="mono">${a.cpu_percent != null ? a.cpu_percent + '%' : '—'}</td>
@@ -4615,7 +4648,7 @@ function renderPods(pods) {
     ? `<tr><td colspan="7" class="empty-state">${pods.length ? 'No pods match.' : 'No pods reported yet.'}</td></tr>`
     : shown.map(p => `
         <tr>
-          <td class="cell-name">${escapeHtml(p.name)}</td>
+          <td class="cell-name"><button class="name-link" title="Open live logs" data-live-pod="${escapeHtml(p.namespace + '/' + p.name)}">${escapeHtml(p.name)}</button></td>
           <td class="cell-sub">${escapeHtml(p.namespace)}</td>
           <td class="mono">${escapeHtml(p.ready || '—')}</td>
           <td><span class="pill ${podTone(p.status)}">${escapeHtml(p.status)}</span></td>
@@ -4957,7 +4990,7 @@ const dockerAccessors = {
   name: c => c.name,
   status: c => c.status,
   cpu_percent: c => c.cpu_percent,
-  mem_usage: c => c.mem_usage,
+  mem_usage: c => dockerMem(c.mem_usage).used,
   started_at: c => startedEpoch(c.started_at),
 };
 
@@ -4965,6 +4998,7 @@ const systemdAccessors = {
   name: s => s.name,
   status: s => s.status,
   sub_state: s => s.sub_state,
+  mem_bytes: s => s.mem_bytes,
   started_at: s => startedEpoch(s.started_at),
 };
 

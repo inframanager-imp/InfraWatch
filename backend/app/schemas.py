@@ -116,6 +116,7 @@ class ServiceOut(BaseModel):
     sub_state: Optional[str]
     is_custom: Optional[bool] = None
     started_at: Optional[datetime] = None
+    mem_bytes: Optional[int] = None
     last_seen: datetime
     monitor_enabled: bool = True
     logs_enabled: bool = True
@@ -213,6 +214,7 @@ class ServiceIn(BaseModel):
     status: str
     sub_state: Optional[str] = None
     started_at: Optional[datetime] = None
+    mem_bytes: Optional[int] = Field(default=None, ge=0)
 
     @field_validator("started_at")
     @classmethod

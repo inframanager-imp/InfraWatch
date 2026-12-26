@@ -426,6 +426,11 @@ def container_start_times():
     return started
 
 
+# Filled by service_start_times from the same systemctl call, so memory costs
+# no extra process per heartbeat.
+_service_memory = {}
+
+
 def service_start_times(names):
     """When each unit last entered active state, derived without timezones.
 
@@ -443,8 +448,10 @@ def service_start_times(names):
         return {}
     now = time.time()
     out = run(["systemctl", "show", "--property=Id",
-               "--property=ActiveEnterTimestampMonotonic"] + list(names), timeout=20)
+               "--property=ActiveEnterTimestampMonotonic",
+               "--property=MemoryCurrent"] + list(names), timeout=20)
     started = {}
+    _service_memory.clear()
     # Blocks are blank-line separated; systemd does not promise the order the
     # properties were asked for, so read each block as a whole.
     for block in out.split(chr(10) + chr(10)):
@@ -455,6 +462,12 @@ def service_start_times(names):
                 props[key.strip()] = value.strip()
         unit = props.get("Id")
         raw = props.get("ActiveEnterTimestampMonotonic")
+        # A stopped unit, or one on a host with memory accounting off,
+        # answers "[not set]" or the all-ones "infinity" value. Neither is
+        # a size.
+        mem = props.get("MemoryCurrent", "")
+        if unit and mem.isdigit() and int(mem) < 2 ** 60:
+            _service_memory[unit] = int(mem)
         if not unit or not raw:
             continue
         try:
@@ -538,6 +551,7 @@ def collect_services():
     started = service_start_times([s["name"] for s in services])
     for s in services:
         s["started_at"] = started.get(s["name"])
+        s["mem_bytes"] = _service_memory.get(s["name"]) if s["status"] == "active" else None
     return services
 
 

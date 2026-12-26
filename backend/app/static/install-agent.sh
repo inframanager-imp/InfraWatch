@@ -607,9 +607,16 @@ def _pod_status(pod):
 
 
 def _kubectl_pods(scope):
-    out = run(["kubectl", "get", "pods"] + scope + ["-o", "json", "--request-timeout=10s"], timeout=20)
+    # The exit code decides, not the output: refused a list, kubectl still
+    # prints a well-formed empty one and reports the refusal on stderr, so
+    # "not allowed to look" reads exactly like "nothing running".
     try:
-        return json.loads(out)["items"]
+        done = subprocess.run(
+            ["kubectl", "get", "pods"] + scope + ["-o", "json", "--request-timeout=10s"],
+            capture_output=True, text=True, timeout=20)
+        if done.returncode != 0:
+            return None
+        return json.loads(done.stdout)["items"]
     except Exception:
         return None
 

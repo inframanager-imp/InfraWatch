@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -14,11 +14,13 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/login", response_model=schemas.Token)
-def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    # Checked before any password work: a throttled account does no bcrypt and
-    # a correct guess cannot slip through mid-cooldown. Keyed by the submitted
-    # email, so one account under attack never locks anyone else out.
-    wait = throttle.retry_after(form.username)
+def login(request: Request, form: OAuth2PasswordRequestForm = Depends(),
+          db: Session = Depends(get_db)):
+    # Checked before any password work: a throttled caller does no bcrypt and
+    # a correct guess cannot slip through mid-cooldown. Counted per account
+    # and per caller address -- see throttle.py for what each window stops.
+    address = throttle.client_address(request)
+    wait = throttle.retry_after(form.username, address)
     if wait:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -30,11 +32,11 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
     if not user or not verify_password(form.password, user.password_hash):
         # Record against the email that was tried, whether or not it exists, so
         # guessing a real account's password is what the window counts.
-        throttle.record_failure(form.username)
+        throttle.record_failure(form.username, address)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
 
     # A correct sign-in wipes the account's failure history.
-    throttle.clear(form.username)
+    throttle.clear(form.username, address)
     # Recorded on the credential check, not on every authenticated request --
     # this is "last signed in", not "last seen".
     user.last_login_at = datetime.utcnow()

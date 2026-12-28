@@ -19,7 +19,7 @@ from ..audit import log_action
 from ..database import SessionLocal, get_db
 from ..kube import KubeError
 from ..models import AwsLogAccount, KubeCluster, User
-from ..security import get_current_user, get_user_from_token, require_admin
+from ..security import get_current_user, get_user_from_token, require_admin, websocket_token
 
 router = APIRouter(tags=["kube-logs"])
 
@@ -252,15 +252,17 @@ async def pod_log_snapshot(cluster_id: str, namespace: str, pod: str,
 
 @router.websocket("/kube-clusters/{cluster_id}/namespaces/{namespace}/pods/{pod}/logs/ws")
 async def pod_log_stream(websocket: WebSocket, cluster_id: str, namespace: str, pod: str,
-                         token: str, container: str | None = None, pods: str | None = None):
+                         token: str | None = None, container: str | None = None,
+                         pods: str | None = None):
     """Backlog then live follow, over the same socket shape the AWS and agent
     log viewers use, so the browser side is the same component."""
-    await websocket.accept()
+    token, proto = websocket_token(websocket, token)
+    await websocket.accept(subprotocol=proto)
     subset = _pods_subset(pods)
 
     db = SessionLocal()
     try:
-        user = get_user_from_token(token, db)
+        user = get_user_from_token(token, db) if token else None
         if not user:
             await websocket.close(code=4401)
             return

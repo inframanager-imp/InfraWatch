@@ -23,7 +23,8 @@ docker compose up --build
 
 - UI: http://localhost:8080
 - API: http://localhost:8000
-- Interactive docs: http://localhost:8000/docs
+- Interactive docs: http://localhost:8000/docs (off by default; set `ENABLE_DOCS=true` in `.env` to turn them on, never in production)
+- Both ports are published on `127.0.0.1` only. A TLS proxy on the same host reaches them there; set `BIND_ADDR=0.0.0.0` in `.env` only if another machine must connect directly.
 - Default admin (from `.env`): `admin@infrawatch.local` / `changeme123` — change this before any real deployment
 
 In `/docs`, click **Authorize** and log in with the admin email as the username.

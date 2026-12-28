@@ -36,7 +36,33 @@ logger = logging.getLogger(__name__)
 # head` in the container entrypoint before this app starts — not by
 # create_all(), which can only add new tables and silently never alters
 # existing ones.
-app = FastAPI(title="InfraWatch API")
+app = FastAPI(
+    title="InfraWatch API",
+    docs_url="/docs" if settings.enable_docs else None,
+    redoc_url="/redoc" if settings.enable_docs else None,
+    openapi_url="/openapi.json" if settings.enable_docs else None,
+)
+
+if settings.jwt_secret in ("change-me-in-prod", "dev-secret-change-me", ""):
+    logger.warning("JWT_SECRET is not set to a private value -- anyone who knows "
+                   "the default can forge a sign-in. Set JWT_SECRET in .env.")
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    """The API's own copy of the headers the app page carries.
+
+    The browser only ever asks this for JSON, but a response that is opened
+    directly -- an export, an error page -- must still refuse to be framed or
+    content-type-guessed. HSTS is ignored over plain HTTP, so it is harmless
+    on a local run and does its job behind the TLS proxy.
+    """
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
 
 # CORS_ORIGINS="*" (default, local dev) or a comma-separated list of real origins in production.
 cors_origins = ["*"] if settings.cors_origins.strip() == "*" else [o.strip() for o in settings.cors_origins.split(",")]

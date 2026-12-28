@@ -17,7 +17,7 @@ from ..cloudwatch import (
 from ..s3 import forget as forget_s3
 from ..database import SessionLocal, get_db
 from ..models import AwsLogAccount, AwsLogLabel, User
-from ..security import get_current_user, get_user_from_token, require_admin, get_download_user
+from ..security import get_current_user, get_user_from_token, require_admin, get_download_user, websocket_token
 
 router = APIRouter(tags=["aws-logs"])
 
@@ -318,14 +318,16 @@ def set_log_group_label(account_id: str, payload: schemas.LogGroupLabelIn,
 
 
 @router.websocket("/aws-log-accounts/{account_id}/logs/ws")
-async def aws_logs_ws(websocket: WebSocket, account_id: str, token: str, log_group: str):
+async def aws_logs_ws(websocket: WebSocket, account_id: str, log_group: str,
+                      token: str | None = None):
     """Backlog then live tail, over the same socket shape the agent log viewer
     uses, so the browser side is the same component."""
-    await websocket.accept()
+    token, proto = websocket_token(websocket, token)
+    await websocket.accept(subprotocol=proto)
 
     db = SessionLocal()
     try:
-        user = get_user_from_token(token, db)
+        user = get_user_from_token(token, db) if token else None
         if not user:
             await websocket.close(code=4401)
             return

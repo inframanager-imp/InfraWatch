@@ -47,6 +47,26 @@ def get_user_from_token(token: str, db: Session) -> User | None:
     return db.query(User).filter(User.email == email).first()
 
 
+# The browser cannot set an Authorization header on a WebSocket, and a token
+# in the URL ends up in every proxy's access log. The handshake's
+# subprotocol list is the one header it can set, so the token rides there:
+# the page offers [WS_AUTH_PROTOCOL, <token>] and the server picks the first.
+WS_AUTH_PROTOCOL = "infrawatch.auth"
+
+
+def websocket_token(websocket, query_token: str | None) -> tuple[str | None, str | None]:
+    """The stream's credential and the subprotocol to accept with.
+
+    The query-string form is still read so a page loaded before this change
+    keeps working until it is refreshed; the current page never sends it.
+    """
+    offered = [p.strip() for p in
+               (websocket.headers.get("sec-websocket-protocol") or "").split(",") if p.strip()]
+    if len(offered) >= 2 and offered[0] == WS_AUTH_PROTOCOL:
+        return offered[1], WS_AUTH_PROTOCOL
+    return query_token, None
+
+
 def create_download_ticket(subject: str) -> str:
     """A credential for one file download, safe to put in a URL.
 

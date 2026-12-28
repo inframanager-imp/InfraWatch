@@ -380,9 +380,15 @@ class DiskIn(BaseModel):
         return None if value is None or value < 0 else float(value)
 
 
+# Kubernetes itself only allows lowercase letters, digits, "-" and "." in
+# these. Anything else did not come from a cluster, and the names end up in
+# the page and in a kubectl command line, so it is refused at the door.
+K8S_NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
+
+
 class PodIn(BaseModel):
-    namespace: str = Field(max_length=253)
-    name: str = Field(max_length=253)
+    namespace: str = Field(max_length=253, pattern=K8S_NAME)
+    name: str = Field(max_length=253, pattern=K8S_NAME)
     ready: Optional[str] = Field(default=None, max_length=16)
     status: str = Field(max_length=64)
     restarts: Optional[int] = None

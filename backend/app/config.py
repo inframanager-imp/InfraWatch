@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     admin_email: str = "admin@infrawatch.local"
     admin_password: str = "changeme123"
     cors_origins: str = "*"  # comma-separated list, or "*" for local dev
+    # The interactive API docs and the OpenAPI schema are a full map of every
+    # route. Off unless asked for, so a production deploy never publishes it.
+    enable_docs: bool = False
 
     # Alert email notifications — entirely optional. Leaving smtp_host empty
     # disables sending outright (see app/notifications.py), same "degrades

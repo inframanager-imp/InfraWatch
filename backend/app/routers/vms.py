@@ -14,7 +14,7 @@ from ..logfolders import ScanUnavailable, apply_scan, is_pattern, scan_folder
 from ..models import (AlertGroup, Container, Environment, LogSource, Pm2App, Pod, Process,
                       ResourceSetting,
                       Service, User, VM, VMAlertGroup)
-from ..security import get_current_user, get_user_from_token, hash_password, require_admin, get_download_user
+from ..security import get_current_user, get_user_from_token, hash_password, require_admin, get_download_user, websocket_token
 from ..streams import (
     KEEPALIVE_SECONDS, STREAM_PING, agent_sockets, browser_sockets, export_queues,
     stream_vms,
@@ -560,13 +560,14 @@ async def export_logs(
 
 
 @router.websocket("/{vm_id}/logs/ws")
-async def logs_ws(websocket: WebSocket, vm_id: str, token: str, type: str, name: str,
-                  container: str | None = None):
-    await websocket.accept()
+async def logs_ws(websocket: WebSocket, vm_id: str, type: str, name: str,
+                  token: str | None = None, container: str | None = None):
+    token, proto = websocket_token(websocket, token)
+    await websocket.accept(subprotocol=proto)
 
     db = SessionLocal()
     try:
-        user = get_user_from_token(token, db)
+        user = get_user_from_token(token, db) if token else None
         if not user:
             await websocket.close(code=4401)
             return

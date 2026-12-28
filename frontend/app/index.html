@@ -3824,7 +3824,7 @@ function showSearchHits(hits) {
     ? '<div class="search-empty">Nothing matches that.</div>'
     : hits.map((h, i) => `<button type="button" class="search-hit" data-hit="${i}">
         <span class="search-hit-main"><b>${escapeHtml(h.label)}</b><span>${escapeHtml(h.sub)}</span></span>
-        <span class="kind">${h.kind}</span>
+        <span class="kind">${escapeHtml(h.kind)}</span>
       </button>`).join('');
   box.querySelectorAll('[data-hit]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -4519,7 +4519,7 @@ function renderUrlMonitors(vmId) {
   const rows = urlMonitors.map(mon => {
     const status = mon.enabled ? (mon.last_status || 'unknown') : 'paused';
     const pill = mon.enabled
-      ? `<span class="pill ${MON_STATUS[mon.last_status] || 'neutral'}">${mon.last_status || 'pending'}</span>`
+      ? `<span class="pill ${MON_STATUS[mon.last_status] || 'neutral'}">${escapeHtml(mon.last_status || 'pending')}</span>`
       : '<span class="pill neutral">paused</span>';
     return `
       <tr class="${mon.enabled ? '' : 'row-dimmed'}">
@@ -5032,7 +5032,7 @@ function renderDetail(id) {
       <td>${escapeHtml(a.message)}</td>
       <td class="cell-sub">${shortAgo(a.first_seen)} ago</td>
       <td class="cell-sub">${shortAgo(a.last_seen)} ago</td>
-      <td><span class="pill ${a.status === 'active' ? (a.severity === 'critical' ? 'crit' : 'warn') : 'resolved'}">${a.status}</span></td>
+      <td><span class="pill ${a.status === 'active' ? (a.severity === 'critical' ? 'crit' : 'warn') : 'resolved'}">${escapeHtml(a.status)}</span></td>
       <td>${alertActionsHtml(a)}</td>
     </tr>`).join('');
   wireAlertActions('#alertsBody');
@@ -5321,7 +5321,9 @@ function vmLogLineHtml(raw) {
     const tag = `<span class="lg-pod" style="--ph:${podHue(marked.pod)}" title="${escapeHtml(marked.pod)}">${escapeHtml(name)}</span>`;
     // Every attribute value in the row is escaped, so the first '>' is the
     // end of its opening tag.
-    return vmLogLineHtml(marked.text).replace('>', '>' + tag);
+    // A function, not a string: a replacement string expands $-patterns, and a
+    // pod name is not ours to trust with those.
+    return vmLogLineHtml(marked.text).replace('>', () => '>' + tag);
   }
   const p = parseLogLine(raw);
   if (!p) {
@@ -5340,6 +5342,11 @@ function vmLogLineHtml(raw) {
     + `<span class="lg-n">${escapeHtml(p.short)}</span>`
     + `<span class="msg">${escapeHtml(p.msg)}</span></div>`;
 }
+
+// The sign-in token for a stream goes in the handshake's subprotocol header,
+// never in the address: an address is what proxies write to their logs.
+const WS_AUTH = 'infrawatch.auth';
+function wsAuth() { return [WS_AUTH, token]; }
 
 function wsBase() {
   return API_BASE.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:');
@@ -5953,10 +5960,10 @@ function connectLiveLogsStream(resume = false) {
   $('#liveLogsFootSource').textContent = `streaming ${caption}`;
   $('#liveLogsFsTitle').textContent = caption;
 
-  const url = wsBase() + `/vms/${vmId}/logs/ws?token=${encodeURIComponent(token)}`
-    + `&type=${encodeURIComponent(type)}&name=${encodeURIComponent(name)}`
+  const url = wsBase() + `/vms/${vmId}/logs/ws`
+    + `?type=${encodeURIComponent(type)}&name=${encodeURIComponent(name)}`
     + (container ? `&container=${encodeURIComponent(container)}` : '');
-  const socket = new WebSocket(url);
+  const socket = new WebSocket(url, wsAuth());
   liveLogsSocket = socket;
 
   // Not "Live" yet: what arrives first is the replayed history, and calling
@@ -6116,8 +6123,8 @@ function connectPodStreams(pods, vmId) {
 }
 
 function openPodStream(s, gen, vmId, first) {
-  const socket = new WebSocket(wsBase() + `/vms/${vmId}/logs/ws?token=${encodeURIComponent(token)}`
-    + `&type=pod&name=${encodeURIComponent(s.key)}`);
+  const socket = new WebSocket(wsBase() + `/vms/${vmId}/logs/ws`
+    + `?type=pod&name=${encodeURIComponent(s.key)}`, wsAuth());
   s.socket = socket;
   const emit = text => {
     const raw = podMark(s.key, text);
@@ -6674,7 +6681,7 @@ $('#vmForm').addEventListener('submit', async e => {
           body: JSON.stringify({ alert_group_ids: groupIds }),
         }).catch(() => { /* the VM exists; assignment can be redone from Edit */ });
       }
-      const cmd = `curl -sSL ${API_BASE}/install-agent.sh | sudo bash -s -- \\\n  --server=${API_BASE} \\\n  --token=${created.agent_token} \\\n  --name=${created.name}`;
+      const cmd = `curl -sSL ${API_BASE}/install-agent.sh | sudo bash -s -- \\\n  --server=${API_BASE} \\\n  --token=${created.agent_token} \\\n  --name=${shellArg(created.name)}`;
       $('#installCmd').textContent = cmd;
       $('#vmModalTitle').textContent = 'Install the agent';
       $('#vmModalForm').style.display = 'none';
@@ -8226,8 +8233,8 @@ function openAwsGroup(group) {
   setAwsStatus('', 'Connecting…');
 
   const url = wsBase() + `/aws-log-accounts/${awsSelectedAccount}/logs/ws`
-    + `?token=${encodeURIComponent(token)}&log_group=${encodeURIComponent(group)}`;
-  const socket = new WebSocket(url);
+    + `?log_group=${encodeURIComponent(group)}`;
+  const socket = new WebSocket(url, wsAuth());
   awsSocket = socket;
   // CloudWatch replays a backlog before the live tail starts, exactly as
   // the agent does, so the viewer says so rather than claiming Live over a
@@ -8626,10 +8633,11 @@ function openK8sStream() {
 
   const url = wsBase()
     + `/kube-clusters/${k8sSelCluster}/namespaces/${encodeURIComponent(k8sSelNs)}/pods/${encodeURIComponent(k8sSelPod)}/logs/ws`
-    + `?token=${encodeURIComponent(token)}`
-    + (k8sSelContainer ? `&container=${encodeURIComponent(k8sSelContainer)}` : '')
-    + (subset.length ? `&pods=${encodeURIComponent(subset.join(','))}` : '');
-  const socket = new WebSocket(url);
+    + '?' + new URLSearchParams({
+      ...(k8sSelContainer ? { container: k8sSelContainer } : {}),
+      ...(subset.length ? { pods: subset.join(',') } : {}),
+    });
+  const socket = new WebSocket(url, wsAuth());
   k8sSocket = socket;
   socket.onopen = () => k8sLogView.begin(true, $('#k8sViewerTitle').textContent);
   socket.onmessage = ev => k8sLogView.push(ev.data);
@@ -9221,7 +9229,7 @@ function renderAllUrlMonitors() {
             : '<span class="cell-sub">not on a VM</span>'}</td>
           <td><span class="pill neutral">${escapeHtml(mon.check_from)}</span></td>
           <td>${mon.enabled
-            ? `<span class="pill ${MON_STATUS[mon.last_status] || 'neutral'}">${mon.last_status || 'pending'}</span>`
+            ? `<span class="pill ${MON_STATUS[mon.last_status] || 'neutral'}">${escapeHtml(mon.last_status || 'pending')}</span>`
             : '<span class="pill neutral">paused</span>'}
             ${mon.last_error ? `<div class="mon-sub">${escapeHtml(mon.last_error)}</div>` : ''}</td>
           <td class="mono">${mon.last_code != null ? mon.last_code : '—'}</td>
@@ -9699,7 +9707,7 @@ function renderAlertCardRow(row) {
     return `
       <div class="alert-card-row ${isSnoozed(a) ? 'row-dimmed' : ''}">
         <span class="pill ${a.severity === 'critical' ? 'crit' : 'warn'}">${a.severity === 'critical' ? 'Critical' : 'Warning'}</span>
-        <span class="alert-type-pill">${alertTypeLabel(a.resource_type)}</span>
+        <span class="alert-type-pill">${escapeHtml(alertTypeLabel(a.resource_type))}</span>
         <div class="alert-main">
           <span class="alert-res">${escapeHtml(a.resource_name)}</span>
           <div class="alert-msg-sub">${escapeHtml(a.message)}</div>
@@ -9726,7 +9734,7 @@ function renderAlertCardRow(row) {
   return `
     <div class="alert-card-row">
       <span class="pill ${row.severity === 'critical' ? 'crit' : 'warn'}">${row.severity === 'critical' ? 'Critical' : 'Warning'}</span>
-      <span class="alert-type-pill">${alertTypeLabel(row.resource_type)}</span>
+      <span class="alert-type-pill">${escapeHtml(alertTypeLabel(row.resource_type))}</span>
       <div class="alert-main">
         <span class="alert-res">${row.count} ${noun}</span>
         <div class="alert-msg-sub">${escapeHtml(joinAlertNames(row.names, 4))} ${escapeHtml(row.message)}</div>
@@ -9860,7 +9868,7 @@ function alertActionsHtml(a) {
     return `<span class="status-badge snoozed"><i></i>Snoozed until ${until}</span> <button class="btn small ghost" data-unsnooze-alert="${a.id}">Undo</button>`;
   }
   if (a.acknowledged_at) {
-    return `<span class="status-badge"><i></i>Acked by ${a.acknowledged_by} · ${timeAgo(a.acknowledged_at)}</span> <button class="btn small ghost" data-unack-alert="${a.id}">Undo</button>`;
+    return `<span class="status-badge"><i></i>Acked by ${escapeHtml(a.acknowledged_by)} · ${timeAgo(a.acknowledged_at)}</span> <button class="btn small ghost" data-unack-alert="${a.id}">Undo</button>`;
   }
   return `
     <div class="ack-actions">
@@ -10611,6 +10619,13 @@ $('#userCancelBtn').addEventListener('click', () => $('#addUserOverlay').style.d
 
 // Escapes quotes too -- these strings land in attribute values as well as
 // text nodes, and container/unit names come straight from the agent.
+// For a value pasted into a root shell: left bare when it is plainly safe,
+// otherwise single-quoted so nothing inside it is read as a command.
+function shellArg(v) {
+  v = String(v == null ? '' : v);
+  return /^[A-Za-z0-9._-]+$/.test(v) ? v : "'" + v.replace(/'/g, "'\\''") + "'";
+}
+
 function escapeHtml(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')

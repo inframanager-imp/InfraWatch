@@ -531,53 +531,65 @@
     background-size:48px 48px;
     -webkit-mask-image:radial-gradient(circle at center,#000 25%,transparent 75%);
     mask-image:radial-gradient(circle at center,#000 25%,transparent 75%); }
-  .boot-inner{ position:relative; z-index:2; width:min(640px,94vw); padding:44px 48px 36px;
-    text-align:center; color:#e2e8f0; background:rgba(11,18,38,.55);
-    border:1px solid rgba(148,163,184,.16); border-radius:24px;
-    backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
-    box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.05);
-    animation:bootEnter .8s cubic-bezier(.2,.8,.2,1); }
-  .boot-stage{ position:relative; height:300px; max-width:520px; margin:0 auto; }
-  .boot-sources{ position:absolute; left:0; top:0; bottom:0; display:flex; flex-direction:column; justify-content:space-between; }
-  .boot-src{ display:flex; flex-direction:column; align-items:center; gap:7px; }
-  .boot-src-icon{ width:56px; height:56px; border-radius:15px; display:flex; align-items:center; justify-content:center;
-    background:#111c38; border:1px solid #243457; color:#93c5fd; transition:box-shadow .25s,border-color .25s; }
-  .boot-src-icon.ping{ border-color:#3b82f6; box-shadow:0 0 22px rgba(59,130,246,.6); }
-  .boot-src-icon svg{ width:27px; height:27px; }
-  .boot-src-name{ font-family:var(--mono); font-size:12px; color:#94a3b8; letter-spacing:1px; }
-  .boot-target{ position:absolute; right:14px; top:50%; width:116px; height:116px; transform:translateY(-50%); }
-  .boot-ring{ position:absolute; inset:-14px; border-radius:32px; border:3px solid transparent;
-    border-top-color:#60a5fa; border-right-color:#22d3ee; filter:drop-shadow(0 0 10px rgba(34,211,238,.7));
-    animation:bootSpin 2.4s linear infinite; }
-  .boot-core{ position:absolute; inset:0; border-radius:26px; display:flex; align-items:center; justify-content:center;
-    background:linear-gradient(145deg,#1e3a8a,#0b1735); color:#bfdbfe;
-    box-shadow:0 0 50px rgba(59,130,246,.45),inset 0 0 24px rgba(96,165,250,.3);
-    animation:bootBreathe 2.2s ease-in-out infinite; }
-  .boot-core svg{ width:50px; height:50px; filter:drop-shadow(0 0 6px rgba(147,197,253,.9)); }
-  .boot-target-label{ position:absolute; left:50%; bottom:-36px; transform:translateX(-50%); white-space:nowrap;
-    font-family:var(--mono); font-size:12px; color:#94a3b8; letter-spacing:1px; }
-  .boot-dot{ position:absolute; left:0; top:0; width:10px; height:10px; border-radius:50%; pointer-events:none; }
-  .boot-dot.info{ background:#3b82f6; box-shadow:0 0 10px #3b82f6; }
-  .boot-dot.ok{ background:#22d3ee; box-shadow:0 0 10px #22d3ee; }
-  .boot-dot.warn{ background:#f59e0b; box-shadow:0 0 10px #f59e0b; }
-  .boot-dot.error{ background:#ef4444; box-shadow:0 0 10px #ef4444; }
-  .boot-word{ margin-top:34px; font-size:38px; font-weight:700; letter-spacing:-.5px;
-    background:linear-gradient(90deg,#fff 0%,#93c5fd 40%,#67e8f9 70%,#fff 100%); background-size:200% auto;
-    -webkit-background-clip:text; background-clip:text; color:transparent; animation:bootShine 4s linear infinite; }
-  .boot-status{ margin-top:8px; font-family:var(--mono); font-size:13px; color:#94a3b8; letter-spacing:.03em; }
-  .boot-counter{ margin-top:16px; font-family:var(--mono); font-size:14px; color:#64748b; }
-  .boot-counter b{ font-size:22px; color:#93c5fd; font-weight:700; font-variant-numeric:tabular-nums; }
-  .boot-legend{ display:flex; justify-content:center; gap:20px; margin-top:20px; font-family:var(--mono); font-size:11px; color:#94a3b8; }
-  .boot-legend span{ display:flex; align-items:center; gap:6px; }
-  .boot-legend i{ width:8px; height:8px; border-radius:50%; display:inline-block; }
-  @keyframes bootSpin{ to{ transform:rotate(360deg); } }
-  @keyframes bootBreathe{ 50%{ transform:scale(1.05); } }
-  @keyframes bootShine{ to{ background-position:200% center; } }
+  .boot-inner{ position:relative; z-index:2; width:min(720px,100%); padding:44px 48px 36px;
+    text-align:center; color:#eef3ff;
+    background:linear-gradient(180deg,rgba(16,27,60,.72),rgba(7,13,32,.82));
+    border:1px solid rgba(140,170,255,.16); border-radius:28px;
+    backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    box-shadow:0 40px 120px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.07);
+    animation:bootEnter .8s cubic-bezier(.22,.8,.24,1); }
+  /* Sources on the left, the index on the right; the canvas between them
+     draws the log lines in flight and the ring round the index. */
+  .boot-stage{ position:relative; height:252px; display:flex; align-items:center; justify-content:space-between;
+    padding:0 6px; margin-bottom:26px; }
+  .boot-stage canvas{ position:absolute; inset:0; width:100%; height:100%; }
+  .boot-sources{ position:relative; display:flex; flex-direction:column; gap:20px; }
+  .boot-src, .boot-target{ position:relative; display:flex; flex-direction:column; align-items:center; gap:7px; }
+  .boot-src-name, .boot-target-label{ font-family:var(--mono); font-size:11px; letter-spacing:.14em; color:#8fa3c8; }
+  .boot-src-icon{ width:58px; height:58px; border-radius:17px; display:grid; place-items:center; color:#c7dcff;
+    background:linear-gradient(160deg,rgba(52,86,176,.5),rgba(14,26,62,.75));
+    border:1px solid rgba(140,175,255,calc(.24 + var(--a,0)*.5));
+    box-shadow:0 0 calc(var(--a,0)*26px) rgba(80,150,255,calc(var(--a,0)*.7)),inset 0 1px 0 rgba(255,255,255,.08); }
+  .boot-src-icon svg{ width:26px; height:26px; }
+  .boot-target{ margin-right:40px; }
+  .boot-core{ width:124px; height:124px; border-radius:34px; display:grid; place-items:center; color:#fff;
+    border:1px solid rgba(170,200,255,.45); background:linear-gradient(150deg,#3a78ff,#1a3ba6 70%);
+    box-shadow:0 18px 50px rgba(37,99,235,.5),0 0 calc(18px + var(--a,0)*34px) rgba(70,150,255,calc(.35 + var(--a,0)*.4)),inset 0 1px 0 rgba(255,255,255,.28);
+    transform:scale(calc(1 + var(--a,0)*.035)); }
+  .boot-core svg{ width:52px; height:52px; }
+  .boot-target-label{ margin-top:20px; white-space:nowrap; }
+  .boot-word{ font-size:42px; line-height:1.1; font-weight:700; letter-spacing:-.8px;
+    background:linear-gradient(100deg,#fff 0%,#cfe0ff 38%,#7fb2ff 50%,#cfe0ff 62%,#fff 100%); background-size:240% 100%;
+    -webkit-background-clip:text; background-clip:text; color:transparent; animation:bootShine 5s linear infinite; }
+  .boot-status{ margin-top:12px; height:20px; font-family:var(--mono); font-size:13.5px; color:#8fa3c8; }
+  .boot-status span{ display:inline-block; transition:opacity .2s ease, transform .2s ease; }
+  .boot-status span.swap{ opacity:0; transform:translateY(6px); }
+  .boot-status span.ok{ color:#34d399; }
+  .boot-bar{ margin:22px auto 0; width:min(360px,100%); height:4px; border-radius:4px; background:rgba(140,170,255,.14); overflow:hidden; }
+  .boot-bar i{ display:block; height:100%; border-radius:4px; transform-origin:left; transform:scaleX(0);
+    background:linear-gradient(90deg,#3b82f6,#22d3ee); box-shadow:0 0 14px rgba(56,189,248,.8); }
+  .boot-meta{ margin:12px auto 0; width:min(360px,100%); display:flex; justify-content:space-between; align-items:baseline;
+    font-family:var(--mono); font-size:12.5px; color:#8fa3c8; font-variant-numeric:tabular-nums; }
+  .boot-meta b{ font-size:19px; font-weight:700; color:#a9c8ff; margin-right:7px; }
+  .boot-legend{ display:flex; justify-content:center; gap:22px; margin-top:26px; font-family:var(--mono); font-size:11px;
+    letter-spacing:.12em; color:#8fa3c8; }
+  .boot-legend span{ display:inline-flex; align-items:center; gap:7px; }
+  .boot-legend i{ width:7px; height:7px; border-radius:50%; display:inline-block; background:var(--c); box-shadow:0 0 8px var(--c); }
+  @keyframes bootShine{ from{ background-position:120% 0; } to{ background-position:-120% 0; } }
   @keyframes bootDrift{ to{ transform:translate(80px,60px) scale(1.15); } }
   @keyframes bootEnter{ from{ opacity:0; transform:translateY(20px) scale(.97); } }
+  @media (max-width:560px){
+    #bootLoading{ padding:12px; }
+    .boot-inner{ padding:28px 20px 26px; border-radius:22px; }
+    .boot-stage{ height:214px; margin-bottom:20px; padding:0; }
+    .boot-sources{ gap:14px; }
+    .boot-src-icon{ width:48px; height:48px; border-radius:14px; } .boot-src-icon svg{ width:22px; height:22px; }
+    .boot-target{ margin-right:14px; }
+    .boot-core{ width:92px; height:92px; border-radius:26px; } .boot-core svg{ width:40px; height:40px; }
+    .boot-word{ font-size:32px; } .boot-legend{ gap:14px; flex-wrap:wrap; }
+  }
   @media (prefers-reduced-motion:reduce){
-    .boot-glow,.boot-ring,.boot-core,.boot-word,.boot-inner{ animation:none; }
-    .boot-core{ box-shadow:0 0 30px rgba(59,130,246,.35); }
+    .boot-glow,.boot-word,.boot-inner{ animation:none; }
     .boot-word{ -webkit-background-clip:border-box; background-clip:border-box; background:none; color:#d4e6ff; }
   }
   /* Fixed-height app frame: the shell fills the viewport and never scrolls as a
@@ -2098,6 +2110,7 @@
   <div class="boot-grid" aria-hidden="true"></div>
   <div class="boot-inner">
     <div class="boot-stage" id="bootStage" aria-hidden="true">
+      <canvas id="bootCanvas"></canvas>
       <div class="boot-sources">
         <div class="boot-src">
           <div class="boot-src-icon" id="bootSrcVm">
@@ -2128,10 +2141,9 @@
           <div class="boot-src-name">K8S</div>
         </div>
       </div>
-      <div class="boot-target" id="bootTarget">
-        <div class="boot-ring"></div>
-        <div class="boot-core">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <div class="boot-target">
+        <div class="boot-core" id="bootTarget">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/>
             <line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="15" y2="16"/>
           </svg>
@@ -2139,14 +2151,15 @@
         <div class="boot-target-label">LOG INDEX</div>
       </div>
     </div>
-    <div class="boot-word">Infra<span>Watch</span></div>
-    <div class="boot-status" id="bootStatus">Starting&hellip;</div>
-    <div class="boot-counter"><b id="bootCount">0</b> logs ingested</div>
+    <div class="boot-word">InfraWatch</div>
+    <div class="boot-status"><span id="bootStatus">Starting&hellip;</span></div>
+    <div class="boot-bar" aria-hidden="true"><i id="bootBar"></i></div>
+    <div class="boot-meta" aria-hidden="true"><span><b id="bootCount">0</b>logs ingested</span><span id="bootPct">0%</span></div>
     <div class="boot-legend" aria-hidden="true">
-      <span><i style="background:#3b82f6"></i>INFO</span>
-      <span><i style="background:#22d3ee"></i>DEBUG</span>
-      <span><i style="background:#f59e0b"></i>WARN</span>
-      <span><i style="background:#ef4444"></i>ERROR</span>
+      <span style="--c:#60a5fa"><i></i>INFO</span>
+      <span style="--c:#22d3ee"><i></i>DEBUG</span>
+      <span style="--c:#f59e0b"><i></i>WARN</span>
+      <span style="--c:#f05252"><i></i>ERROR</span>
     </div>
   </div>
 </div>
@@ -3933,63 +3946,212 @@ $('#logoutBtn').addEventListener('click', logout);
    arrive behind it, so name the stage rather than leaving a logo on screen
    with no sign of life. */
 function bootStatus(text) {
+  // "Ready" is shown when the bar gets there, not the moment the data lands:
+  // the screen is held a little longer and would otherwise say Ready over a
+  // half-full bar.
+  if (text === 'Ready') { bootFx.ready = true; return; }
+  bootSetLabel(text);
+}
+
+function bootSetLabel(text, ok) {
   const el = $('#bootStatus');
-  if (el) el.textContent = text;
+  if (!el || bootFx.label === text) return;
+  bootFx.label = text;
+  el.classList.add('swap');
+  setTimeout(() => {
+    el.textContent = text;
+    el.classList.toggle('ok', !!ok);
+    el.classList.remove('swap');
+  }, 200);
 }
 
 /* The boot splash animates log events streaming from VMs and ECS into the log
    index. It is decorative, so it pauses under reduced-motion, and the real
    stage text (Restoring session, Loading fleet, Ready) carries the progress. */
-let bootFxTimers = [];
 let bootShownAt = 0;
 const BOOT_MIN_MS = 8000;   // keep the splash up long enough to be seen
+// Mostly INFO, as real logs are; the rare red one is what the eye goes to.
+const BOOT_LEVELS = [['#60a5fa', .62], ['#22d3ee', .2], ['#f59e0b', .12], ['#f05252', .06]];
+const bootFx = { raf: 0, ready: false, finishing: false, done: false, prep: false, label: '',
+  p: 0, total: 0, last: 0, acc: 0, lastRipple: 0, W: 0, H: 0, paths: [], hub: null,
+  parts: [], ripples: [], srcGlow: [0, 0, 0], idxGlow: 0 };
+const bootEase = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+/* Where the sources and the index sit inside the stage. Read from the page
+   rather than fixed, so the same drawing fits a phone. */
+function bootLayout() {
+  const stage = $('#bootStage'), cv = $('#bootCanvas');
+  const f = stage.getBoundingClientRect();
+  if (!f.width) return false;
+  const d = Math.min(2, window.devicePixelRatio || 1);
+  bootFx.W = f.width; bootFx.H = f.height;
+  cv.width = Math.round(f.width * d); cv.height = Math.round(f.height * d);
+  cv.getContext('2d').setTransform(d, 0, 0, d, 0, 0);
+  const i = $('#bootTarget').getBoundingClientRect();
+  const hub = { x: i.left - f.left + i.width / 2, y: i.top - f.top + i.height / 2, r: i.width / 2 + 16 };
+  // How far a ripple can spread before the edge of the canvas would cut it.
+  hub.room = Math.max(6, Math.min(f.width - hub.x, hub.y, f.height - hub.y) - hub.r - 3);
+  bootFx.hub = hub;
+  const ex = hub.x - hub.r - 2, ey = hub.y;
+  bootFx.paths = ['#bootSrcVm', '#bootSrcEcs', '#bootSrcK8s'].map(id => {
+    const r = $(id).getBoundingClientRect();
+    const sx = r.right - f.left + 6, sy = r.top - f.top + r.height / 2, dx = ex - sx;
+    return [sx, sy, sx + dx * .52, sy, ex - dx * .46, ey, ex, ey];
+  });
+  return true;
+}
+
+function bootPoint(q, t) {
+  const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+  return [a * q[0] + b * q[2] + c * q[4] + d * q[6], a * q[1] + b * q[3] + c * q[5] + d * q[7]];
+}
 
 function startBootFx() {
   bootShownAt = Date.now();
-  stopBootFx();                                      // never stack timers
-  const stage = $('#bootStage'), target = $('#bootTarget');
-  const srcs = [$('#bootSrcVm'), $('#bootSrcEcs'), $('#bootSrcK8s')];
-  const levels = ['info', 'info', 'info', 'ok', 'ok', 'warn', 'error'];
-  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const center = el => {
-    const s = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
-    return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 };
-  };
-  if (stage && target && !reduce) {
-    bootFxTimers.push(setInterval(() => {
-      const src = srcs[Math.floor(Math.random() * srcs.length)];
-      if (!src) return;
-      const from = center(src), to = center(target);
-      const dot = document.createElement('div');
-      dot.className = 'boot-dot ' + levels[Math.floor(Math.random() * levels.length)];
-      stage.appendChild(dot);
-      src.classList.add('ping');
-      setTimeout(() => src.classList.remove('ping'), 250);
-      const midY = (from.y + to.y) / 2 + (Math.random() * 50 - 25);
-      dot.animate([
-        { transform: `translate(${from.x - 5}px,${from.y - 5}px) scale(.6)`, opacity: 0 },
-        { transform: `translate(${from.x + 44}px,${from.y - 5}px) scale(1)`, opacity: 1, offset: .12 },
-        { transform: `translate(${(from.x + to.x) / 2}px,${midY}px) scale(1)`, opacity: 1, offset: .55 },
-        { transform: `translate(${to.x - 60}px,${to.y - 5}px) scale(.9)`, opacity: 1, offset: .9 },
-        { transform: `translate(${to.x - 34}px,${to.y - 5}px) scale(.3)`, opacity: 0 },
-      ], { duration: 2500 + Math.random() * 800, easing: 'ease-in' }).onfinish = () => dot.remove();
-    }, 240));
-  }
-  // A decorative ingest tally -- flavour for the splash, not real data.
-  let n = 0;
-  const cEl = $('#bootCount');
-  if (cEl) bootFxTimers.push(setInterval(() => {
-    n += Math.round(220 + Math.random() * 380);
-    cEl.textContent = n.toLocaleString();
-  }, 140));
+  stopBootFx();                                      // never two loops at once
+  Object.assign(bootFx, { ready: false, finishing: false, done: false, prep: false, p: 0, last: 0, acc: 0,
+    W: 0, parts: [], ripples: [], srcGlow: [0, 0, 0], idxGlow: 0,
+    // A decorative ingest tally -- flavour for the splash, not real data.
+    total: 18000 + Math.round(Math.random() * 14000) });
+  $('#bootBar').style.transform = 'scaleX(0)';
+  $('#bootPct').textContent = '0%';
+  $('#bootCount').textContent = '0';
+  $('#bootStatus').classList.remove('ok', 'swap');
+  bootFx.raf = requestAnimationFrame(bootFrame);
 }
 
 function stopBootFx() {
-  bootFxTimers.forEach(clearInterval);
-  bootFxTimers = [];
-  const stage = $('#bootStage');
-  if (stage) stage.querySelectorAll('.boot-dot').forEach(d => d.remove());
+  if (bootFx.raf) cancelAnimationFrame(bootFx.raf);
+  bootFx.raf = 0;
 }
+
+/* The last step: the bar runs to the end, the ring closes and turns green,
+   and the page opens a moment later. */
+function bootFinish() {
+  bootFx.finishing = true;
+  // Opens a moment after the bar has actually got there, not after a guess
+  // at how long that takes; the limit is for a tab that is not drawing.
+  return new Promise(resolve => {
+    const began = Date.now();
+    (function wait() {
+      if (bootFx.done || Date.now() - began > 1500) setTimeout(resolve, 750);
+      else setTimeout(wait, 40);
+    })();
+  });
+}
+
+function bootFrame(now) {
+  const fx = bootFx;
+  fx.raf = requestAnimationFrame(bootFrame);
+  if (!fx.W && !bootLayout()) return;                // not on screen yet
+  // Two clocks: the drawing is stepped gently so a stalled tab does not
+  // fling everything across the screen, but the bar follows real time, so a
+  // slow machine still reaches the end when it should.
+  const real = fx.last ? (now - fx.last) / 1000 : 0;
+  const dt = Math.min(.05, real);
+  fx.last = now;
+  const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // The bar follows the time the splash is held for, but waits at 90% for as
+  // long as the data has not arrived, and only ends when told to.
+  const raw = Math.min(1, (Date.now() - bootShownAt) / BOOT_MIN_MS);
+  let target = bootEase(raw) * .97;
+  if (!fx.ready) target = Math.min(target, .9);
+  if (fx.finishing) target = 1;
+  fx.p += (target - fx.p) * (1 - Math.exp(-real * (fx.finishing ? 10 : 6)));
+  if (fx.finishing && fx.p > .995) fx.p = 1;
+  const p = fx.p;
+  if (fx.ready && !fx.finishing && !fx.prep) { fx.prep = true; bootSetLabel('Preparing your dashboard\u2026'); }
+  if (p === 1 && !fx.done) {
+    fx.done = true;
+    bootSetLabel('Ready', true);
+    fx.ripples.push({ t: 0, big: true });
+    fx.idxGlow = 1;
+  }
+  $('#bootBar').style.transform = 'scaleX(' + p.toFixed(4) + ')';
+  $('#bootPct').textContent = Math.round(p * 100) + '%';
+  $('#bootCount').textContent = Math.round(fx.total * p).toLocaleString();
+
+  const cx = $('#bootCanvas').getContext('2d'), hub = fx.hub;
+  cx.clearRect(0, 0, fx.W, fx.H);
+
+  // the three routes
+  cx.lineWidth = 1.4;
+  fx.paths.forEach(q => {
+    const g = cx.createLinearGradient(q[0], 0, q[6], 0);
+    g.addColorStop(0, 'rgba(130,165,255,.05)'); g.addColorStop(.5, 'rgba(130,165,255,.24)'); g.addColorStop(1, 'rgba(130,165,255,.08)');
+    cx.strokeStyle = g;
+    cx.beginPath(); cx.moveTo(q[0], q[1]); cx.bezierCurveTo(q[2], q[3], q[4], q[5], q[6], q[7]); cx.stroke();
+  });
+
+  // new log lines leave the sources: a trickle at first, busiest mid-load
+  if (!fx.done && !still) {
+    fx.acc += dt * (5 + 22 * Math.sin(Math.PI * Math.min(1, raw * 1.05)));
+    while (fx.acc >= 1) {
+      fx.acc -= 1;
+      const src = Math.random() * 3 | 0;
+      let roll = Math.random(), colour = BOOT_LEVELS[0][0];
+      for (const [c, w] of BOOT_LEVELS) { if ((roll -= w) < 0) { colour = c; break; } }
+      fx.parts.push({ s: src, t: 0, v: .42 + Math.random() * .24, c: colour, r: 2 + Math.random() * 1.3 });
+      fx.srcGlow[src] = 1;
+    }
+  }
+
+  // each one in flight, with a short tail
+  cx.globalCompositeOperation = 'lighter';
+  fx.parts = fx.parts.filter(o => {
+    o.t += o.v * dt;
+    if (o.t >= 1) {
+      fx.idxGlow = Math.min(1, fx.idxGlow + .22);
+      if (now - fx.lastRipple > 520) { fx.lastRipple = now; fx.ripples.push({ t: 0 }); }
+      return false;
+    }
+    const edge = Math.min(1, o.t / .08) * Math.min(1, (1 - o.t) / .1);
+    for (let k = 9; k >= 0; k--) {
+      const tt = o.t - k * .011;
+      if (tt < 0) continue;
+      const [x, y] = bootPoint(fx.paths[o.s], tt), f = 1 - k / 10;
+      cx.globalAlpha = edge * f * f * (k ? .55 : 1);
+      cx.fillStyle = o.c;
+      if (!k) { cx.shadowColor = o.c; cx.shadowBlur = 12; }
+      cx.beginPath(); cx.arc(x, y, o.r * (.45 + .55 * f), 0, 7); cx.fill();
+      cx.shadowBlur = 0;
+    }
+    return true;
+  });
+  cx.globalAlpha = 1;
+
+  // the index: a ripple as lines land, and a ring that fills with the bar
+  fx.ripples = fx.ripples.filter(r => {
+    r.t += dt * (r.big ? .7 : 1.25);
+    if (r.t >= 1) return false;
+    cx.strokeStyle = (r.big ? 'rgba(52,211,153,' : 'rgba(96,165,250,') + ((1 - r.t) * (r.big ? .6 : .32)).toFixed(3) + ')';
+    cx.lineWidth = r.big ? 2 : 1.4;
+    cx.beginPath(); cx.arc(hub.x, hub.y, hub.r + bootEase(r.t) * hub.room * (r.big ? 1 : .55), 0, 7); cx.stroke();
+    return true;
+  });
+  cx.globalCompositeOperation = 'source-over';
+  cx.lineWidth = 3; cx.lineCap = 'round';
+  cx.strokeStyle = 'rgba(140,170,255,.14)';
+  cx.beginPath(); cx.arc(hub.x, hub.y, hub.r, 0, 7); cx.stroke();
+  if (p > .002) {
+    const g = cx.createLinearGradient(hub.x - hub.r, hub.y - hub.r, hub.x + hub.r, hub.y + hub.r);
+    g.addColorStop(0, fx.done ? '#34d399' : '#3b82f6'); g.addColorStop(1, fx.done ? '#a7f3d0' : '#22d3ee');
+    cx.strokeStyle = g; cx.shadowColor = fx.done ? '#34d399' : '#38bdf8'; cx.shadowBlur = 14;
+    cx.beginPath(); cx.arc(hub.x, hub.y, hub.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p); cx.stroke();
+    cx.shadowBlur = 0;
+  }
+
+  // tiles brighten as lines leave and land, then settle
+  fx.idxGlow += (0 - fx.idxGlow) * Math.min(1, dt * 3.2);
+  $('#bootTarget').style.setProperty('--a', fx.idxGlow.toFixed(3));
+  ['#bootSrcVm', '#bootSrcEcs', '#bootSrcK8s'].forEach((id, i) => {
+    fx.srcGlow[i] += (0 - fx.srcGlow[i]) * Math.min(1, dt * 4.5);
+    $(id).style.setProperty('--a', fx.srcGlow[i].toFixed(3));
+  });
+}
+
+window.addEventListener('resize', () => { if (bootFx.raf) bootFx.W = 0; });
 
 // Hold the splash for at least BOOT_MIN_MS from when it appeared, so a fast
 // restore still shows it rather than flashing past.
@@ -4035,6 +4197,7 @@ async function bootApp() {
   bootStatus('Ready');
 
   await ensureBootMinimum();   // let the splash be seen even on a fast restore
+  await bootFinish();
   stopBootFx();
   stopDashSim();
   $('#bootLoading').style.display = 'none';

@@ -1971,7 +1971,7 @@
   .lgx-bar .log-status i{ width:8px; height:8px; }
   .lgx-count{ color:var(--lm); font-variant-numeric:tabular-nums; white-space:nowrap; }
   .lgx-bar .autoscroll-label{ color:var(--li); font-size:13px; gap:6px; }
-  .lgx-bar select, .lgx-bar input[type="text"]{
+  .lgx-bar select, .lgx-bar .k8s-multi-btn, .lgx-bar input[type="text"]{
     height:30px; padding:0 8px; border:1px solid var(--ll); border-radius:6px;
     background:var(--lb); color:var(--li); font-size:12.5px; outline:0;
   }
@@ -2035,6 +2035,43 @@
     #liveLogsContent .log-line.lg-plain{ grid-template-columns:minmax(0,1fr); }
     #liveLogsContent .log-line.lg-short{ grid-template-columns:40px minmax(0,1fr); }
     .lg-n{ display:none; }
+  }
+  /* Several pods in one stream: every line names its pod first, in a colour
+     of its own, so two pods logging at once can be told apart at a glance. */
+  .lgx-bar .lgx-pods{ flex:0 1 150px; min-width:0; }
+  /* The extra box does not fit on one row below a wide desktop, so the bar
+     takes the same two deliberate rows it uses on a narrow screen: what is
+     read and the actions first, the filters under them. */
+  @media (max-width:1599px){
+    #liveLogsBody.pod-mode .lgx-acts{ order:1; }
+    #liveLogsBody.pod-mode .lgx-l2{ order:2; }
+    #liveLogsBody.pod-mode .lgx-break{ display:block; order:1; flex:0 0 100%; height:0; }
+    #liveLogsBody.pod-mode .lgx-bar .lgx-src{ flex:0 1 190px; }
+    #liveLogsBody.pod-mode .lgx-bar .lgx-pods{ flex:1 1 190px; max-width:340px; }
+    #liveLogsBody.pod-mode .lgx-acts{ margin-left:auto; }
+  }
+  .lgx-bar .lgx-pods[hidden]{ display:none; }
+  .lgx-bar .lgx-pods .k8s-multi-btn{ width:100%; font-family:inherit; }
+  .lgx-bar .lgx-pods .k8s-multi-menu{ min-width:300px; max-width:min(440px, 92vw); }
+  .lgx-pods .k8s-opt span:nth-child(2){ overflow:hidden; text-overflow:ellipsis; }
+  .lg-pod{ color:hsl(var(--ph,210) 72% 70%); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #liveLogsBody[data-log-theme="solarized-light"] .lg-pod{ color:hsl(var(--ph,210) 68% 32%); }
+  #liveLogsContent.lg-multi .log-line{ grid-template-columns:150px 96px 44px 156px minmax(0,1fr); }
+  #liveLogsContent.lg-multi .log-line.lg-plain{ grid-template-columns:150px minmax(0,1fr); }
+  #liveLogsContent.lg-multi .log-line.lg-short{ grid-template-columns:150px 44px minmax(0,1fr); }
+  @media (max-width:1000px){
+    #liveLogsContent.lg-multi .log-line{ grid-template-columns:110px 96px 40px minmax(0,1fr); }
+    #liveLogsContent.lg-multi .log-line.lg-plain{ grid-template-columns:110px minmax(0,1fr); }
+    #liveLogsContent.lg-multi .log-line.lg-short{ grid-template-columns:110px 40px minmax(0,1fr); }
+  }
+  @media (max-width:640px){
+    .lgx-bar .lgx-pods{ flex:1 1 100%; }
+    /* No room for a fifth column on a phone: the pod goes on a line of its
+       own above the row it belongs to. */
+    #liveLogsContent.lg-multi .log-line{ grid-template-columns:96px 40px minmax(0,1fr); }
+    #liveLogsContent.lg-multi .log-line.lg-plain{ grid-template-columns:minmax(0,1fr); }
+    #liveLogsContent.lg-multi .log-line.lg-short{ grid-template-columns:40px minmax(0,1fr); }
+    #liveLogsContent.lg-multi .lg-pod{ grid-column:1 / -1; }
   }
 
   /* ---- phone: the rail becomes a strip across the top ---- */
@@ -2567,6 +2604,13 @@
                   <label class="autoscroll-label"><input type="checkbox" id="liveLogsAutoscroll" checked /> Auto-scroll</label>
                   <label class="visually-hidden" for="liveLogsSelect">Log source</label>
                   <select class="log-select lgx-src" id="liveLogsSelect"></select>
+                  <div class="k8s-multi lgx-pods" id="vmPodMulti" hidden>
+                    <button type="button" class="log-select k8s-multi-btn" id="vmPodBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Pods to stream">
+                      <span id="vmPodBtnLabel">All pods</span>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                    </button>
+                    <div class="k8s-multi-menu" id="vmPodMenu" role="listbox" hidden></div>
+                  </div>
                   <div class="level-toggle lgx-l2" id="liveLogsLevelToggle" role="group" aria-label="Log levels">
                     <button class="lvl-chip info"  data-lvl="INFO"  aria-pressed="true"><i aria-hidden="true"></i>INFO <span class="n">0</span></button>
                     <button class="lvl-chip warn"  data-lvl="WARN"  aria-pressed="true"><i aria-hidden="true"></i>WARN <span class="n">0</span></button>
@@ -5089,7 +5133,33 @@ function parseLogLine(raw) {
   return null;
 }
 
+/* A line from a several-pod stream travels as \u0001<namespace/pod>\u0001<line>
+   so the view can still take plain strings. The line itself is parsed and
+   drawn exactly as a single-source line would be; the pod goes in front. */
+const POD_MARK = '\u0001';
+function podMark(key, text) { return POD_MARK + key + POD_MARK + text; }
+function podUnmark(raw) {
+  if (typeof raw !== 'string' || raw.charCodeAt(0) !== 1) return null;
+  const i = raw.indexOf(POD_MARK, 1);
+  return i < 0 ? null : { pod: raw.slice(1, i), text: raw.slice(i + 1) };
+}
+function podHue(key) {
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return h % 360;
+}
+let vmPodShowNs = false;   // name the namespace too when the stream spans several
+
 function vmLogLineHtml(raw) {
+  const marked = podUnmark(raw);
+  if (marked) {
+    const cut = marked.pod.indexOf('/');
+    const name = (vmPodShowNs || cut < 0) ? marked.pod : marked.pod.slice(cut + 1);
+    const tag = `<span class="lg-pod" style="--ph:${podHue(marked.pod)}" title="${escapeHtml(marked.pod)}">${escapeHtml(name)}</span>`;
+    // Every attribute value in the row is escaped, so the first '>' is the
+    // end of its opening tag.
+    return vmLogLineHtml(marked.text).replace('>', '>' + tag);
+  }
   const p = parseLogLine(raw);
   if (!p) {
     const level = detectLevel(raw);
@@ -5187,7 +5257,7 @@ function createLogStreamView(cfg) {
     const f = filters();
     let i = 0;
     for (const line of tpl.content.children) {
-      if (cfg.keepRaw) line._raw = raws[i];
+      if (cfg.keepRaw) line._raw = cfg.rawOf ? cfg.rawOf(raws[i]) : raws[i];
       i += 1;
       const hide = !matches(line, f);
       line.classList.toggle('hidden', hide);
@@ -5327,8 +5397,10 @@ const vmLogView = createLogStreamView({
   prefix: 'liveLogs', pane: 'liveLogsContent', search: 'liveLogsSearch',
   levels: 'liveLogsLevelToggle', autoscroll: 'liveLogsAutoscroll',
   footCount: 'liveLogsFootCount', setStatus: (s, l) => setLogStatus(s, l),
-  isOpen: () => !!liveLogsSocket && liveLogsSocket.readyState === WebSocket.OPEN,
+  isOpen: () => liveStreamOpen(),
   lineHtml: vmLogLineHtml, keepRaw: true,
+  // What grep, export and Diagnose read: the pod named in plain text.
+  rawOf: raw => { const m = podUnmark(raw); return m ? `[${m.pod}] ${m.text}` : raw; },
   countText: n => n.toLocaleString() + (n === 1 ? ' line' : ' lines'),
   atTail: () => vmLogAtTail,
   onLevels: counts => {
@@ -5548,6 +5620,8 @@ function jumpToLiveLogs(type, key) {
   document.querySelector('.tab[data-tab="logs"]').classList.add('active');
   document.querySelector('.tab-panel[data-panel="logs"]').classList.add('active');
   startLiveLogsPolling();
+  // A pod is opened through the Pods entry, with only that pod ticked.
+  if (type === 'pod') { vmPodSubset = [key]; type = 'pods'; key = 'all'; }
   const value = `${type}::${key}`;
   const select = $('#liveLogsSelect');
   if ([...select.options].some(o => o.value === value)) {
@@ -5609,6 +5683,8 @@ function renderLogSourceRows(sources, isAdmin) {
 
 function startLiveLogsPolling() {
   stopLiveLogsPolling();
+  // A pod choice belongs to the VM it was made on.
+  if (vmPodVm !== selectedVmId) { vmPodVm = selectedVmId; vmPodSubset = null; }
   const data = vmDetails[selectedVmId] || { containers: [], services: [], logSources: [] };
   // `key` only has to be unique within this select; `name` is what the
   // agent is asked for. They differ for files because two sources may watch
@@ -5624,8 +5700,10 @@ function startLiveLogsPolling() {
     ...[...new Set((data.pm2 || []).map(a => `${a.user}/${a.name}`))].map(key => ({
         key: `pm2::${key}`, type: 'pm2', name: key, label: `pm2 / ${key.split('/').slice(1).join('/')}` })),
     // Asked for as namespace/pod, which is how the agent names it to kubectl.
-    ...(data.pods || []).map(p => ({ key: `pod::${p.namespace}/${p.name}`, type: 'pod',
-        name: `${p.namespace}/${p.name}`, label: `${p.namespace} / ${p.name}` })),
+    // One entry for all of them: which pods are read is chosen in the Pods
+    // box next to this select, several at a time.
+    ...((data.pods || []).length
+        ? [{ key: 'pods::all', type: 'pods', name: 'pods', label: `Pods (${data.pods.length})` }] : []),
     // A file a folder sync found is labelled under its folder, so a
     // hundred dated filenames in this list are still attributable.
     ...data.logSources.map(s => {
@@ -5649,7 +5727,7 @@ function startLiveLogsPolling() {
   $('#liveLogsSelect').innerHTML = targets
     // The container is an attribute, not part of the value: the value is
     // split on '::' and a path may contain anything.
-    .map(t => `<option value="${escapeHtml(t.key)}" data-type="${escapeHtml(t.type)}" data-name="${escapeHtml(t.name)}" data-container="${escapeHtml(t.container || '')}">${t.type === 'service' ? '⚙' : t.type === 'file' ? '📄' : t.type === 'pod' ? '☸' : t.type === 'pm2' ? '◆' : '▣'} ${escapeHtml(t.label || t.name)}</option>`).join('');
+    .map(t => `<option value="${escapeHtml(t.key)}" data-type="${escapeHtml(t.type)}" data-name="${escapeHtml(t.name)}" data-container="${escapeHtml(t.container || '')}">${t.type === 'service' ? '⚙' : t.type === 'file' ? '📄' : (t.type === 'pod' || t.type === 'pods') ? '☸' : t.type === 'pm2' ? '◆' : '▣'} ${escapeHtml(t.label || t.name)}</option>`).join('');
   connectLiveLogsStream();
 }
 
@@ -5672,6 +5750,7 @@ let liveLogsRetryTimer = null;
 function connectLiveLogsStream(resume = false) {
   if (liveLogsRetryTimer) { clearTimeout(liveLogsRetryTimer); liveLogsRetryTimer = null; }
   if (liveLogsSocket) { liveLogsSocket.close(); liveLogsSocket = null; }
+  closePodStreams();
   if (!resume) {
     liveLogsRetry = 0;
     liveLogsPaused = false;
@@ -5687,6 +5766,19 @@ function connectLiveLogsStream(resume = false) {
   const vmId = selectedVmId;
   cancelBacklogWait();
   if (!resume) { vmLogView.clear(); vmLogAtTail = true; }
+
+  // The Pods box is only there while Pods is the source. One pod ticked is
+  // an ordinary single stream; none or several take the merged path.
+  const podMode = vmPodsMode();
+  $('#vmPodMulti').hidden = !podMode;
+  $('#liveLogsBody').classList.toggle('pod-mode', podMode);
+  $('#liveLogsContent').classList.remove('lg-multi');
+  if (!podMode) vmPodToggleMenu(false);
+  else {
+    vmPodRenderMenu();
+    const pods = vmPodTargets();
+    if (pods.length !== 1) { connectPodStreams(pods, vmId); return; }
+  }
   setLogStatus('', resume ? 'Reconnecting…' : 'Connecting…');
 
   // The per-line source column the mockup shows would be the same value on
@@ -5728,6 +5820,205 @@ function connectLiveLogsStream(resume = false) {
   socket.onerror = () => setLogStatus('err', 'Connection error');
 }
 
+/* ---- several pods at once ----
+   One socket per pod, merged into the one view. The agent already runs each
+   stream on its own, so nothing on the VM or the server changes for this. */
+const VM_POD_STREAM_MAX = 20;     // pods read at once: each is a kubectl on the VM
+const VM_POD_BACKLOG_KEEP = 200;  // recent lines kept per pod when several are merged
+let vmPodSubset = null;           // null = every pod; otherwise the ticked namespace/pod keys
+let vmPodVm = null;
+let vmPodApplyTimer = null;
+let podStreams = [];
+let podStreamGen = 0;
+
+function vmPodKey(p) { return `${p.namespace}/${p.name}`; }
+function vmPodList() { return (vmDetails[selectedVmId] || {}).pods || []; }
+function vmPodsMode() {
+  const chosen = $('#liveLogsSelect').selectedOptions && $('#liveLogsSelect').selectedOptions[0];
+  return !!chosen && chosen.dataset.type === 'pods';
+}
+function vmPodWanted() {
+  const all = vmPodList().map(vmPodKey);
+  return vmPodSubset === null ? all : all.filter(k => vmPodSubset.includes(k));
+}
+function vmPodTargets() { return vmPodWanted().slice(0, VM_POD_STREAM_MAX); }
+
+function liveStreamOpen() {
+  return (!!liveLogsSocket && liveLogsSocket.readyState === WebSocket.OPEN)
+    || podStreams.some(s => s.socket && s.socket.readyState === WebSocket.OPEN);
+}
+// What is being read, in words, for the export filename and Diagnose.
+function liveLogsLabel() {
+  if (vmPodsMode()) {
+    const pods = vmPodTargets();
+    return pods.length === 1 ? pods[0] : `${pods.length} pods`;
+  }
+  return $('#liveLogsSelect').value.split('::')[1] || '';
+}
+
+function vmPodUpdateLabel() {
+  const total = vmPodList().length;
+  const n = vmPodSubset === null ? total : vmPodWanted().length;
+  $('#vmPodBtnLabel').textContent =
+    vmPodSubset === null || n === total ? `All pods (${total})`
+    : n === 0 ? 'No pods selected'
+    : n === 1 ? vmPodWanted()[0].split('/').slice(1).join('/')
+    : `${n} of ${total} pods`;
+}
+
+function vmPodRenderMenu() {
+  const pods = vmPodList();
+  if (vmPodSubset !== null) {
+    const keys = pods.map(vmPodKey);
+    vmPodSubset = vmPodSubset.filter(k => keys.includes(k));
+  }
+  const severalNs = new Set(pods.map(p => p.namespace)).size > 1;
+  const on = key => vmPodSubset === null || vmPodSubset.includes(key);
+  const allOn = pods.every(p => on(vmPodKey(p)));
+  const rows = [`<label class="k8s-opt all"><input type="checkbox" data-all ${allOn ? 'checked' : ''}><span>All pods (${pods.length})</span></label>`];
+  for (const p of pods) {
+    const key = vmPodKey(p);
+    rows.push(`<label class="k8s-opt" title="${escapeHtml(key)}"><input type="checkbox" value="${escapeHtml(key)}" ${on(key) ? 'checked' : ''}>`
+      + `<span>${escapeHtml(severalNs ? p.namespace + ' / ' + p.name : p.name)}</span>`
+      + `<span class="k8s-opt-phase">${escapeHtml(p.status || '')}</span></label>`);
+  }
+  const menu = $('#vmPodMenu');
+  menu.innerHTML = rows.join('');
+  menu.querySelectorAll('input').forEach(cb => cb.addEventListener('change', vmPodOnCheck));
+  vmPodUpdateLabel();
+}
+
+function vmPodToggleMenu(open) {
+  const menu = $('#vmPodMenu'), btn = $('#vmPodBtn');
+  const show = open == null ? menu.hidden : open;
+  menu.hidden = !show;
+  btn.setAttribute('aria-expanded', String(show));
+}
+
+function vmPodOnCheck(e) {
+  const menu = $('#vmPodMenu');
+  const boxes = [...menu.querySelectorAll('input[value]')];
+  if (e.target.hasAttribute('data-all')) {
+    // "All pods" ticks or clears the whole list in one go.
+    boxes.forEach(cb => { cb.checked = e.target.checked; });
+    vmPodSubset = e.target.checked ? null : [];
+  } else {
+    const ticked = boxes.filter(cb => cb.checked).map(cb => cb.value);
+    vmPodSubset = ticked.length === boxes.length ? null : ticked;
+    menu.querySelector('input[data-all]').checked = vmPodSubset === null;
+  }
+  vmPodUpdateLabel();
+  // Applied once the ticking stops: every change restarts the streams, and
+  // someone picking three pods should not restart them three times.
+  if (vmPodApplyTimer) clearTimeout(vmPodApplyTimer);
+  vmPodApplyTimer = setTimeout(() => { vmPodApplyTimer = null; connectLiveLogsStream(); }, 600);
+}
+
+function closePodStreams() {
+  podStreamGen += 1;
+  podStreams.forEach(s => {
+    [s.timer, s.idle, s.cap].forEach(t => { if (t) clearTimeout(t); });
+    if (s.socket) s.socket.close();
+  });
+  podStreams = [];
+}
+
+function podStreamStatus() {
+  if (!podStreams.length || liveLogsPaused) return;
+  const open = podStreams.filter(s => s.socket && s.socket.readyState === WebSocket.OPEN).length;
+  const coming = podStreams.some(s => s.timer || (s.socket && s.socket.readyState === WebSocket.CONNECTING));
+  if (open === podStreams.length) setLogStatus('live', `Live \u00b7 ${open} pods`);
+  else if (open) setLogStatus('live', `Live \u00b7 ${open} of ${podStreams.length} pods`);
+  else setLogStatus('', coming ? 'Connecting\u2026' : 'Disconnected');
+}
+
+function connectPodStreams(pods, vmId) {
+  const gen = podStreamGen;
+  const streamVm = vms.find(v => v.id === vmId);
+  const caption = `${pods.length} pods \u00b7 ${streamVm ? streamVm.name : 'this VM'}`;
+  $('#liveLogsFootSource').textContent = `streaming ${caption}`;
+  $('#liveLogsFsTitle').textContent = caption;
+  if (pods.length === 0) { setLogStatus('', 'No pods selected'); return; }
+
+  $('#liveLogsContent').classList.add('lg-multi');
+  vmPodShowNs = new Set(pods.map(k => k.split('/')[0])).size > 1;
+  setLogStatus('', 'Connecting\u2026');
+  const wanted = vmPodWanted().length;
+  if (wanted > pods.length) {
+    appendLiveLogLine(podMark('infrawatch', `Reading the first ${pods.length} of ${wanted} pods `
+      + `(the limit is ${VM_POD_STREAM_MAX} at once). Tick the pods you need in the Pods box to choose which.`));
+  }
+  podStreams = pods.map(key => ({ key, socket: null, retry: 0, timer: null, idle: null, cap: null }));
+  podStreams.forEach(s => openPodStream(s, gen, vmId, true));
+}
+
+function openPodStream(s, gen, vmId, first) {
+  const socket = new WebSocket(wsBase() + `/vms/${vmId}/logs/ws?token=${encodeURIComponent(token)}`
+    + `&type=pod&name=${encodeURIComponent(s.key)}`);
+  s.socket = socket;
+  const emit = text => {
+    const raw = podMark(s.key, text);
+    if (liveLogsPaused) liveLogsBuffer.push(raw); else appendLiveLogLine(raw);
+  };
+  // Each pod replays its recent history first. With several pods that is
+  // thousands of lines apiece, so only the newest few of each are kept; on a
+  // reconnect the replay is what is already on screen, and is dropped.
+  let replaying = true, held = [];
+  const release = () => {
+    if (!replaying) return;
+    replaying = false;
+    [s.idle, s.cap].forEach(t => { if (t) clearTimeout(t); });
+    s.idle = s.cap = null;
+    if (podStreamGen !== gen) return;
+    if (first) held.slice(-VM_POD_BACKLOG_KEEP).forEach(emit);
+    held = [];
+  };
+  socket.onopen = () => {
+    if (podStreamGen !== gen) return;
+    s.retry = 0;
+    podStreamStatus();
+    s.idle = setTimeout(release, BACKLOG_IDLE_MS * 2);
+    s.cap = setTimeout(release, BACKLOG_MAX_MS);
+  };
+  socket.onmessage = ev => {
+    if (podStreamGen !== gen || ev.data === STREAM_PING) return;
+    if (!replaying) { emit(ev.data); return; }
+    held.push(ev.data);
+    if (s.idle) clearTimeout(s.idle);
+    s.idle = setTimeout(release, BACKLOG_IDLE_MS);
+  };
+  socket.onclose = () => {
+    if (podStreamGen !== gen) return;      // replaced by a newer selection
+    release();
+    s.socket = null;
+    // A pod that has finished closes its stream for good; only one that is
+    // still running is worth going back for.
+    const pod = ((vmDetails[vmId] || {}).pods || []).find(p => vmPodKey(p) === s.key);
+    if (logsTabOpen() && pod && pod.status === 'Running' && s.retry < 6) {
+      const wait = Math.min(30000, 2000 * Math.pow(2, s.retry));
+      s.retry += 1;
+      s.timer = setTimeout(() => {
+        s.timer = null;
+        if (podStreamGen === gen) openPodStream(s, gen, vmId, false);
+      }, wait);
+    }
+    podStreamStatus();
+  };
+}
+
+$('#vmPodBtn').addEventListener('click', () => vmPodToggleMenu());
+document.addEventListener('click', e => {
+  if (!e.target.closest('#vmPodMulti')) vmPodToggleMenu(false);
+});
+// Before the page's own Esc handling, so closing this list does not also
+// leave full screen.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || $('#vmPodMenu').hidden) return;
+  e.stopImmediatePropagation();
+  vmPodToggleMenu(false);
+  $('#vmPodBtn').focus();
+}, true);
+
 function logsTabOpen() {
   const tab = document.querySelector('.tab[data-tab="logs"]');
   return !!tab && tab.classList.contains('active');
@@ -5736,6 +6027,8 @@ function logsTabOpen() {
 function stopLiveLogsPolling() {
   if (liveLogsRetryTimer) { clearTimeout(liveLogsRetryTimer); liveLogsRetryTimer = null; }
   if (liveLogsSocket) { liveLogsSocket.close(); liveLogsSocket = null; }
+  closePodStreams();
+  if (vmPodApplyTimer) { clearTimeout(vmPodApplyTimer); vmPodApplyTimer = null; }
   collapseLogsOnLeave();
 }
 
@@ -5744,7 +6037,7 @@ function exportVisibleLogs() {
     .map(el => (el._raw != null ? el._raw : el.textContent).trim())
     .filter(line => line && !line.includes(STREAM_PING));
   if (lines.length === 0) return;
-  const target = ($('#liveLogsSelect').value.split('::')[1] || 'logs').replace(/[^a-z0-9_.-]/gi, '_');
+  const target = (liveLogsLabel() || 'logs').replace(/[^a-z0-9_.-]/gi, '_');
   const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
   downloadBlob(blob, `${target}-${Date.now()}.log`);
 }
@@ -5773,6 +6066,12 @@ function logExportTarget() {
   const select = $('#liveLogsSelect');
   const chosen = select.selectedOptions && select.selectedOptions[0];
   if (!chosen) return { type: '', name: '', container: '' };
+  // Pods: a range can be read off the VM for one pod. With several ticked
+  // there is no single target, and the name is left empty.
+  if (chosen.dataset.type === 'pods') {
+    const pods = vmPodTargets();
+    return { type: 'pod', name: pods.length === 1 ? pods[0] : '', container: '' };
+  }
   return {
     type: chosen.dataset.type || '',
     name: chosen.dataset.name || '',
@@ -6070,13 +6369,13 @@ document.querySelectorAll('#liveLogsLevelToggle .lvl-chip').forEach(chip => {
 $('#liveLogsPauseBtn').addEventListener('click', () => {
   liveLogsPaused = !liveLogsPaused;
   setPauseButton(liveLogsPaused);
-  const open = !!liveLogsSocket && liveLogsSocket.readyState === WebSocket.OPEN;
+  const open = liveStreamOpen();
   if (liveLogsPaused) {
     if (open) setLogStatus('loading', 'Paused');
   } else {
     liveLogsBuffer.forEach(raw => appendLiveLogLine(raw));
     liveLogsBuffer = [];
-    if (open) setLogStatus('live', 'Live');
+    if (open) { if (podStreams.length) podStreamStatus(); else setLogStatus('live', 'Live'); }
   }
 });
 // Auto-reconnect covers a stream that drops on its own; this is the manual
@@ -6085,7 +6384,12 @@ $('#liveLogsPauseBtn').addEventListener('click', () => {
 $('#liveLogsReloadBtn').addEventListener('click', () => connectLiveLogsStream());
 
 $('#liveLogsClearBtn').addEventListener('click', () => { vmLogView.clear(); vmLogAtTail = true; });
-$('#liveLogsExportBtn').addEventListener('click', () => openLogExport(vmLogExportSource()));
+$('#liveLogsExportBtn').addEventListener('click', () => {
+  // Several pods have no single source to read a range from, so the export
+  // is what is on screen, each line named with its pod.
+  if (vmPodsMode() && vmPodTargets().length !== 1) { exportVisibleLogs(); return; }
+  openLogExport(vmLogExportSource());
+});
 
 function logsExpanded() { return $('#liveLogsBody').classList.contains('logs-expanded'); }
 
@@ -8243,7 +8547,7 @@ function aiSourceContext(source) {
       context: { account: awsSelectedAccount, log_group: awsSelectedGroup },
     };
   }
-  const label = ($('#liveLogsSelect') && $('#liveLogsSelect').value.split('::')[1]) || '';
+  const label = ($('#liveLogsSelect') && liveLogsLabel()) || '';
   return { sel: '#liveLogsContent', sub: label || 'VM logs', context: { vm: selectedVmId, log: label } };
 }
 

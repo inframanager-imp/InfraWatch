@@ -804,16 +804,6 @@
   .cell-name{ font-family:var(--mono); font-size:12.5px; font-weight:500; }
   .cell-sub{ font-family:var(--mono); font-size:11px; color:var(--muted); }
   tr.row-dimmed{ opacity:.5; }
-  /* Logs sits right beside the name, and lines up down the table. */
-  .log-btn{ display:inline-flex; align-items:center; gap:5px; height:26px; padding:0 9px; border:1px solid var(--border); border-radius:var(--r-md);
-    background:var(--surface); color:var(--accent-ink); font-size:11.5px; font-weight:600; white-space:nowrap; cursor:pointer; }
-  .log-btn svg{ width:13px; height:13px; }
-  .log-btn:hover:not(:disabled){ background:var(--accent-soft); border-color:var(--accent); }
-  .log-btn:disabled{ color:var(--muted); opacity:.55; cursor:not-allowed; }
-  th[data-sort-key="name"]:has(+ .col-logs), .col-logs{ width:1%; }
-  td.cell-logs{ padding:6px 22px 6px 4px; }
-  @media (min-width:900px){ td.cell-name:has(+ .cell-logs){ white-space:nowrap; } }
-  @media (max-width:640px){ td.cell-logs{ padding-right:10px; } td.cell-name:has(+ .cell-logs){ min-width:160px; } }
 
   /* ============================================================ STATUS */
   /* Never colour alone: a pill carries its own uppercase word, and a dot is
@@ -1104,26 +1094,11 @@
     font-size:10px; font-weight:600; font-variant-numeric:tabular-nums;
   }
 
-  /* The same icons, small, in front of a unit's name -- a container and a
-     unit are told apart by the picture rather than by reading the legend. */
-  .unit-icon{
-    display:inline-flex; align-items:center; justify-content:center;
-    width:26px; height:26px; border-radius:8px;
-    background:color-mix(in oklab, var(--tint) 14%, transparent); color:var(--tint);
-  }
-  .unit-icon svg{ width:15px; height:15px; }
-  .unit-icon.container{ --tint:#0ea5e9; }
-  .unit-icon.service{ --tint:#f59e0b; }
-  /* The legend sets the same two beside their names, at the size of the
-     text they sit in rather than the size of a table row. */
-  .unit-icon.sm{ width:18px; height:18px; border-radius:6px; vertical-align:-5px; }
-  .unit-icon.sm svg{ width:11px; height:11px; }
   .tab-panel{ display:none; padding:16px; }
   .tab-panel.active{ display:block; }
 
   .section-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 12px; flex-wrap:wrap; }
   .section-head h4{ margin:0; font-family:var(--mono); font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); }
-  .glyph-legend{ font-family:var(--mono); font-size:10px; color:var(--muted); }
 
   .metric-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-bottom:18px; }
   @media (max-width:860px){ .metric-grid{ grid-template-columns:minmax(0,1fr); } }
@@ -1326,7 +1301,6 @@
   .mon-grid .span2{ grid-column:span 2; }
   @media (max-width:560px){ .mon-grid .span2{ grid-column:span 1; } }
 
-  .unit-glyph{ width:34px; }
   .log-path-row{ display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--divider); }
   .log-path-row:first-of-type{ border-top:0; }
   .log-path-row b{ font-size:12.5px; font-weight:600; }
@@ -2012,6 +1986,59 @@
     .data-card .t-name .name-link{ white-space:normal; overflow-wrap:anywhere; min-width:112px; }
     .vm-banner{ padding:10px 14px; }
   }
+  .tab-panel.vt .section-head h4, .tab-panel.vt .section-head .label{ font-family:var(--sans); font-size:14px; font-weight:600; letter-spacing:0; text-transform:none; color:var(--text); }
+  .tab-panel.vt .section-head .cell-sub, .tab-panel.vt .section-head .help{ font-family:var(--sans); font-size:12.5px; }
+  .tab-panel.vt .data-card{ margin-bottom:20px; }
+  .data-card .num{ text-align:right; }
+  .data-card .t-text{ font-family:var(--mono); font-size:13px; font-weight:500; }
+  .data-card td.wrap{ white-space:normal; min-width:240px; }
+  .data-card .proc-cmd{ font-family:var(--mono); font-size:12px; }
+  .data-card .warn-num{ color:var(--vt-warn); font-weight:600; }
+  .data-card .mon-sub{ font-size:12px; white-space:normal; }
+  .data-card .mon-link{ font-family:var(--mono); font-size:12px; color:var(--vt-act-ink); overflow-wrap:anywhere; }
+  .data-card .mon-link:focus-visible{ outline:2px solid var(--vt-focus); outline-offset:2px; border-radius:3px; }
+  .data-card .row-acts{ display:flex; justify-content:flex-end; gap:6px; }
+  .tab-panel.vt .btn.small{ min-height:32px; font-size:12.5px; }
+  .tab-panel.vt .btn:focus-visible, .tab-panel.vt .seg button:focus-visible, .tab-panel.vt select:focus-visible{ outline:2px solid var(--vt-focus); outline-offset:2px; }
+  .tab-panel.vt .btn.small.danger{ color:var(--vt-bad); }
+
+  .sum-row{ display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:20px; }
+  .sum-row:empty{ display:none; }
+  .sum-card{ display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:10px 12px; padding:14px; text-align:left; background:var(--surface); color:var(--text); border:1px solid var(--vt-line); border-radius:12px; cursor:pointer; font-family:var(--sans); }
+  .sum-card:hover{ background:var(--vt-hover); border-color:var(--vt-act-line); }
+  .sum-card:focus-visible{ outline:2px solid var(--vt-focus); outline-offset:2px; }
+  .sum-card .sum-k{ display:block; font-size:12.5px; font-weight:500; color:var(--muted); }
+  .sum-card .sum-v{ display:block; font-size:20px; font-weight:600; line-height:1.25; font-variant-numeric:tabular-nums; }
+  .sum-card .sum-v small{ margin-left:5px; font-size:12.5px; font-weight:400; color:var(--muted); }
+  .sum-card .sum-s{ grid-column:1 / -1; }
+
+  .tab-panel.vt .metric-card{ background:var(--surface); border-color:var(--vt-line); border-radius:12px; padding:16px; }
+  .tab-panel.vt .metric-card-top .k, .tab-panel.vt .disk-mount{ font-size:13.5px; font-weight:600; letter-spacing:0; text-transform:none; color:var(--text); }
+  .tab-panel.vt .metric-card-top .k{ font-family:var(--sans); }
+  .tab-panel.vt .metric-card-top .v{ font-family:var(--sans); font-size:20px; }
+  .tab-panel.vt :is(.chart-stats,.metric-sub,.mount-row .k,.mount-row .n){ font-family:var(--sans); font-size:12px; font-variant-numeric:tabular-nums; }
+  .tab-panel.vt :is(.chart-axis,.chart-xaxis){ font-family:var(--sans); font-size:11px; color:var(--muted); }
+
+  .data-card .log-path-row{ gap:12px; min-height:52px; padding:8px 16px; border-top:1px solid var(--vt-line); flex-wrap:wrap; }
+  .data-card > .log-path-row:first-child{ border-top:0; }
+  .data-card .log-path-row:hover{ background:var(--vt-hover); }
+  .data-card .log-path-row b{ font-size:13px; }
+  .data-card .log-path-row .p{ font-size:12px; }
+  .data-card .log-path-row .help{ font-size:12px; }
+  .data-card .log-path-row.child{ padding-left:62px; border-top:1px solid var(--vt-line); }
+  .data-card .lp-main{ flex:1 1 220px; min-width:0; }
+  .tab-panel.vt .mon-form{ background:var(--surface); border-color:var(--vt-line); border-radius:12px; }
+  .tab-panel.vt .seg{ max-width:100%; overflow-x:auto; }
+  .tab-panel.vt .seg button, .tab-panel.vt select, .tab-panel.vt input[type="search"]{ font-family:var(--sans); }
+  .data-card .t-name span > .name-link{ min-width:0; white-space:nowrap; }
+  @media (max-width:640px){
+    .data-card .log-path-row.child{ padding-left:16px; }
+    .sum-row{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .sum-card .sum-v small{ display:block; margin:0; }
+    #viewVms #detailContent > .tab-panel.vt.active{ min-height:calc(100vh - 308px); }
+    /* Five times do not fit under a phone-wide chart; the first and last do. */
+    .tab-panel.vt .chart-xaxis span:not(.x-first,.x-last){ display:none; }
+  }
 
   /* ---- live logs: the panel takes the rest of the page ---- */
   #viewVms #detailContent > .tab-panel[data-panel="logs"].active{ padding:0; display:flex; flex-direction:column; overflow:hidden; }
@@ -2083,10 +2110,10 @@
   #liveLogsContent .log-line.lg-plain{ grid-template-columns:minmax(0,1fr); cursor:default; }
   #liveLogsContent .log-line.lg-short{ grid-template-columns:44px minmax(0,1fr); }
   .lg-t{ color:var(--ts); white-space:nowrap; overflow:hidden; }
-  .lg-l{ font-weight:600; color:var(--bIf); white-space:nowrap; overflow:hidden; }
+  .lg-l{ font-weight:600; color:var(--ts); white-space:nowrap; overflow:hidden; }
   .log-line[data-level="WARN"] .lg-l{ color:var(--bWf); }
   .log-line[data-level="ERROR"] .lg-l{ color:var(--bEf); }
-  .log-line[data-level="DEBUG"] .lg-l{ color:var(--bDf); }
+  #liveLogsContent .log-line[data-level]{ background:none; border-left-color:transparent; }
   .lg-n{ color:var(--ts); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .lg-raw{
     grid-column:1 / -1; margin:6px 0 4px; padding:8px 10px; border-radius:5px; cursor:text;
@@ -2758,7 +2785,7 @@
               <span id="vmDownText"></span>
             </div>
 
-            <div class="tab-panel active" data-panel="overview" id="panelOverview"></div>
+            <div class="tab-panel vt active" data-panel="overview" id="panelOverview"></div>
 
             <div class="tab-panel vt" data-panel="docker">
               <div class="data-card">
@@ -2774,9 +2801,9 @@
               </div>
             </div>
 
-            <div class="tab-panel" data-panel="logpaths" id="panelLogPaths"></div>
+            <div class="tab-panel vt" data-panel="logpaths" id="panelLogPaths"></div>
 
-            <div class="tab-panel" data-panel="systemd">
+            <div class="tab-panel vt" data-panel="systemd">
               <div class="section-head">
                 <div style="display:flex;align-items:center;gap:10px">
                   <span class="label">Show</span>
@@ -2787,10 +2814,10 @@
                   </div>
                 </div>
               </div>
-              <div class="table-scroll">
+              <div class="data-card">
                 <table><thead><tr>
-                  <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="col-logs"><span class="visually-hidden">Open logs</span></th>
-                  <th class="sortable-th" data-sort-key="status" tabindex="0">Active<span class="sort-arrow" aria-hidden="true"></span></th>
+                  <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th>Logs</th>
+                  <th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th>
                   <th class="sortable-th" data-sort-key="sub_state" tabindex="0">Sub-state<span class="sort-arrow" aria-hidden="true"></span></th>
                   <th class="sortable-th" data-sort-key="mem_bytes" data-sort-first="desc" tabindex="0">Memory<span class="sort-arrow" aria-hidden="true"></span></th>
                   <th class="sortable-th" data-sort-key="started_at" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th>
@@ -2800,15 +2827,15 @@
               </div>
             </div>
 
-            <div class="tab-panel" data-panel="processes">
+            <div class="tab-panel vt" data-panel="processes">
               <div id="pm2Section" hidden>
                 <div class="section-head">
                   <span class="label">PM2 apps</span>
                   <span class="cell-sub" id="pm2Note"></span>
                 </div>
-                <div class="table-scroll">
+                <div class="data-card">
                   <table><thead><tr>
-                    <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="col-logs"><span class="visually-hidden">Open logs</span></th><th class="sortable-th" data-sort-key="user" tabindex="0">User<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cpu" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="mem" data-sort-first="desc" tabindex="0">Memory<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="restarts" data-sort-first="desc" tabindex="0">Restarts<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="started_at" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th>
+                    <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th>Logs</th><th class="sortable-th" data-sort-key="user" tabindex="0">User<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th num" data-sort-key="cpu" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th num" data-sort-key="mem" data-sort-first="desc" tabindex="0">Memory<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="restarts" data-sort-first="desc" tabindex="0">Restarts<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="started_at" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th>
                   </tr></thead>
                   <tbody id="pm2Body"></tbody></table>
                 </div>
@@ -2824,15 +2851,15 @@
                 </div>
                 <span class="cell-sub" id="procNote"></span>
               </div>
-              <div class="table-scroll">
+              <div class="data-card">
                 <table id="procTable"><thead><tr>
-                  <th class="sortable-th" data-sort-key="name" tabindex="0">Process<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="pid" tabindex="0">PID<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="user" tabindex="0">User<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cpu" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="mem" data-sort-first="desc" tabindex="0">Memory<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="started_at" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cmdline" tabindex="0">Command<span class="sort-arrow" aria-hidden="true"></span></th>
+                  <th class="sortable-th" data-sort-key="name" tabindex="0">Process<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="pid" tabindex="0">PID<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="user" tabindex="0">User<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th num" data-sort-key="cpu" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th num" data-sort-key="mem" data-sort-first="desc" tabindex="0">Memory<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="started_at" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cmdline" tabindex="0">Command<span class="sort-arrow" aria-hidden="true"></span></th>
                 </tr></thead>
                 <tbody id="procBody"></tbody></table>
               </div>
             </div>
 
-            <div class="tab-panel" data-panel="pods">
+            <div class="tab-panel vt" data-panel="pods">
               <div class="section-head">
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
                   <span class="label">Namespace</span>
@@ -2841,15 +2868,15 @@
                 </div>
                 <span class="cell-sub" id="podsNote"></span>
               </div>
-              <div class="table-scroll">
+              <div class="data-card">
                 <table><thead><tr>
-                  <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="col-logs"><span class="visually-hidden">Open logs</span></th><th class="sortable-th" data-sort-key="namespace" tabindex="0">Namespace<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="ready" tabindex="0">Ready<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="restarts" data-sort-first="desc" tabindex="0">Restarts<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="age" tabindex="0">Age<span class="sort-arrow" aria-hidden="true"></span></th>
+                  <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th>Logs</th><th class="sortable-th" data-sort-key="namespace" tabindex="0">Namespace<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="ready" tabindex="0">Ready<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="restarts" data-sort-first="desc" tabindex="0">Restarts<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="age" tabindex="0">Age<span class="sort-arrow" aria-hidden="true"></span></th>
                 </tr></thead>
                 <tbody id="podsBody"></tbody></table>
               </div>
             </div>
 
-            <div class="tab-panel" data-panel="metrics" id="panelMetrics">
+            <div class="tab-panel vt" data-panel="metrics" id="panelMetrics">
               <div class="section-head">
                 <h4>System</h4>
                 <div class="seg" id="metricsRangePills">
@@ -2868,7 +2895,7 @@
               <div class="section-head"><h4>Filesystems</h4><span class="help" id="metricsDiskNote"></span></div>
               <div class="metrics-stack" id="metricsDiskGrid"></div>
             </div>
-            <div class="tab-panel" data-panel="urls" id="panelUrls"></div>
+            <div class="tab-panel vt" data-panel="urls" id="panelUrls"></div>
 
             <div class="tab-panel" data-panel="logs">
               <div id="liveLogsEmpty" class="note" style="display:none">No log sources enabled yet — turn on Logs for a container or unit, or add a custom log path.</div>
@@ -2918,9 +2945,8 @@
               </div>
             </div>
 
-            <div class="tab-panel" data-panel="alerts">
-              <div id="alertsEmpty" class="empty-state" style="display:none">No alerts for this VM.</div>
-              <div class="table-scroll" id="alertsTableWrap">
+            <div class="tab-panel vt" data-panel="alerts">
+              <div class="data-card" id="alertsTableWrap">
                 <table><thead><tr><th class="sortable-th" data-sort-key="severity" tabindex="0">Severity<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="resource" tabindex="0">Resource<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="message" tabindex="0">Message<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="first" data-sort-first="desc" tabindex="0">First seen<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="last" data-sort-first="desc" tabindex="0">Last seen<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th>Action</th></tr></thead>
                 <tbody id="alertsBody"></tbody></table>
               </div>
@@ -4536,9 +4562,9 @@ async function openVmDetail(id) {
   const failed = {};   // so a tab can tell "could not load" from "none"
   const [containers, services, logSources, alerts, pods, pm2, processes] = await Promise.all([
     api('/vms/' + id + '/containers').catch(() => { failed.containers = true; return []; }),
-    api('/vms/' + id + '/services').catch(() => []),
-    api('/vms/' + id + '/log-sources').catch(() => []),
-    api('/vms/' + id + '/alerts').catch(() => []),
+    api('/vms/' + id + '/services').catch(() => { failed.services = true; return []; }),
+    api('/vms/' + id + '/log-sources').catch(() => { failed.logSources = true; return []; }),
+    api('/vms/' + id + '/alerts').catch(() => { failed.alerts = true; return []; }),
     // Only a VM whose own kubectl reaches a cluster reports any.
     api('/vms/' + id + '/pods').catch(() => []),
     api('/vms/' + id + '/pm2').catch(() => []),
@@ -4757,28 +4783,31 @@ function renderUrlMonitors(vmId) {
 
   vmUrlRows = sortList(urlMonitors, vmUrlSort, monAccessors);
   const rows = vmUrlRows.map((mon, i) => {
-    const status = mon.enabled ? (mon.last_status || 'unknown') : 'paused';
-    const pill = mon.enabled
-      ? `<span class="pill ${MON_STATUS[mon.last_status] || 'neutral'}">${escapeHtml(mon.last_status || 'pending')}</span>`
-      : '<span class="pill neutral">paused</span>';
+    const badge = !mon.enabled ? statusBadge('none', 'Paused')
+      : statusBadge(PILL_TONE[MON_STATUS[mon.last_status] || 'neutral'], cap(mon.last_status || 'pending'),
+          // Checks the VM runs itself stop with it; the server's own do not.
+          { stale: mon.check_from !== 'server' && vmIsDown(vmId) });
+    // Only a web address becomes a link: the text comes from a form.
+    const address = /^https?:\/\//i.test(mon.url)
+      ? `<a class="mon-link" href="${escapeHtml(mon.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(mon.url)}</a>`
+      : `<span class="mon-url">${escapeHtml(mon.url)}</span>`;
     return `
       <tr data-row="${i}" class="${mon.enabled ? '' : 'row-dimmed'}">
         <td>
-          <div class="cell-name">${escapeHtml(mon.name)}</div>
-          <div class="mon-url">${escapeHtml(mon.url)}</div>
+          <div class="t-name">${typeIcon('globe')}<div><div><b>${escapeHtml(mon.name)}</b></div>${address}</div></div>
         </td>
-        <td><span class="pill neutral">${escapeHtml(mon.check_from)}</span></td>
-        <td>${pill}${mon.last_error ? `<div class="mon-sub">${escapeHtml(mon.last_error)}</div>` : ''}</td>
+        <td class="cell-sub">${escapeHtml(cap(mon.check_from))}</td>
+        <td>${badge}${mon.last_error ? `<div class="mon-sub">${escapeHtml(mon.last_error)}</div>` : ''}</td>
         <td class="mono">${mon.last_code != null ? mon.last_code : '—'}</td>
         <td class="mono">${mon.last_response_ms != null ? mon.last_response_ms + ' ms' : '—'}</td>
         <td>${certCell(mon)}</td>
         <td>${sparkCell(mon.daily)}<div class="mon-sub">${mon.uptime_7d != null ? mon.uptime_7d + '%' : 'no data'}</div></td>
         <td class="cell-sub">${mon.last_checked_at ? shortAgo(mon.last_checked_at) + ' ago' : 'never'}</td>
-        <td style="text-align:right;white-space:nowrap">
-          ${me.role === 'admin' ? `
-            <button class="link" data-check-monitor="${mon.id}">Check now</button>
-            <button class="link" data-edit-monitor="${mon.id}" style="margin-left:10px">Edit</button>
-            <button class="link" data-delete-monitor="${mon.id}" style="margin-left:10px;color:var(--crit-ink)">Delete</button>` : ''}
+        <td>
+          ${me.role === 'admin' ? `<div class="row-acts">
+            <button class="btn small" data-check-monitor="${mon.id}">Check now</button>
+            <button class="btn small" data-edit-monitor="${mon.id}" aria-label="Edit ${escapeHtml(mon.name)}">Edit</button>
+            <button class="btn small danger" data-delete-monitor="${mon.id}" aria-label="Delete ${escapeHtml(mon.name)}">Delete</button></div>` : ''}
         </td>
       </tr>`;
   }).join('');
@@ -4791,8 +4820,8 @@ function renderUrlMonitors(vmId) {
     <div class="error-box" id="monError" role="alert"></div>
     ${monitorFormOpen ? monitorFormHtml() : ''}
     ${urlMonitors.length === 0
-      ? '<div class="help">No URL monitors yet — add one to watch an endpoint this VM serves, including addresses only reachable from the VM itself.</div>'
-      : `<div class="table-scroll"><table>
+      ? `<div class="data-card">${vtState('empty', 'No URL monitors yet', 'Add one to watch an endpoint this VM serves, including addresses only reachable from the VM itself.')}</div>`
+      : `<div class="data-card"><table>
           <thead><tr>
             <th class="sortable-th" data-sort-key="name" tabindex="0">Name · URL<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="from" tabindex="0">From<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="code" tabindex="0">Code<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="response" tabindex="0">Response<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cert" tabindex="0">Certificate<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="uptime" tabindex="0">7-day uptime<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="checked" tabindex="0">Last check<span class="sort-arrow" aria-hidden="true"></span></th><th></th>
           </tr></thead>
@@ -4800,6 +4829,7 @@ function renderUrlMonitors(vmId) {
         </table></div>`}`;
 
   updateSortIndicators('#panelUrls', vmUrlSort);
+  renderVmSummary(vmId);
   wireUrlMonitorActions(vmId);
 }
 
@@ -5022,14 +5052,14 @@ function renderDetail(id) {
 
   const units = [
     ...data.containers.filter(c => c.monitor_enabled).map(c => asLastKnown({
-      kind: 'Docker container', type: 'container', name: c.name,
+      kind: 'Docker container', type: 'container', name: c.name, icon: containerKind(c), badge: containerStatus(c.status),
       pill: /up/i.test(c.status || '') ? 'ok' : 'neutral',
       state: /up/i.test(c.status || '') ? 'running' : (c.status || 'stopped'),
       cpu: c.cpu_percent, logs: c.logs_enabled,
       started: /up/i.test(c.status || '') ? c.started_at : null,
     }, reporting)),
     ...data.services.filter(s => s.monitor_enabled).map(s => asLastKnown({
-      kind: 'systemd unit', type: 'service', name: s.name,
+      kind: 'systemd unit', type: 'service', name: s.name, icon: 'service', badge: serviceStatus(s.status),
       pill: s.status === 'active' ? 'ok' : s.status === 'failed' ? 'crit' : 'neutral',
       state: s.status, cpu: null, logs: s.logs_enabled,
       started: s.status === 'active' ? s.started_at : null,
@@ -5039,6 +5069,7 @@ function renderDetail(id) {
   unitRows = sortList(units, unitSort, unitAccessors);
 
   $('#panelOverview').innerHTML = `
+    <div class="sum-row" id="vmSummary"></div>
     <div class="section-head">
       <h4>Resource history</h4>
       <div class="seg" id="historyRangePills">
@@ -5051,29 +5082,26 @@ function renderDetail(id) {
 
     <div class="section-head">
       <h4>Monitored units</h4>
-      <span class="glyph-legend"><span class="unit-icon service sm">${UNIT_ICONS.service}</span> systemd unit · <span class="unit-icon container sm">${UNIT_ICONS.container}</span> Docker container</span>
     </div>
     ${units.length === 0
       ? `<div class="note">${(data.containers.length || data.services.length)
           ? 'Nothing on this VM is being monitored yet — switch Monitor on for a container or unit.'
           : data.loading ? 'Loading…'
           : 'No agent connected yet — run the install command on this VM (see “+ Add VM”) to start seeing Docker and systemd data here.'}</div>`
-      : `<div class="table-scroll"><table>
-          <thead><tr><th><span class="visually-hidden">Kind</span></th><th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="col-logs"><span class="visually-hidden">Open logs</span></th><th class="sortable-th" data-sort-key="state" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cpu" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="started" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th></tr></thead>
+      : `<div class="data-card"><table>
+          <thead><tr><th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th>Logs</th><th class="sortable-th" data-sort-key="state" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cpu" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="started" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th></tr></thead>
           <tbody>${unitRows.map((u, i) => `
             <tr data-row="${i}">
-              <td class="unit-glyph"><span class="unit-icon ${u.type}">${
-                UNIT_ICONS[u.type]}</span><span class="visually-hidden">${u.kind}</span></td>
-              <td class="cell-name"><button class="name-link" title="${u.logs ? 'Open live logs' : ''}" data-unit-logs="${u.type}" data-unit-name="${escapeHtml(u.name)}" ${u.logs ? '' : 'disabled'}>${escapeHtml(u.name)}</button></td>
-          <td class="cell-logs">${logsButton(`data-unit-logs="${u.type}" data-unit-name="${escapeHtml(u.name)}"`, u.logs)}</td>
-              <td><span class="pill ${u.pill}">${escapeHtml(u.state)}</span>${
-                u.was ? `<div class="cell-sub">was ${escapeHtml(u.was)}</div>` : ''}</td>
+              <td><div class="t-name" title="${u.kind}">${typeIcon(u.icon)}<span class="visually-hidden">${u.kind}</span><button class="name-link" title="${u.logs ? 'Open live logs' : ''}" data-unit-logs="${u.type}" data-unit-name="${escapeHtml(u.name)}" ${u.logs ? '' : 'disabled'}>${escapeHtml(u.name)}</button></div></td>
+              <td>${viewLogsButton(u.name, `data-unit-logs="${u.type}" data-unit-name="${escapeHtml(u.name)}"`, u.logs)}</td>
+              <td>${statusBadge(u.badge.tone, u.badge.label, { when: u.badge.when, stale: !reporting })}</td>
               <td class="mono">${u.cpu != null ? u.cpu + '%' : '—'}</td>
               <td>${upSince(u.started)}</td>
             </tr>`).join('')}</tbody>
         </table></div>`}`;
 
   updateSortIndicators('#panelOverview', unitSort);
+  renderVmSummary(id);
 
   // Custom log paths get their own tab: they are a log source like a container
   // or a unit, not part of the VM's resource summary.
@@ -5094,7 +5122,9 @@ function renderDetail(id) {
       <div class="error-box" id="logSourceError" role="alert" style="margin-top:10px"></div>
     </div>
     <div class="help" id="logSyncNote" style="display:none;margin-bottom:10px"></div>
-    ${renderLogSourceRows(data.logSources, me.role === 'admin')}`;
+    <div class="data-card">${data.loading ? vtState('loading', 'Loading log paths\u2026')
+      : data.failed && data.failed.logSources ? vtState('error', 'Could not load the log paths', 'Press Reload to try again.')
+      : renderLogSourceRows(data.logSources, me.role === 'admin')}</div>`;
 
   $('#panelLogPaths').querySelectorAll('[data-path-logs]').forEach(btn => {
     btn.addEventListener('click', () => jumpToLiveLogs('file', btn.dataset.pathLogs));
@@ -5125,7 +5155,7 @@ function renderDetail(id) {
   monitorFormOpen = false;
   editingMonitorId = null;
   urlMonitors = [];
-  $('#panelUrls').innerHTML = '<div class="help">Loading monitors…</div>';
+  $('#panelUrls').innerHTML = `<div class="data-card">${vtState('loading', 'Loading monitors\u2026')}</div>`;
   loadUrlMonitors(id);
 
   if (me.role === 'admin') {
@@ -5241,13 +5271,14 @@ function renderDetail(id) {
   document.querySelectorAll('#systemdGroupFilter [data-group-filter]').forEach(btn => {
     btn.setAttribute('aria-pressed', String(btn.dataset.groupFilter === systemdGroupFilter));
   });
-  $('#systemdBody').innerHTML = sortedServices.length === 0
-    ? `<tr><td colspan="8" class="empty-state">${data.services.length === 0 ? 'No services reported yet.' : 'No services in this group.'}</td></tr>`
+  $('#systemdBody').innerHTML = data.loading ? tableState(8, 'loading', 'Loading services\u2026')
+    : data.failed && data.failed.services ? tableState(8, 'error', 'Could not load the services', 'Press Reload to try again.')
+    : sortedServices.length === 0 ? tableState(8, 'empty', data.services.length === 0 ? 'No services reported yet' : 'No services in this group')
     : sortedServices.map(s => `
         <tr class="${s.monitor_enabled ? '' : 'row-dimmed'}">
-          <td class="cell-name"><button class="name-link" title="${s.logs_enabled ? 'Open live logs' : ''}" data-live-service="${escapeHtml(s.name)}" ${s.logs_enabled ? '' : 'disabled'}>${escapeHtml(s.name)}</button></td>
-          <td class="cell-logs">${logsButton(`data-live-service="${escapeHtml(s.name)}"`, s.logs_enabled)}</td>
-          <td><span class="pill ${s.status === 'active' ? 'ok' : s.status === 'failed' ? 'crit' : 'neutral'}">${escapeHtml(s.status)}</span></td>
+          <td><div class="t-name">${typeIcon('service')}<button class="name-link" title="${s.logs_enabled ? 'Open live logs' : ''}" data-live-service="${escapeHtml(s.name)}" ${s.logs_enabled ? '' : 'disabled'}>${escapeHtml(s.name)}</button></div></td>
+          <td>${viewLogsButton(s.name, `data-live-service="${escapeHtml(s.name)}"`, s.logs_enabled)}</td>
+          <td>${statusBadge(serviceStatus(s.status).tone, serviceStatus(s.status).label, { stale: health === 'offline' })}</td>
           <td class="cell-sub">${escapeHtml(s.sub_state || '—')}</td>
           <td class="mono">${s.mem_bytes != null ? fmtBytes(s.mem_bytes) : '<span class="cell-sub">—</span>'}</td>
           <td>${s.status === 'active' ? upSince(s.started_at) : '<span class="cell-sub">—</span>'}</td>
@@ -5263,20 +5294,26 @@ function renderDetail(id) {
   renderPods(data.pods || []);
   renderProcesses(data.pm2 || [], data.processes || []);
 
-  const alertsList = sortList(data.alerts || [], vmAlertSort, vmAlertAccessors);
+  // Until a heading is clicked: what is still open first, then the critical ones, then the newest.
+  const alertRank = a => (a.status === 'active' ? 0 : 2) + (a.severity === 'critical' ? 0 : 1);
+  const alertsList = sortList([...(data.alerts || [])].sort((a, b) =>
+    alertRank(a) - alertRank(b) || parseServerDate(b.last_seen) - parseServerDate(a.last_seen)), vmAlertSort, vmAlertAccessors);
   updateSortIndicators('#alertsTableWrap table', vmAlertSort);
-  $('#alertsEmpty').style.display = alertsList.length === 0 ? 'block' : 'none';
-  $('#alertsTableWrap').style.display = alertsList.length === 0 ? 'none' : 'block';
-  $('#alertsBody').innerHTML = alertsList.map(a => `
+  $('#alertsBody').innerHTML = data.loading ? tableState(7, 'loading', 'Loading alerts\u2026')
+    : data.failed && data.failed.alerts ? tableState(7, 'error', 'Could not load the alerts', 'Press Reload to try again.')
+    : alertsList.length === 0 ? tableState(7, 'empty', 'No alerts for this VM')
+    : alertsList.map(a => {
+        const tone = a.severity === 'critical' ? 'bad' : 'warn';
+        return `
     <tr class="${isSnoozed(a) ? 'row-dimmed' : ''}">
-      <td><span class="pill ${a.severity === 'critical' ? 'crit' : 'warn'}">${a.severity === 'critical' ? 'crit' : 'warn'}</span></td>
-      <td class="cell-name">${escapeHtml(a.resource_name)}<div class="cell-sub">${escapeHtml(a.resource_type)}</div></td>
-      <td>${escapeHtml(a.message)}</td>
+      <td>${statusBadge(tone, tone === 'bad' ? 'Critical' : 'Warning')}</td>
+      <td><span class="t-text">${escapeHtml(a.resource_name)}</span><div class="cell-sub">${escapeHtml(a.resource_type)}</div></td>
+      <td class="wrap">${escapeHtml(a.message)}</td>
       <td class="cell-sub">${shortAgo(a.first_seen)} ago</td>
       <td class="cell-sub">${shortAgo(a.last_seen)} ago</td>
-      <td><span class="pill ${a.status === 'active' ? (a.severity === 'critical' ? 'crit' : 'warn') : 'resolved'}">${escapeHtml(a.status)}</span></td>
+      <td>${statusBadge(a.status === 'active' ? tone : 'good', cap(a.status))}</td>
       <td>${alertActionsHtml(a)}</td>
-    </tr>`).join('');
+    </tr>`; }).join('');
   wireAlertActions('#alertsBody');
 }
 
@@ -5332,13 +5369,13 @@ function renderProcesses(pm2, processes) {
     ? `${pm2.filter(a => a.status === 'online').length} of ${pm2.length} online` : '';
   $('#pm2Body').innerHTML = sortList(pm2, pm2Sort, pm2Accessors).map(a => `
         <tr>
-          <td class="cell-name"><button class="name-link" title="Open live logs" data-live-pm2="${escapeHtml(a.user + '/' + a.name)}">${escapeHtml(a.name)}</button>${a.pm_id != null ? ` <span class="cell-sub">#${a.pm_id}</span>` : ''}</td>
-          <td class="cell-logs">${logsButton(`data-live-pm2="${escapeHtml(a.user + '/' + a.name)}"`, true)}</td>
+          <td><div class="t-name">${typeIcon('chip')}<span><button class="name-link" title="Open live logs" data-live-pm2="${escapeHtml(a.user + '/' + a.name)}">${escapeHtml(a.name)}</button>${a.pm_id != null ? ` <span class="cell-sub">#${a.pm_id}</span>` : ''}</span></div></td>
+          <td>${viewLogsButton(a.name, `data-live-pm2="${escapeHtml(a.user + '/' + a.name)}"`)}</td>
           <td class="cell-sub">${escapeHtml(a.user)}</td>
-          <td><span class="pill ${pm2Tone(a.status)}">${escapeHtml(a.status)}</span></td>
-          <td class="mono">${a.cpu_percent != null ? a.cpu_percent + '%' : '—'}</td>
-          <td class="mono">${fmtBytes(a.mem_bytes)}</td>
-          <td class="mono">${a.restarts != null ? a.restarts : '—'}</td>
+          <td>${statusBadge(PILL_TONE[pm2Tone(a.status)], cap(a.status), { stale: vmIsDown(selectedVmId) })}</td>
+          <td class="mono num">${a.cpu_percent != null ? a.cpu_percent + '%' : '—'}</td>
+          <td class="mono num">${fmtBytes(a.mem_bytes)}</td>
+          <td class="mono ${a.restarts > 0 ? 'warn-num' : ''}">${a.restarts != null ? a.restarts : '—'}</td>
           <td>${a.started_at ? upSince(a.started_at) : '<span class="cell-sub">—</span>'}</td>
         </tr>`).join('');
   $('#pm2Body').querySelectorAll('[data-live-pm2]').forEach(btn => {
@@ -5358,14 +5395,14 @@ function renderProcesses(pm2, processes) {
   updateSortIndicators('#procTable', procSort);
   $('#procNote').textContent = processes.length ? `heaviest ${processes.length} on this VM` : '';
   $('#procBody').innerHTML = shown.length === 0
-    ? `<tr><td colspan="7" class="empty-state">${processes.length ? 'No processes match.' : 'No processes reported yet.'}</td></tr>`
+    ? tableState(7, 'empty', processes.length ? 'No processes match' : 'No processes reported yet')
     : shown.map(r => `
         <tr>
-          <td class="cell-name">${escapeHtml(r.name)}</td>
-          <td class="mono">${r.pid}</td>
+          <td><div class="t-name">${typeIcon('chip')}<span class="t-text">${escapeHtml(r.name)}</span></div></td>
+          <td class="cell-sub">${r.pid}</td>
           <td class="cell-sub">${escapeHtml(r.user || '—')}</td>
-          <td class="mono">${r.cpu_percent != null ? r.cpu_percent + '%' : '—'}</td>
-          <td class="mono">${r.mem_percent != null ? r.mem_percent + '%' : '—'} <span class="cell-sub">${fmtBytes(r.rss_bytes)}</span></td>
+          <td class="mono num">${r.cpu_percent != null ? r.cpu_percent + '%' : '—'}</td>
+          <td class="mono num">${r.mem_percent != null ? r.mem_percent + '%' : '—'} <span class="cell-sub">${fmtBytes(r.rss_bytes)}</span></td>
           <td>${r.started_at ? upSince(r.started_at) : '<span class="cell-sub">—</span>'}</td>
           <td class="cell-sub"><div class="proc-cmd mono" title="${escapeHtml(r.cmdline || '')}">${escapeHtml(r.cmdline || '—')}</div></td>
         </tr>`).join('');
@@ -5417,15 +5454,15 @@ function renderPods(pods) {
   updateSortIndicators('[data-panel="pods"] table', podSort);
   $('#podsNote').textContent = pods.length ? `${shown.length} of ${pods.length} pods` : '';
   $('#podsBody').innerHTML = shown.length === 0
-    ? `<tr><td colspan="7" class="empty-state">${pods.length ? 'No pods match.' : 'No pods reported yet.'}</td></tr>`
+    ? tableState(7, 'empty', pods.length ? 'No pods match' : 'No pods reported yet')
     : shown.map(p => `
         <tr>
-          <td class="cell-name"><button class="name-link" title="Open live logs" data-live-pod="${escapeHtml(p.namespace + '/' + p.name)}">${escapeHtml(p.name)}</button></td>
-          <td class="cell-logs">${logsButton(`data-live-pod="${escapeHtml(p.namespace + '/' + p.name)}"`, true)}</td>
+          <td><div class="t-name">${typeIcon('pod')}<button class="name-link" title="Open live logs" data-live-pod="${escapeHtml(p.namespace + '/' + p.name)}">${escapeHtml(p.name)}</button></div></td>
+          <td>${viewLogsButton(p.name, `data-live-pod="${escapeHtml(p.namespace + '/' + p.name)}"`)}</td>
           <td class="cell-sub">${escapeHtml(p.namespace)}</td>
           <td class="mono">${escapeHtml(p.ready || '—')}</td>
-          <td><span class="pill ${podTone(p.status)}">${escapeHtml(p.status)}</span></td>
-          <td class="mono">${p.restarts != null ? p.restarts : '—'}</td>
+          <td>${statusBadge(PILL_TONE[podTone(p.status)], p.status, { stale: vmIsDown(selectedVmId) })}</td>
+          <td class="mono ${p.restarts > 0 ? 'warn-num' : ''}">${p.restarts != null ? p.restarts : '—'}</td>
           <td>${p.started_at ? upSince(p.started_at) : '<span class="cell-sub">—</span>'}</td>
         </tr>`).join('');
   $('#podsBody').querySelectorAll('[data-live-pod]').forEach(btn => {
@@ -5474,8 +5511,6 @@ document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', (
 // is a fixed-width level badge column (blank when no level is detected) —
 // that's what actually makes the viewer look like a grid instead of a
 // wall of text, without pretending we can parse a column we can't.
-/* The two unit kinds, from the same pack the tabs use. Inline because the
-   table is built as a string, and the colour comes from .unit-icon. */
 /* ---- Shared parts of the VM tabs ---- */
 const LOGS_ICON = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM7.5 9.5l2.5 2.5-2.5 2.5M13 15h3.5"/></svg>';
 // `attrs` is ready-escaped markup; `name` is plain text.
@@ -5489,6 +5524,14 @@ function statusBadge(tone, label, { when = '', stale = false } = {}) {
   return `<span class="st-badge ${tone}">${escapeHtml(label)}</span>${when ? `<span class="st-when">${escapeHtml(when)}</span>` : ''}`;
 }
 const TYPE_ICONS = {
+  docker: ['t-blue', '<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>'],
+  service: ['t-amber', '<circle cx="12" cy="12" r="3"/><path d="M10.3 3.5h3.4l.5 2.6 1.6.9 2.500-.9 1.700 3-2 1.700v2.400l2 1.700-1.700 3-2.500-.9-1.600.9-.5 2.600h-3.400l-.5-2.600-1.600-.9-2.500.9-1.700-3 2-1.700v-2.400l-2-1.700 1.700-3 2.500.9 1.600-.9Z"/>'],
+  file: ['t-violet', '<path d="M14 3H7a1.500 1.500 0 0 0-1.500 1.500v15A1.500 1.500 0 0 0 7 21h10a1.500 1.500 0 0 0 1.500-1.500V7.500Z"/><path d="M14 3v4.500h4.500M9 12h6M9 16h6"/>'],
+  folder: ['t-violet', '<path d="M3.500 18V6.500A1.500 1.500 0 0 1 5 5h4.500l2 2.500H19A1.500 1.500 0 0 1 20.500 9v9a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 18Z"/>'],
+  pod: ['t-blue', '<path d="M12 3 20 7.500v9L12 21l-8-4.500v-9Z"/><circle cx="12" cy="12" r="3"/>'],
+  chip: ['t-teal', '<rect x="6.500" y="6.500" width="11" height="11" rx="1.800"/><rect x="10" y="10" width="4" height="4" rx=".6"/><path d="M9.500 3v3.500M14.500 3v3.500M9.500 17.500V21M14.500 17.500V21M3 9.500h3.500M3 14.500h3.500M17.500 9.500H21M17.500 14.500H21"/>'],
+  globe: ['t-indigo', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13.500 13.500 0 0 1 0 18 13.500 13.500 0 0 1 0-18Z"/>'],
+  alert: ['t-red', '<path d="M6 9a6 6 0 0 1 12 0c0 6.500 2.500 8 2.500 8h-17S6 15.500 6 9"/><path d="M10.300 20.500a2 2 0 0 0 3.400 0"/>'],
   box: ['', '<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>'],
   database: ['t-green', '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-13M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>'],
   cache: ['t-red', '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6Z"/>'],
@@ -5543,20 +5586,55 @@ function containerStatus(raw) {
   if (/^dead\b/i.test(t)) return { tone: 'bad', label: 'Dead' };
   return { tone: 'none', label: t || 'Stopped' };
 }
+const cap = t => { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+const PILL_TONE = { ok: 'good', warn: 'warn', crit: 'bad', neutral: 'none' };
+function serviceStatus(raw) {
+  const tone = raw === 'active' ? 'good' : raw === 'failed' ? 'bad'
+    : /^(activating|deactivating|reloading)$/.test(raw || '') ? 'warn' : 'none';
+  return { tone, label: cap(raw || 'unknown') };
+}
+function vmIsDown(vmId) {
+  const vm = vms.find(v => v.id === vmId);
+  return !!vm && vmHealth(vm) === 'offline';
+}
+
+/* The cards on top of a VM's Overview: one per tab that has something in it.
+   Drawn again when the URL monitors arrive, which load on their own. */
+function renderVmSummary(vmId) {
+  const box = $('#vmSummary');
+  const data = vmDetails[vmId];
+  if (!box || !data || data.loading || vmId !== selectedVmId) return;
+  const stale = vmIsDown(vmId);
+  const cards = [];
+  const add = (tab, icon, label, value, note, badge) => cards.push(`
+    <button type="button" class="sum-card" data-goto-tab="${tab}">${typeIcon(icon)}<span><span class="sum-k">${label}</span><span class="sum-v">${value}<small>${note}</small></span></span><span class="sum-s">${badge}</span></button>`);
+  // The worst state in the list is the one worth a card's colour.
+  const verdict = (tones, badWord, old = stale) => {
+    const bad = tones.filter(t => t === 'bad').length, warn = tones.filter(t => t === 'warn').length;
+    return bad ? statusBadge('bad', `${bad} ${badWord}`) : warn ? statusBadge('warn', `${warn} to check`)
+      : statusBadge('good', 'OK', { stale: old });
+  };
+  const group = (tab, icon, label, tones, word, badWord, old) => {
+    if (tones.length) add(tab, icon, label, tones.filter(t => t === 'good').length, `of ${tones.length} ${word}`, verdict(tones, badWord, old));
+  };
+  group('docker', 'docker', 'Docker', data.containers.map(c => containerStatus(c.status).tone), 'running', 'with errors');
+  group('systemd', 'service', 'Systemd', data.services.map(s => serviceStatus(s.status).tone), 'active', 'failed');
+  group('pods', 'pod', 'Pods', (data.pods || []).map(p => PILL_TONE[podTone(p.status)]), 'running', 'with errors');
+  group('processes', 'chip', 'PM2 apps', (data.pm2 || []).map(a => PILL_TONE[pm2Tone(a.status)]), 'online', 'errored');
+  group('urls', 'globe', 'URLs', urlMonitors.filter(m => m.enabled).map(m => PILL_TONE[MON_STATUS[m.last_status] || 'neutral']), 'up', 'down', false);
+  const active = activeAlerts(vmId), crit = active.filter(a => a.severity === 'critical').length;
+  add('alerts', 'alert', 'Alerts', active.length, 'active', crit ? statusBadge('bad', `${crit} critical`)
+    : active.length ? statusBadge('warn', 'Warnings only') : statusBadge('good', 'None'));
+  box.innerHTML = cards.join('');
+}
+
 // kind: loading | empty | error
+function vtState(kind, title, text = '', tag = 'div', attrs = '') {
+  return `<${tag} ${attrs} class="vt-state ${kind === 'error' ? 'bad' : ''}">${kind === 'loading' ? '<span class="spin" aria-hidden="true"></span>' : ''}<b>${escapeHtml(title)}</b>${escapeHtml(text)}</${tag}>`;
+}
 function tableState(cols, kind, title, text = '') {
-  return `<tr><td colspan="${cols}" class="vt-state ${kind === 'error' ? 'bad' : ''}">${kind === 'loading' ? '<span class="spin" aria-hidden="true"></span>' : ''}<b>${escapeHtml(title)}</b>${escapeHtml(text)}</td></tr>`;
+  return `<tr>${vtState(kind, title, text, 'td', `colspan="${cols}"`)}</tr>`;
 }
-
-// The Logs button that sits beside a name. `attrs` is ready-escaped markup.
-function logsButton(attrs, on) {
-  return `<button type="button" class="log-btn" ${attrs} title="${on ? 'Open live logs' : 'Collect logs is off for this one'}" ${on ? '' : 'disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h9"/></svg>Logs</button>`;
-}
-
-const UNIT_ICONS = {
-  container: '<svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7.5 12 2.5 3 7.5v9l9 5 9-5z"/><path d="M3 7.5l9 5 9-5"/><path d="M12 12.5v9"/><path d="M7.5 5l9 5"/></svg>',
-  service: '<svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
-};
 
 const LEVEL_PATTERN = /\b(ERROR|WARN(?:ING)?|INFO|DEBUG)\b/i;
 let liveLogsSocket = null;
@@ -6121,6 +6199,8 @@ setupSortableHeaders('#procTable', procSort, () => rerenderProcesses());
 setupSortableHeaders('[data-panel="pods"] table', podSort, () => renderPods((vmDetails[selectedVmId] || {}).pods || []));
 setupSortableHeaders('#alertsTableWrap table', vmAlertSort, () => renderDetail(selectedVmId));
 $('#panelOverview').addEventListener('click', e => {
+  const card = e.target.closest('[data-goto-tab]');
+  if (card) { activateTab(card.dataset.gotoTab); return; }
   const th = e.target.closest('[data-sort-key]');
   if (th) { toggleSort(unitSort, th); resortRows('#panelOverview', unitRows, unitSort, unitAccessors); }
 });
@@ -6204,9 +6284,8 @@ function renderLogSourceRows(sources, isAdmin) {
 
   const tops = sources.filter(s => !s.parent_id);
   if (tops.length === 0) {
-    return '<div class="help">No custom log paths registered — for apps that write to their own '
-         + 'log file instead of stdout or the systemd journal. A path with a wildcard in it is a '
-         + '<b>folder</b>: sync it and every file inside gets an entry of its own.</div>';
+    return vtState('empty', 'No custom log paths', 'For apps that write to their own log file instead of stdout or the systemd journal. '
+      + 'A path with a wildcard in it is a folder: sync it and every file inside gets an entry of its own.');
   }
 
   return tops.map(s => {
@@ -6214,7 +6293,8 @@ function renderLogSourceRows(sources, isAdmin) {
     const found = kids[s.id] || [];
     return `
       <div class="log-path-row">
-        <span style="flex:1;min-width:0"><b>${escapeHtml(s.name)}</b> <span class="p">${escapeHtml(s.path)}</span>${
+        ${typeIcon(folder ? 'folder' : 'file')}
+        <span class="lp-main"><b>${escapeHtml(s.name)}</b> <span class="p">${escapeHtml(s.path)}</span>${
           folder ? ' <span class="pill neutral">folder</span>' : ''}${
           s.container ? ` <span class="pill neutral">in ${escapeHtml(s.container)}</span>` : ''}${
           folder ? `<div class="help" style="margin-top:3px">${
@@ -6223,15 +6303,15 @@ function renderLogSourceRows(sources, isAdmin) {
               : 'no files found yet'
           } · ${s.synced_at ? 'synced ' + shortAgo(s.synced_at) + ' ago' : 'never synced'}</div>` : ''}</span>
         ${folder && isAdmin ? `<button class="btn small" data-sync-source="${s.id}">Sync</button>` : ''}
-        <button class="link" data-path-logs="${s.id}">Logs</button>
+        ${viewLogsButton(s.name, `data-path-logs="${s.id}"`)}
         ${isAdmin ? `
-          <button class="btn small" data-edit-source="${s.id}">Edit</button>
-          <button class="btn small" data-delete-source="${s.id}">Remove</button>` : ''}
+          <button class="btn small" data-edit-source="${s.id}" aria-label="Edit ${escapeHtml(s.name)}">Edit</button>
+          <button class="btn small danger" data-delete-source="${s.id}" aria-label="Remove ${escapeHtml(s.name)}">Remove</button>` : ''}
       </div>${found.length ? `
       <div class="log-path-kids" id="logKids-${s.id}" hidden>${found.map(k => `
         <div class="log-path-row child">
-          <span style="flex:1;min-width:0"><span class="p">${escapeHtml(k.path)}</span></span>
-          <button class="link" data-path-logs="${k.id}">Logs</button>
+          <span class="lp-main"><span class="p">${escapeHtml(k.path)}</span></span>
+          ${viewLogsButton(k.path, `data-path-logs="${k.id}"`)}
         </div>`).join('')}</div>` : ''}`;
   }).join('');
 }
@@ -10484,8 +10564,8 @@ function historyChartBlock(values) {
         ${gridLines}
         <line x1="${PAD}" y1="${thresholdY}" x2="${W - PAD}" y2="${thresholdY}" stroke="var(--crit)" stroke-width="1" stroke-dasharray="3,3" opacity="0.55"/>
         <path d="${area}" fill="url(#${gid})" stroke="none"/>
-        <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="3.2" fill="var(--accent)" stroke="var(--surface)" stroke-width="1.5"/>
+        <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M ${last.x.toFixed(1)} ${last.y.toFixed(1)} h .01" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       </svg>
     </div>`;
 }
@@ -10723,7 +10803,7 @@ function metricsChart(times, values, opts) {
           ${grid}${threshold}
           <path d="${area}" fill="url(#g${id})" stroke="none"/>
           <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="1.8" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="${lastPt.x.toFixed(1)}" cy="${lastPt.y.toFixed(1)}" r="2.6" fill="var(--accent)"/>
+          <path d="M ${lastPt.x.toFixed(1)} ${lastPt.y.toFixed(1)} h .01" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
         </svg>
         <div class="chart-cross" hidden></div>
         <div class="chart-dot" hidden></div>

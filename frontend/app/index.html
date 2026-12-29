@@ -3354,7 +3354,7 @@
           <div class="field"><label for="userNameInput">Name</label><input id="userNameInput" required /></div>
           <div class="field"><label for="userEmailInput">Email</label><input id="userEmailInput" class="mono" type="email" required /></div>
         </div>
-        <div class="field"><label for="userPassword">Password</label><input id="userPassword" type="password" placeholder="" /></div>
+        <div class="field"><label for="userPassword">Password</label><input id="userPassword" type="password" minlength="12" maxlength="72" autocomplete="new-password" placeholder="" /></div>
         <div class="field"><label for="userRole">Role</label>
           <select id="userRole">
             <option value="readonly">Read-only</option>
@@ -10601,7 +10601,7 @@ function openUserModal(user) {
   $('#userModalTitle').textContent = user ? 'Edit user' : 'Add a user';
   $('#userSubmitBtn').textContent = user ? 'Save changes' : 'Create user';
   $('#userPassword').required = !user;
-  $('#userPassword').placeholder = user ? 'Leave blank to keep current password' : '';
+  $('#userPassword').placeholder = user ? 'Leave blank to keep current password' : 'At least 12 characters';
   $('#userEmailInput').disabled = !!user;
 
   if (user) {

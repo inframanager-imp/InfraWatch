@@ -1,12 +1,14 @@
+import hashlib
+import hmac
 import os
 import sys
 from datetime import datetime
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect, status
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
-from .. import schemas
+from .. import schemas, throttle
 from ..alerts import evaluate_heartbeat_alerts
 from ..database import SessionLocal, get_db
 from ..models import (Container, DiskSample, MetricSample, Pm2App, Pod, Process,
@@ -22,6 +24,33 @@ router = APIRouter(tags=["agent"])
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static")
 
 
+# VM id -> (stored bcrypt hash, digest of the token that matched it). A token
+# already proven against the current hash needs no second bcrypt, and skips
+# the throttle -- so wrong guesses at a VM's name cannot stop the real agent
+# from reporting. A changed hash makes the entry worthless by itself.
+_verified: dict[str, tuple[str, bytes]] = {}
+
+
+def _agent_allowed(db: Session, connection, name: str, token: str) -> int:
+    """0 if this agent may proceed, else the HTTP status to refuse it with."""
+    # Columns, not the VM: loading the row here would leave the heartbeat
+    # working from a copy read before it took its lock.
+    row = db.query(VM.id, VM.agent_token_hash).filter(VM.name == name).first()
+    digest = hashlib.sha256(token.encode()).digest()
+    if row:
+        known = _verified.get(row.id)
+        if known and known[0] == row.agent_token_hash and hmac.compare_digest(known[1], digest):
+            return 0
+    address = throttle.client_address(connection)
+    if throttle.agent_retry_after(name, address):
+        return status.HTTP_429_TOO_MANY_REQUESTS
+    if not row or not verify_password(token, row.agent_token_hash):
+        throttle.record_agent_failure(name, address)
+        return status.HTTP_401_UNAUTHORIZED
+    _verified[row.id] = (row.agent_token_hash, digest)
+    return 0
+
+
 @router.get("/install-agent.sh", response_class=PlainTextResponse)
 def install_script():
     with open(os.path.join(STATIC_DIR, "install-agent.sh")) as f:
@@ -29,7 +58,14 @@ def install_script():
 
 
 @router.post("/agent/heartbeat")
-def heartbeat(payload: schemas.HeartbeatIn, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+def heartbeat(request: Request, payload: schemas.HeartbeatIn, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    # Before the lock below, so a wrong token never holds up the real agent.
+    refused = _agent_allowed(db, request, payload.name, payload.token)
+    if refused:
+        raise HTTPException(status_code=refused, detail="Invalid VM name or token"
+                            if refused == status.HTTP_401_UNAUTHORIZED
+                            else "Too many failed attempts. Try again later.")
+
     # Locked for the length of this heartbeat, so two arriving together are
     # applied one after the other rather than on top of each other. They do
     # arrive together: an agent retrying after a timeout, or -- the common
@@ -41,7 +77,7 @@ def heartbeat(payload: schemas.HeartbeatIn, background_tasks: BackgroundTasks, d
     #
     # Only heartbeats for this one VM wait; every other VM is untouched.
     vm = db.query(VM).filter(VM.name == payload.name).with_for_update().first()
-    if not vm or not verify_password(payload.token, vm.agent_token_hash):
+    if not vm:  # deleted since the check above
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid VM name or token")
 
     now = datetime.utcnow()
@@ -178,8 +214,7 @@ async def agent_ws(websocket: WebSocket, name: str, token: str):
 
     db = SessionLocal()
     try:
-        vm = db.query(VM).filter(VM.name == name).first()
-        valid = vm is not None and verify_password(token, vm.agent_token_hash)
+        valid = not _agent_allowed(db, websocket, name, token)
     finally:
         db.close()
 

@@ -33,6 +33,7 @@ WINDOW_SECONDS = 300
 MAX_FAILURES = 8            # per account + address (or per account, no address)
 MAX_ADDRESS_FAILURES = 20   # per address, across all accounts
 MAX_ACCOUNT_FAILURES = 40   # per account, across all addresses
+MAX_AGENT_FAILURES = 10     # per VM name + address
 
 _lock = threading.Lock()
 _failures: dict[str, list[float]] = {}
@@ -84,16 +85,11 @@ def _prune(stamps: list[float], now: float) -> list[float]:
     return [t for t in stamps if t >= cutoff]
 
 
-def retry_after(email: str, address: str | None = None) -> int:
-    """Seconds the caller must wait before trying again, or 0.
-
-    Checked before the password is verified, so a blocked caller does no
-    bcrypt work and a correct guess cannot slip through mid-cooldown.
-    """
+def _wait(buckets: list[tuple[str, int]]) -> int:
     now = time.monotonic()
     wait = 0
     with _lock:
-        for key, limit in _buckets(email, address):
+        for key, limit in buckets:
             stamps = _prune(_failures.get(key, []), now)
             if stamps:
                 _failures[key] = stamps
@@ -107,18 +103,47 @@ def retry_after(email: str, address: str | None = None) -> int:
     return wait
 
 
-def record_failure(email: str, address: str | None = None) -> None:
+def _record(buckets: list[tuple[str, int]]) -> None:
     now = time.monotonic()
     with _lock:
-        for key, _ in _buckets(email, address):
+        for key, _ in buckets:
             stamps = _prune(_failures.get(key, []), now)
             stamps.append(now)
             _failures[key] = stamps
-        # Guessed e-mails are free to invent, so stale keys are swept rather
+        # Guessed names are free to invent, so stale keys are swept rather
         # than left to pile up.
         if len(_failures) > 20000:
             for key in [k for k, v in _failures.items() if not _prune(v, now)]:
                 _failures.pop(key, None)
+
+
+def retry_after(email: str, address: str | None = None) -> int:
+    """Seconds the caller must wait before trying again, or 0.
+
+    Checked before the password is verified, so a blocked caller does no
+    bcrypt work and a correct guess cannot slip through mid-cooldown.
+    """
+    return _wait(_buckets(email, address))
+
+
+def record_failure(email: str, address: str | None = None) -> None:
+    _record(_buckets(email, address))
+
+
+# Agents. Their tokens are random and cannot be guessed; what a flood of wrong
+# ones costs is the bcrypt check each forces. Counted per VM name and address,
+# never per address alone: VMs behind one NAT share an address, and one with a
+# stale token must not silence its neighbours.
+def _agent_buckets(name: str, address: str | None) -> list[tuple[str, int]]:
+    return [("g:" + (name or "")[:200] + "|" + (address or ""), MAX_AGENT_FAILURES)]
+
+
+def agent_retry_after(name: str, address: str | None) -> int:
+    return _wait(_agent_buckets(name, address))
+
+
+def record_agent_failure(name: str, address: str | None) -> None:
+    _record(_agent_buckets(name, address))
 
 
 def clear(email: str, address: str | None = None) -> None:

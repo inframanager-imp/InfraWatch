@@ -5,7 +5,7 @@ from .. import schemas
 from ..audit import log_action
 from ..database import get_db
 from ..models import AwsLogAccount, User, UserAwsLogAccess, UserVMAccess, VM
-from ..security import hash_password, require_admin
+from ..security import check_new_password, hash_password, require_admin
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -28,6 +28,8 @@ def create_user(payload: schemas.UserCreate, db: Session = Depends(get_db), admi
         raise HTTPException(status_code=400, detail="A user with this email already exists")
     if payload.role not in ("admin", "readonly"):
         raise HTTPException(status_code=400, detail="role must be 'admin' or 'readonly'")
+
+    check_new_password(payload.password)
 
     user = User(
         email=payload.email,
@@ -67,6 +69,10 @@ def update_user(user_id: str, payload: schemas.UserUpdate, db: Session = Depends
     demoting = payload.role == "readonly" and user.role == "admin"
     if demoting and db.query(User).filter(User.role == "admin", User.id != user.id).count() == 0:
         raise HTTPException(status_code=400, detail="Can't demote the last admin")
+
+    # Before anything is changed, so a refusal leaves the account as it was.
+    if payload.password:
+        check_new_password(payload.password)
 
     if payload.name is not None:
         user.name = payload.name

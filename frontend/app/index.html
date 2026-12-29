@@ -851,29 +851,8 @@
   @media (max-width:1100px){ .tile-row{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
   @media (max-width:560px){ .tile-row{ grid-template-columns:minmax(0,1fr); } }
   .tile{ background:var(--surface); border:1px solid var(--border); border-radius:var(--r-lg); padding:15px 16px; display:flex; flex-direction:column; gap:9px; }
-  .tile-figure{ display:flex; align-items:baseline; gap:8px; }
-  .tile-figure b{ font-family:var(--mono); font-size:31px; font-weight:600; line-height:1; letter-spacing:-.02em; }
-  .tile-figure span{ font-size:12.5px; color:var(--muted); }
-  .tile.t-ok .tile-figure b{ color:var(--ok-ink); }
-  .tile.t-warn .tile-figure b{ color:var(--warn-ink); }
-  .tile.t-crit .tile-figure b{ color:var(--crit-ink); }
-  .tile-note{ font-size:11.5px; color:var(--muted); overflow-wrap:anywhere; }
-  .tile-note .mono{ font-size:11px; }
-  .split-bar{ display:flex; height:6px; border-radius:99px; overflow:hidden; background:var(--divider); gap:1px; }
-  .split-bar div{ height:100%; }
 
-  .overview-grid{ display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:16px; align-items:start; }
-  @media (max-width:1000px){ .overview-grid{ grid-template-columns:minmax(0,1fr); } }
-  .overview-col{ display:flex; flex-direction:column; gap:16px; }
 
-  .attn-row{ display:flex; align-items:center; gap:12px; padding:12px 16px; border-top:1px solid var(--divider); }
-  .attn-row:first-child{ border-top:0; }
-  .attn-main{ flex:1; min-width:0; }
-  .attn-name{ font-family:var(--mono); font-size:12.5px; font-weight:500; overflow-wrap:anywhere; }
-  .attn-reason{ font-size:11.5px; color:var(--muted); margin-top:2px; }
-  .attn-figs{ display:flex; gap:14px; flex:none; }
-  .attn-figs span{ font-family:var(--mono); font-size:12px; font-variant-numeric:tabular-nums; min-width:38px; text-align:right; }
-  .attn-time{ font-family:var(--mono); font-size:11px; color:var(--muted); flex:none; white-space:nowrap; min-width:62px; text-align:right; }
 
   .alert-row{ display:flex; align-items:flex-start; gap:11px; padding:12px 16px; border-top:1px solid var(--divider); }
   .alert-row:first-child{ border-top:0; }
@@ -923,12 +902,6 @@
     .alert-row-actions{ grid-column:1 / -1; justify-content:flex-start; }
   }
 
-  .env-bars{ padding:6px 16px 14px; display:flex; flex-direction:column; gap:9px; }
-  .env-bar-row{ display:grid; grid-template-columns:minmax(88px,auto) minmax(0,1fr) auto; align-items:center; gap:12px; }
-  .env-bar-row .k{ font-family:var(--mono); font-size:11px; color:var(--muted); }
-  .env-bar-track{ height:8px; border-radius:99px; background:var(--divider); overflow:hidden; }
-  .env-bar-fill{ height:100%; border-radius:99px; background:var(--env-c, var(--accent)); }
-  .env-bar-row .n{ font-family:var(--mono); font-size:12px; font-variant-numeric:tabular-nums; }
 
   /* ============================================================ VMs PAGE */
   .vms-layout{ display:grid; grid-template-columns:340px minmax(0,1fr); gap:16px; align-items:start; }
@@ -991,7 +964,7 @@
   /* These are spans inside a button (a button cannot contain divs), so they
      need blockifying by hand to stack the way the layout expects. */
   .vm-row-main,.vm-row-name,.vm-row-meta,.vm-row-cpu,.vm-row-seen{ display:block; }
-  .env-bar-track,.env-bar-fill,.mount-row .meter{ display:block; }
+  .mount-row .meter{ display:block; }
   .vm-row-cpu{ font-family:var(--mono); font-size:12px; font-variant-numeric:tabular-nums; }
   .vm-row-seen{ font-family:var(--mono); font-size:10.5px; color:var(--muted); margin-top:2px; }
 
@@ -2099,6 +2072,200 @@
     .topbar{ flex-wrap:wrap; }
     #viewVms #detailContent > .tab-panel[data-panel="logs"].active{ height:640px; }
   }
+  /* ============================================================ USERS */
+  .usr-stat{ gap:6px; }
+  .usr-stat .k{ font-size:12px; font-weight:600; color:var(--muted); }
+  .usr-stat .v{ font-size:26px; line-height:1.1; font-weight:600; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .usr-stat .s{ font-size:12px; color:var(--muted); }
+  .usr-stat .v.warn{ color:var(--warn-ink); }
+
+  .usr-bar{ display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--divider); flex-wrap:wrap; }
+  .usr-search{ position:relative; flex:0 1 300px; min-width:200px; }
+  .usr-search svg{ position:absolute; left:10px; top:50%; width:15px; height:15px; transform:translateY(-50%); color:var(--muted); pointer-events:none; }
+  .usr-search input{ width:100%; height:34px; padding:0 12px 0 32px; background:var(--surface); border:1px solid var(--border); border-radius:var(--r-md); outline:none; }
+  .usr-search input::placeholder{ color:var(--muted); }
+  .usr-search input:focus{ border-color:var(--accent); }
+  .usr-tabs{ display:flex; gap:4px; flex-wrap:wrap; }
+  .usr-tabs button{ height:34px; padding:0 12px; border:1px solid transparent; border-radius:var(--r-md); background:none; color:var(--muted); font-weight:600; font-size:12.5px; cursor:pointer; }
+  .usr-tabs button:hover{ background:var(--raised); color:var(--text); }
+  .usr-tabs button[aria-pressed="true"]{ background:var(--accent-soft); color:var(--accent-ink); }
+  .usr-tabs .n{ margin-left:5px; font-weight:500; font-variant-numeric:tabular-nums; }
+
+  .usr-table th button{ all:unset; cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
+  .usr-table th button:hover, .usr-table th[aria-sort] button{ color:var(--text); }
+  .usr-table th button:focus-visible{ outline:2px solid var(--accent); outline-offset:3px; border-radius:2px; }
+  .usr-table th .ar{ width:9px; opacity:.35; }
+  .usr-table th[aria-sort] .ar{ opacity:1; color:var(--accent-ink); }
+  .usr-table th:first-child, .usr-table td:first-child{ padding-left:16px; }
+  .usr-table th:last-child, .usr-table td:last-child{ padding-right:16px; text-align:right; }
+  .usr-table td{ padding-top:10px; padding-bottom:10px; }
+  .usr-who{ display:flex; align-items:center; gap:12px; min-width:0; }
+  .usr-av{ width:34px; height:34px; flex:none; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:600;
+    background:oklch(0.92 0.045 var(--h)); color:oklch(0.40 0.11 var(--h)); }
+  :root[data-theme="dark"] .usr-av{ background:oklch(0.34 0.06 var(--h)); color:oklch(0.86 0.08 var(--h)); }
+  .usr-who > span:last-child{ min-width:0; }
+  .usr-who b{ display:block; font-size:13px; font-weight:600; line-height:1.4; }
+  .usr-who em{ font-style:normal; font-weight:500; font-size:11.5px; color:var(--muted); margin-left:6px; }
+  .usr-who i{ display:block; font-style:normal; font-size:12px; color:var(--muted); overflow-wrap:anywhere; line-height:1.4; }
+  .usr-role{ display:inline-flex; align-items:center; height:22px; padding:0 9px; border-radius:11px; font-size:11.5px; font-weight:600; background:var(--neutral-soft); color:var(--neutral-ink); white-space:nowrap; }
+  .usr-role.admin{ background:var(--accent-soft); color:var(--accent-ink); }
+  .usr-acc{ white-space:nowrap; }
+  .usr-acc.none{ color:var(--warn-ink); }
+  .usr-when{ display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
+  .usr-when::before{ content:""; width:7px; height:7px; border-radius:50%; background:var(--neutral); opacity:.55; }
+  .usr-when.on::before{ background:var(--ok); opacity:1; }
+  .usr-when.never{ color:var(--muted); }
+  .usr-when.never::before{ background:none; box-shadow:inset 0 0 0 1.5px var(--neutral); }
+  .usr-dim{ color:var(--muted); white-space:nowrap; }
+  .usr-act{ display:inline-flex; gap:6px; }
+  .usr-ib{ width:32px; height:32px; display:grid; place-items:center; border:1px solid transparent; border-radius:var(--r-md); background:none; color:var(--muted); cursor:pointer; }
+  .usr-ib svg{ width:16px; height:16px; }
+  .usr-ib:hover{ background:var(--surface); border-color:var(--border); color:var(--text); }
+  .usr-ib.del:hover{ color:var(--crit-ink); background:var(--crit-soft); border-color:transparent; }
+  .usr-ib:disabled{ opacity:.3; cursor:not-allowed; background:none; border-color:transparent; color:var(--muted); }
+
+  .usr-foot{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 16px; border-top:1px solid var(--divider); color:var(--muted); font-size:12px; flex-wrap:wrap; }
+  .usr-foot select{ height:30px; margin-left:8px; padding:0 6px; border:1px solid var(--border); border-radius:var(--r-md); background:var(--surface); color:var(--text); }
+  .usr-pages{ display:flex; align-items:center; gap:8px; }
+  .usr-empty{ padding:44px 16px; text-align:center; color:var(--muted); }
+  .usr-empty b{ display:block; color:var(--text); font-size:14px; margin-bottom:4px; }
+  .usr-empty .btn{ margin-top:14px; }
+
+  .usr-roles{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .usr-roles label{ display:block; padding:11px 12px; border:1px solid var(--border); border-radius:var(--r-md); cursor:pointer; }
+  .usr-roles input{ position:absolute; opacity:0; }
+  .usr-roles b{ display:block; font-size:13px; }
+  .usr-roles span{ display:block; font-size:12px; color:var(--muted); line-height:1.4; }
+  .usr-roles label:has(:checked){ border-color:var(--accent); background:var(--accent-soft); }
+  .usr-roles label:has(:focus-visible){ outline:2px solid var(--accent); outline-offset:2px; }
+  .usr-pick-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; font-weight:600; }
+  .usr-pick-head > div > span{ font-weight:500; color:var(--muted); }
+  .usr-pick-head button{ all:unset; cursor:pointer; color:var(--accent-ink); font-weight:600; }
+  .usr-pick-head button[hidden]{ display:none; }
+  .usr-pick-head button:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  #userForm .vm-access-list{ max-height:142px; }
+  .usr-note{ font-size:12.5px; color:var(--muted); padding:11px 12px; border-radius:var(--r-md); background:var(--raised); margin-bottom:14px; }
+  @media (max-width:760px){
+    .usr-search{ flex:1 1 100%; }
+    .usr-table thead{ display:none; }
+    .usr-table, .usr-table tbody{ display:block; }
+    .usr-table tr{ display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; gap:6px 12px; padding:13px 16px; border-top:1px solid var(--divider); }
+    .usr-table tr:first-child{ border-top:0; }
+    .usr-table tbody td, .usr-table td:first-child, .usr-table td:last-child{ padding:0; border:0; font-size:12px; }
+    .usr-table td:nth-child(1){ grid-column:1 / 4; }
+    .usr-table td:nth-child(6){ grid-column:4; grid-row:1; }
+    .usr-table td:nth-child(4){ grid-column:3 / 5; justify-self:end; }
+    .usr-acc{ white-space:normal; }
+    .usr-table td:nth-child(5){ display:none; }
+    .usr-table td.usr-emptycell{ grid-column:1 / 5; }
+  }
+  @media (max-width:560px){
+    .usr-stats{ grid-template-columns:1fr 1fr; gap:10px; }
+    .usr-stat{ padding:12px 13px; }
+    .usr-stat .v{ font-size:22px; }
+  }
+  /* ===== Overview dashboard ===== */
+  .ovx{ --h-bg:#0f2138; --h-line:#25405f; --h-ink:#f2f6fc; --h-dim:#a3b6cf; --s-ok:#2fb37a; --s-warn:#f3b83f; --s-crit:#f2575c; --s-off:#6d829d;
+    display:flex; flex-direction:column; gap:16px; }
+  .ovx h2{ margin:0; font-size:14px; font-weight:600; }
+  .ovx-hero{ display:grid; grid-template-columns:290px minmax(0,1fr); gap:36px; padding:24px 26px; border-radius:12px; color:var(--h-ink);
+    background:radial-gradient(900px 340px at 88% -30%, #1c4675 0%, transparent 70%), var(--h-bg); }
+  .ovx-big{ display:flex; align-items:baseline; gap:10px; margin:2px 0 4px; }
+  .ovx-big b{ font-size:60px; line-height:1; font-weight:600; letter-spacing:-.04em; }
+  .ovx-big span{ font-size:16px; color:var(--h-dim); }
+  .ovx-say{ margin:0 0 16px; font-size:13px; color:var(--h-dim); max-width:34ch; }
+  .ovx-split{ display:flex; gap:2px; height:8px; margin-bottom:12px; }
+  .ovx-split i{ border-radius:2px; min-width:4px; }
+  .ovx-split i:first-child{ border-radius:4px 2px 2px 4px; } .ovx-split i:last-child{ border-radius:2px 4px 4px 2px; }
+  .ovx-key{ display:grid; gap:2px; margin:0 -10px; }
+  .ovx-key button{ display:flex; align-items:center; gap:10px; height:32px; padding:0 10px; border:0; border-radius:6px; background:none; color:var(--h-ink); cursor:pointer; text-align:left; font-size:13px; }
+  .ovx-key button:hover{ background:rgba(255,255,255,.07); }
+  .ovx-key button[aria-pressed="true"]{ background:rgba(255,255,255,.14); }
+  .ovx-key b{ margin-left:auto; font-weight:600; font-variant-numeric:tabular-nums; }
+  .ovx-hero :focus-visible{ outline-color:#8cc2ff; }
+
+  .ovx-map-head{ display:flex; justify-content:space-between; gap:12px; margin-bottom:14px; font-size:13px; color:var(--h-dim); }
+  .ovx-map-head h2{ color:var(--h-ink); }
+  .ovx-envs{ display:flex; flex-wrap:wrap; gap:18px 26px; }
+  .ovx-env h3{ margin:0 0 7px; font-size:12px; font-weight:500; color:var(--h-dim); }
+  .ovx-env h3 b{ color:var(--h-ink); font-weight:600; margin-left:4px; }
+  .ovx-cells{ display:flex; flex-wrap:wrap; gap:7px; max-width:521px; }
+  .ovx-vm{ width:37px; height:37px; padding:0; border:0; border-radius:7px; display:grid; place-items:center; cursor:pointer; color:#0b1a2c; font-weight:700; font-size:15px; line-height:1; transition:transform .14s ease, opacity .18s ease; }
+  .ovx-vm:hover,.ovx-vm:focus-visible{ transform:scale(1.14); }
+  .ovx-vm.ok{ background:var(--s-ok); } .ovx-vm.warn{ background:var(--s-warn); } .ovx-vm.crit{ background:var(--s-crit); }
+  .ovx-vm.off{ background:none; box-shadow:inset 0 0 0 1.5px var(--s-off); color:#9fb1c8; font-weight:500; }
+  .ovx-envs.pick .ovx-vm:not(.hit){ opacity:.18; }
+  .ovx-mark{ width:14px; height:14px; border-radius:4px; display:grid; place-items:center; font-size:10px; font-weight:700; font-style:normal; color:#0b1a2c; flex:none; }
+  .ovx-mark.ok{ background:var(--s-ok); } .ovx-mark.warn{ background:var(--s-warn); } .ovx-mark.crit{ background:var(--s-crit); } .ovx-mark.off{ box-shadow:inset 0 0 0 1.5px var(--s-off); color:#9fb1c8; }
+
+  .ovx-kpis{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; }
+  .ovx-kpi{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; padding:16px 18px; border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface); }
+  .ovx-kpi .k{ font-size:12.5px; font-weight:600; color:var(--muted); }
+  .ovx-kpi .v{ font-size:30px; line-height:1.15; font-weight:600; letter-spacing:-.025em; }
+  .ovx-kpi .v small{ font-size:13px; font-weight:500; letter-spacing:0; color:var(--muted); margin-left:6px; }
+  .ovx-kpi .s{ grid-column:1 / 3; font-size:12px; color:var(--muted); }
+  .ovx-ic{ grid-row:1 / 3; grid-column:2; width:40px; height:40px; border-radius:10px; display:grid; place-items:center; background:var(--accent-soft); color:var(--accent-ink); }
+  .ovx-ic svg{ width:20px; height:20px; }
+  .ovx-ic.crit{ background:var(--crit-soft); color:var(--crit-ink); } .ovx-ic.warn{ background:var(--warn-soft); color:var(--warn-ink); }
+
+  .ovx-grid{ display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:16px; align-items:start; }
+  .ovx-col{ display:flex; flex-direction:column; gap:16px; min-width:0; }
+  .ovx-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; border-bottom:1px solid var(--divider); flex-wrap:wrap; }
+  .ovx-head p{ margin:2px 0 0; font-size:12px; color:var(--muted); }
+  .ovx-seg{ display:flex; gap:2px; padding:3px; border-radius:var(--r-md); background:var(--page); }
+  .ovx-seg button{ height:26px; padding:0 11px; border:0; border-radius:4px; background:none; color:var(--muted); font-size:12px; font-weight:600; cursor:pointer; }
+  .ovx-seg button[aria-pressed="true"]{ background:var(--surface); color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.14); }
+
+  .ovx-att{ display:grid; grid-template-columns:28px minmax(0,1fr) 216px 54px; gap:14px; align-items:center; width:100%; padding:12px 18px; border:0; border-top:1px solid var(--divider); background:none; color:inherit; text-align:left; cursor:pointer; }
+  .ovx-att:first-child{ border-top:0; } .ovx-att:hover{ background:var(--raised); }
+  .ovx-att:focus-visible{ outline-offset:-2px; }
+  .ovx-sev{ width:28px; height:28px; border-radius:8px; display:grid; place-items:center; } .ovx-sev svg{ width:16px; height:16px; }
+  .ovx-sev.crit{ background:var(--crit-soft); color:var(--crit-ink); } .ovx-sev.warn{ background:var(--warn-soft); color:var(--warn-ink); }
+  .ovx-att b{ font-size:13px; font-weight:600; overflow-wrap:anywhere; } .ovx-att em{ font-style:normal; font-size:12px; color:var(--muted); margin-left:7px; }
+  .ovx-att .why{ display:block; font-size:12.5px; color:var(--muted); margin-top:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ovx-att .why strong{ font-weight:600; color:var(--text); }
+  .ovx-att .t{ font-size:12px; color:var(--muted); text-align:right; white-space:nowrap; }
+  .ovx-mm{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; font-size:11.5px; color:var(--muted); }
+  .ovx-meter > span{ display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; } .ovx-meter > span u{ text-decoration:none; color:var(--text); font-weight:600; }
+  .ovx-bar{ display:block; height:5px; margin-top:4px; border-radius:3px; background:color-mix(in oklab, var(--accent) 14%, var(--surface)); overflow:hidden; }
+  .ovx-bar i{ display:block; height:100%; border-radius:0 3px 3px 0; background:var(--accent); } .ovx-bar.hot i{ background:var(--crit); }
+  .ovx-lat{ grid-template-columns:28px minmax(0,1fr) 54px; }
+  .ovx-quiet{ display:flex; align-items:center; gap:12px; padding:13px 18px; border-top:1px solid var(--divider); background:var(--raised); border-radius:0 0 var(--r-lg) var(--r-lg); font-size:12.5px; color:var(--muted); }
+  .ovx-quiet b{ color:var(--text); font-weight:600; } .ovx-quiet button{ margin-left:auto; }
+
+  .ovx-body{ padding:14px 18px 16px; }
+  .ovx-hb{ display:grid; grid-template-columns:86px minmax(0,1fr) 34px; gap:12px; align-items:center; height:30px; font-size:12.5px; border-radius:4px; }
+  .ovx-hb .n{ text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
+  .ovx-hb .trk{ display:flex; gap:2px; height:14px; } .ovx-hb .trk i{ min-width:3px; border-radius:2px; } .ovx-hb .trk i:last-child{ border-radius:2px 4px 4px 2px; }
+  .ovx-fcrit{ background:var(--crit); } .ovx-fwarn{ background:var(--warn); }
+  .ovx-lg{ display:flex; flex-wrap:wrap; gap:4px 16px; white-space:nowrap; font-size:12px; color:var(--muted); } .ovx-lg span{ display:flex; align-items:center; gap:6px; } .ovx-lg i{ width:10px; height:10px; border-radius:3px; }
+  .ovx-sub{ margin:16px 0 10px; padding-top:14px; border-top:1px solid var(--divider); font-size:12.5px; font-weight:600; }
+  .ovx-ages{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
+  .ovx-ages > div{ display:flex; flex-direction:column; align-items:center; font-size:11.5px; color:var(--muted); text-align:center; }
+  .ovx-ages .p{ height:92px; width:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; border-bottom:1px solid var(--border); margin-bottom:6px; }
+  .ovx-ages .p b{ font-size:12.5px; color:var(--text); font-weight:600; margin-bottom:4px; } .ovx-ages .p i{ width:100%; max-width:34px; border-radius:4px 4px 0 0; background:var(--accent); }
+
+  .ovx-top{ display:grid; grid-template-columns:minmax(110px,170px) minmax(0,1fr) 44px; gap:14px; align-items:center; height:32px; font-size:12.5px; }
+  .ovx-top .nm{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ovx-top .ovx-bar{ height:12px; margin:0; border-radius:4px; } .ovx-top .ovx-bar i{ border-radius:0 4px 4px 0; transition:width .35s ease; }
+  .ovx-top .n{ text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
+  .ovx-site{ display:flex; align-items:center; gap:12px; padding:10px 18px; border-top:1px solid var(--divider); font-size:12.5px; }
+  .ovx-site > div{ min-width:0; flex:1; } .ovx-site b{ display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ovx-site span{ color:var(--muted); font-size:12px; } .ovx-site .t{ flex:none; }
+  .ovx-sites{ padding:14px 18px; } .ovx-sites .trk{ display:flex; gap:2px; height:10px; margin-bottom:10px; } .ovx-sites .trk i{ border-radius:2px; }
+  .ovx-more{ padding:10px 18px; border-top:1px solid var(--divider); }
+
+  .ovx-tip{ position:fixed; z-index:95; pointer-events:none; min-width:190px; max-width:290px; padding:10px 12px; border-radius:8px; background:var(--surface); color:var(--text); border:1px solid var(--border); box-shadow:0 8px 24px rgba(0,0,0,.22); font-size:12px; }
+  .ovx-tip b{ display:block; font-size:13px; } .ovx-tip p{ margin:2px 0 0; color:var(--muted); } .ovx-tip .r{ display:flex; justify-content:space-between; gap:18px; margin-top:4px; } .ovx-tip .r u{ text-decoration:none; font-weight:600; }
+  @media (max-width:1240px){ .ovx-att{ grid-template-columns:28px minmax(0,1fr) 180px 54px; } .ovx-kpis{ grid-template-columns:1fr 1fr; } }
+  @media (max-width:1000px){ .ovx-grid,.ovx-hero{ grid-template-columns:minmax(0,1fr); } .ovx-hero{ gap:24px; } }
+  @media (max-width:640px){
+    .ovx-hero{ padding:20px 18px; } .ovx-big b{ font-size:50px; }
+    .ovx-kpis{ gap:10px; } .ovx-kpi{ padding:13px; } .ovx-kpi .v{ font-size:24px; } .ovx-kpi .v small{ display:block; margin:0; } .ovx-ic{ width:32px; height:32px; }
+    .ovx-att{ grid-template-columns:28px minmax(0,1fr) auto; gap:8px 12px; padding:12px 14px; } .ovx-att .ovx-mm{ grid-column:2 / 4; grid-row:2; }
+    .ovx-att .why{ white-space:normal; } .ovx-att em{ display:block; margin:0; }
+    .ovx-head,.ovx-body,.ovx-site,.ovx-sites,.ovx-quiet,.ovx-more{ padding-left:14px; padding-right:14px; }
+  }
+  .ovx-who,.ovx-meter{ display:block; min-width:0; }
+  @media (prefers-reduced-motion:reduce){ .ovx-vm,.ovx-top .ovx-bar i{ transition:none; } }
 </style>
 </head>
 
@@ -2415,34 +2582,49 @@
     </header>
 
     <div class="page" id="viewOverview">
-      <div class="page-head">
-        <div>
-          <h1>Overview</h1>
-          <div class="page-sub" id="overviewSub">—</div>
-        </div>
-      </div>
-
-      <div class="tile-row" id="statTiles"></div>
-
-      <div class="overview-grid">
-        <div class="overview-col">
-          <section class="panel">
-            <div class="panel-head">
-              <h2>Needs attention</h2>
-              <button class="link" id="viewAllVmsLink">View all VMs</button>
-            </div>
-            <div id="needsAttentionBody"></div>
-          </section>
-          <section class="panel" id="envPanel">
-            <div class="panel-head"><h2>Fleet by environment</h2></div>
-            <div class="env-bars" id="envBars"></div>
-          </section>
-        </div>
-        <section class="panel">
-          <div class="panel-head"><h2>Recent alerts</h2></div>
-          <div id="recentAlertsBody"></div>
+      <div class="page-head"><div><h1>Overview</h1></div></div>
+      <div class="ovx">
+        <section class="ovx-hero" aria-label="Fleet status">
+          <div>
+            <h2>VMs reporting</h2>
+            <div class="ovx-big" id="ovBig"></div>
+            <p class="ovx-say" id="ovSay"></p>
+            <div class="ovx-split" id="ovSplit" aria-hidden="true"></div>
+            <div class="ovx-key" id="ovKey" role="group" aria-label="Highlight VMs by state"></div>
+          </div>
+          <div>
+            <div class="ovx-map-head"><h2>Every VM, by environment</h2></div>
+            <div class="ovx-envs" id="ovEnvs"></div>
+          </div>
         </section>
+        <div class="ovx-kpis" id="ovKpis"></div>
+        <div class="ovx-grid">
+          <div class="ovx-col">
+            <section class="panel">
+              <div class="ovx-head">
+                <div><h2>Needs attention</h2><p id="ovAttSub"></p></div>
+                <div class="ovx-seg" role="group" aria-label="View"><button type="button" data-ov-att="vm">By VM</button><button type="button" data-ov-att="new">Latest alerts</button></div>
+              </div>
+              <div id="ovAtt"></div>
+            </section>
+            <section class="panel">
+              <div class="ovx-head">
+                <div><h2>Busiest VMs</h2><p>Highest right now, reporting VMs only</p></div>
+                <div class="ovx-seg" role="group" aria-label="Measure"><button type="button" data-ov-top="cpu">CPU</button><button type="button" data-ov-top="mem">Memory</button><button type="button" data-ov-top="disk">Disk</button></div>
+              </div>
+              <div class="ovx-body" id="ovTop"></div>
+            </section>
+          </div>
+          <div class="ovx-col">
+            <section class="panel">
+              <div class="ovx-head"><h2>Open alerts</h2><div class="ovx-lg"><span><i class="ovx-fcrit"></i>Critical</span><span><i class="ovx-fwarn"></i>Warning</span></div></div>
+              <div class="ovx-body" id="ovAlerts"></div>
+            </section>
+            <section class="panel"><div class="ovx-head"><h2>Websites and URLs</h2></div><div id="ovWeb"></div></section>
+          </div>
+        </div>
       </div>
+      <div class="ovx-tip" id="ovTip" hidden></div>
     </div>
 
     <div class="page" id="viewVms" style="display:none">
@@ -2669,15 +2851,25 @@
 
     <div class="page" id="viewUsers" style="display:none">
       <div class="page-head">
-        <div><h1>Users</h1></div>
+        <div><h1>Users</h1><div class="page-sub">Who can sign in, and which VMs and AWS logs each person can see</div></div>
         <div class="page-head-actions"><button class="btn primary" id="addUserBtn">+ Add user</button></div>
       </div>
+      <div class="tile-row usr-stats" id="userStats"></div>
       <section class="panel">
+        <div class="usr-bar">
+          <div class="usr-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></svg>
+            <label class="visually-hidden" for="userSearch">Search by name or email</label>
+            <input id="userSearch" type="text" autocomplete="off" placeholder="Search by name or email" />
+          </div>
+          <div class="usr-tabs" id="userTabs" role="group" aria-label="Filter users"></div>
+        </div>
         <div class="table-scroll">
-          <table>
-            <thead><tr><th>Name · Email</th><th>Role</th><th>Last login</th><th>Created</th><th></th></tr></thead>
-            <tbody id="userBody"></tbody>
-          </table>
+          <table class="usr-table"><thead><tr id="userHead"></tr></thead><tbody id="userBody"></tbody></table>
+        </div>
+        <div class="usr-foot">
+          <div><span id="userRange"></span><label style="margin-left:16px">Rows<select id="userPageSize"><option>10</option><option>25</option><option>50</option></select></label></div>
+          <div class="usr-pages"><button class="btn small" id="userPrev">Previous</button><span id="userPageNo"></span><button class="btn small" id="userNext">Next</button></div>
         </div>
       </section>
     </div>
@@ -3355,20 +3547,20 @@
           <div class="field"><label for="userEmailInput">Email</label><input id="userEmailInput" class="mono" type="email" required /></div>
         </div>
         <div class="field"><label for="userPassword">Password</label><input id="userPassword" type="password" minlength="12" maxlength="72" autocomplete="new-password" placeholder="" /></div>
-        <div class="field"><label for="userRole">Role</label>
-          <select id="userRole">
-            <option value="readonly">Read-only</option>
-            <option value="admin">Admin</option>
-          </select>
+        <div class="field"><label>Role</label>
+          <div class="usr-roles" role="radiogroup" aria-label="Role">
+            <label><input type="radio" name="userRole" value="readonly" checked /><b>Read-only</b><span>Sees only what you tick below</span></label>
+            <label><input type="radio" name="userRole" value="admin" /><b>Admin</b><span>Sees and changes everything</span></label>
+          </div>
         </div>
+        <div class="usr-note" id="userAdminNote" hidden>Admins can see every VM and AWS account, and can add or remove users.</div>
         <div class="field" id="vmAccessField">
-          <label>VM access (read-only users only)</label>
+          <div class="usr-pick-head"><div>VMs <span id="vmAccessCount"></span></div><button type="button" data-pick-all="vmAccessList"></button></div>
           <div class="vm-access-list" id="vmAccessList"></div>
         </div>
         <div class="field" id="awsAccessField">
-          <label>AWS log access (read-only users only)</label>
+          <div class="usr-pick-head"><div>AWS log accounts <span id="awsAccessCount"></span></div><button type="button" data-pick-all="awsAccessList"></button></div>
           <div class="vm-access-list" id="awsAccessList"></div>
-          <div class="help">With none ticked, this user cannot read any CloudWatch logs.</div>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn" id="userCancelBtn">Cancel</button>
@@ -4282,13 +4474,6 @@ function leastHealthyVmId() {
 }
 
 function renderStats() {
-  const total = vms.length || 1;
-  const health = { online: 0, offline: 0, pending: 0 };
-  vms.forEach(vm => { health[vmHealth(vm)]++; });
-
-  // The tile beside this one counts alerts. This one is about VMs that
-  // have stopped talking, which is the thing no alert can tell you.
-  const attention = vms.filter(vm => vmHealth(vm) === 'offline');
   let open = 0, critical = 0;
   vms.forEach(vm => {
     const list = activeAlerts(vm.id);
@@ -4296,48 +4481,15 @@ function renderStats() {
     critical += list.filter(a => a.severity === 'critical').length;
   });
 
-  const reporting = vms.filter(vm => vm.status === 'online').length;
-  const silent = vms.filter(vm => vm.status === 'offline' && vm.last_heartbeat)
-    .sort((a, b) => new Date(b.last_heartbeat) - new Date(a.last_heartbeat));
-
   $('#navVmCount').textContent = vms.length || '';
   $('#navAlertCount').textContent = open || '';
   $('#navAlertCount').classList.toggle('crit', critical > 0);
   $('#bellBadge').textContent = open ? (open > 99 ? '99+' : open) : '';
   $('#bellBtn').setAttribute('aria-label', open ? `${open} active alerts` : 'No active alerts');
-  $('#overviewSub').textContent =
-    `${vms.length} VM${vms.length === 1 ? '' : 's'} registered · ${reporting} reporting`;
   $('#alertsSub').textContent = open
     ? `${open} active across your fleet · ${critical} critical`
     : 'Nothing firing across your fleet';
 
-  const seg = (tok, n) => n ? `<div style="width:${(n / total * 100).toFixed(1)}%;background:var(--${tok})"></div>` : '';
-  const names = list => list.slice(0, 3).map(v => escapeHtml(v.name)).join(' · ') + (list.length > 3 ? ` +${list.length - 3}` : '');
-
-  $('#statTiles').innerHTML = `
-    <div class="tile t-ok">
-      <div class="label">Health</div>
-      <div class="tile-figure"><b>${health.online}</b><span>healthy</span></div>
-      <div class="split-bar">${seg('ok', health.online)}${seg('crit', health.offline)}${seg('neutral', health.pending)}</div>
-      <div class="tile-note">${health.offline} down${health.pending ? ` · ${health.pending} pending` : ''}</div>
-    </div>
-    <div class="tile ${attention.length ? 't-warn' : ''}">
-      <div class="label">Needs attention</div>
-      <div class="tile-figure"><b>${attention.length}</b><span>VM${attention.length === 1 ? '' : 's'}</span></div>
-      <div class="tile-note mono">${attention.length ? names(attention) : 'All clear'}</div>
-    </div>
-    <div class="tile ${critical ? 't-crit' : open ? 't-warn' : ''}">
-      <div class="label">Active alerts</div>
-      <div class="tile-figure"><b>${open}</b><span>open</span></div>
-      <div class="tile-note">${open ? `${critical} critical · ${open - critical} warning` : 'Nothing firing'}</div>
-    </div>
-    <div class="tile">
-      <div class="label">Agents</div>
-      <div class="tile-figure"><b>${reporting}</b><span>/ ${vms.length} checked in</span></div>
-      <div class="tile-note mono">${silent.length
-        ? `${escapeHtml(silent[0].name)} silent ${shortAgo(silent[0].last_heartbeat)}`
-        : 'All agents reporting'}</div>
-    </div>`;
 }
 
 let vmFilterText = '';
@@ -4452,7 +4604,6 @@ function confirmDialog({ title, subject, text, ok }) {
     $('#confirmCancel').focus();
   });
 }
-$('#viewAllVmsLink').addEventListener('click', () => showView('vms'));
 
 function selectVm(id) {
   stopLiveLogsPolling();
@@ -6699,38 +6850,140 @@ async function loadUsers() {
   users = await api('/users');
   renderUsers();
 }
-function renderUsers() {
-  const body = $('#userBody');
-  if (users.length === 0) { body.innerHTML = `<tr><td colspan="5" class="empty-state">No users yet.</td></tr>`; return; }
-  body.innerHTML = users.map(u => `
-    <tr>
-      <td><div style="font-weight:600">${escapeHtml(u.name)}</div><div class="cell-sub">${escapeHtml(u.email)}</div></td>
-      <td><span class="pill ${u.role === 'admin' ? 'admin' : 'readonly'}">${u.role === 'admin' ? 'admin' : 'read'}</span></td>
-      <td class="cell-sub">${u.last_login_at
-        ? shortAgo(u.last_login_at) + ' ago'
-        : '<span style="opacity:.6">Never</span>'}</td>
-      <td class="cell-sub">${parseServerDate(u.created_at).toLocaleDateString()}</td>
-      <td style="text-align:right;white-space:nowrap">
-        <button class="btn small" data-edit-user="${u.id}">Edit</button>
-        ${u.id === me.id ? '' : `<button class="btn small danger" data-delete-user="${u.id}">Delete</button>`}
-      </td>
-    </tr>`).join('');
-  body.querySelectorAll('[data-edit-user]').forEach(btn => {
-    btn.addEventListener('click', () => openUserModal(users.find(u => u.id === btn.dataset.editUser)));
-  });
-  body.querySelectorAll('[data-delete-user]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const target = users.find(u => u.id === btn.dataset.deleteUser);
-      if (!confirm(`Delete user "${target.name}" (${target.email})? This can't be undone.`)) return;
-      try {
-        await api('/users/' + target.id, { method: 'DELETE' });
-        await loadUsers();
-      } catch (err) {
-        alert('Could not delete user: ' + err.message);
-      }
-    });
-  });
+
+const USER_WEEK_MS = 7 * 86400000;
+const userLast = u => u.last_login_at ? parseServerDate(u.last_login_at).getTime() : 0;
+const userRecent = u => userLast(u) > Date.now() - USER_WEEK_MS;
+const userVmCount = u => (u.vm_ids || []).length;
+const userAwsCount = u => (u.aws_account_ids || []).length;
+const userNoAccess = u => u.role !== 'admin' && !userVmCount(u) && !userAwsCount(u);
+const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+const USER_FILTERS = {
+  all: ['All', () => true],
+  admin: ['Admins', u => u.role === 'admin'],
+  read: ['Read-only', u => u.role !== 'admin'],
+  never: ['Never signed in', u => !u.last_login_at],
+};
+// [key, heading, value to sort by, direction on first click]
+const USER_COLS = [
+  ['name', 'User', u => u.name.toLowerCase(), 1],
+  ['role', 'Role', u => u.role, 1],
+  ['access', 'Access', u => u.role === 'admin' ? 1e9 : userVmCount(u) * 1000 + userAwsCount(u), -1],
+  ['last', 'Last login', userLast, -1],
+  ['made', 'Created', u => parseServerDate(u.created_at).getTime(), -1],
+];
+const userList = { q: '', filter: 'all', sort: 'name', dir: 1, page: 1, size: 10 };
+
+function userAccessText(u) {
+  if (u.role === 'admin') return 'Everything';
+  if (userNoAccess(u)) return 'Nothing granted';
+  return [userVmCount(u) && plural(userVmCount(u), 'VM'), userAwsCount(u) && plural(userAwsCount(u), 'AWS account')]
+    .filter(Boolean).join(', ');
 }
+function userAccessTitle(u) {
+  if (u.role === 'admin') return '';
+  return [...vms.filter(v => (u.vm_ids || []).includes(v.id)), ...awsAccounts.filter(a => (u.aws_account_ids || []).includes(a.id))]
+    .map(x => x.name).join(', ');
+}
+function userInitials(name) {
+  const words = name.trim().split(/\s+/);
+  return ((words[0] || '?')[0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
+}
+const userHue = text => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+
+function renderUsers() {
+  const st = userList;
+  const admins = users.filter(u => u.role === 'admin').length;
+  const none = users.filter(userNoAccess).length;
+  $('#userStats').innerHTML = [
+    ['Total users', users.length, `${plural(admins, 'admin')}, ${users.length - admins} read-only`],
+    ['Signed in this week', users.filter(userRecent).length, `of ${plural(users.length, 'user')}`],
+    ['Never signed in', users.filter(u => !u.last_login_at).length, 'Account made, not used yet'],
+    ['No access granted', none, 'Read-only with nothing ticked', none ? 'warn' : ''],
+  ].map(([k, v, s, c]) => `<div class="tile usr-stat"><span class="k">${k}</span><span class="v ${c || ''}">${v}</span><span class="s">${s}</span></div>`).join('');
+
+  $('#userTabs').innerHTML = Object.entries(USER_FILTERS).map(([k, [label, test]]) =>
+    `<button data-user-filter="${k}" aria-pressed="${st.filter === k}">${label}<span class="n">${users.filter(test).length}</span></button>`).join('');
+
+  $('#userHead').innerHTML = USER_COLS.map(([k, label]) => {
+    const on = st.sort === k;
+    const arrow = !on ? '<path d="M5 0l3.5 5h-7zM5 12L1.500 7h7z"/>' : st.dir > 0 ? '<path d="M5 2l4 6H1z"/>' : '<path d="M5 10L1 4h8z"/>';
+    return `<th${on ? ` aria-sort="${st.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button data-user-sort="${k}">${label}<svg class="ar" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true">${arrow}</svg></button></th>`;
+  }).join('') + '<th><span class="visually-hidden">Actions</span></th>';
+
+  const value = USER_COLS.find(c => c[0] === st.sort)[2];
+  const q = st.q.trim().toLowerCase();
+  const rows = users.filter(USER_FILTERS[st.filter][1])
+    .filter(u => !q || (u.name + ' ' + u.email).toLowerCase().includes(q))
+    .sort((a, b) => {
+      const x = value(a), y = value(b);
+      return (x < y ? -1 : x > y ? 1 : 0) * st.dir || a.name.localeCompare(b.name);
+    });
+  const pages = Math.max(1, Math.ceil(rows.length / st.size));
+  st.page = Math.min(st.page, pages);
+  const from = (st.page - 1) * st.size;
+  const shown = rows.slice(from, from + st.size);
+
+  $('#userBody').innerHTML = shown.map(u => {
+    const name = escapeHtml(u.name), self = u.id === me.id;
+    const age = u.last_login_at ? shortAgo(u.last_login_at) : '';
+    return `
+    <tr>
+      <td><div class="usr-who"><span class="usr-av" style="--h:${userHue(u.email)}" aria-hidden="true">${escapeHtml(userInitials(u.name))}</span><span><b>${name}${self ? '<em>You</em>' : ''}</b><i>${escapeHtml(u.email)}</i></span></div></td>
+      <td><span class="usr-role ${u.role === 'admin' ? 'admin' : ''}">${u.role === 'admin' ? 'Admin' : 'Read-only'}</span></td>
+      <td><span class="usr-acc ${userNoAccess(u) ? 'none' : ''}" title="${escapeHtml(userAccessTitle(u))}">${userAccessText(u)}</span></td>
+      <td>${age
+        ? `<span class="usr-when ${userRecent(u) ? 'on' : ''}" title="${escapeHtml(parseServerDate(u.last_login_at).toLocaleString())}">${age.endsWith('s') ? 'Just now' : age + ' ago'}</span>`
+        : '<span class="usr-when never">Never</span>'}</td>
+      <td class="usr-dim">${parseServerDate(u.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+      <td><span class="usr-act">
+        <button class="usr-ib" data-edit-user="${u.id}" title="Edit" aria-label="Edit ${name}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.500 3.500a2.100 2.100 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+        <button class="usr-ib del" data-delete-user="${u.id}" ${self ? 'disabled title="You can\'t delete your own account"' : 'title="Delete"'} aria-label="Delete ${name}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></svg></button>
+      </span></td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="6" class="usr-emptycell"><div class="usr-empty"><b>No users match</b>Try another name, or clear the search and filter.<br><button class="btn small" data-user-clear>Clear filters</button></div></td></tr>`;
+
+  $('#userRange').textContent = rows.length ? `${from + 1}\u2013${from + shown.length} of ${rows.length}` : '0 users';
+  $('#userPageNo').textContent = `Page ${st.page} of ${pages}`;
+  $('#userPrev').disabled = st.page <= 1;
+  $('#userNext').disabled = st.page >= pages;
+}
+
+async function deleteUser(target) {
+  const sure = await confirmDialog({
+    title: 'Delete user', subject: `${target.name} (${target.email})`, ok: 'Delete user',
+    text: { before: '', after: ' will lose access right away. This can\u2019t be undone.' },
+  });
+  if (!sure) return;
+  try {
+    await api('/users/' + target.id, { method: 'DELETE' });
+    await loadUsers();
+  } catch (err) {
+    alert('Could not delete user: ' + err.message);
+  }
+}
+
+// One listener for the page: its rows and headings are redrawn on every change.
+$('#viewUsers').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset, st = userList;
+  // A redraw replaces the button that was pressed, so the keyboard focus is
+  // put back on its successor.
+  const redraw = again => { renderUsers(); const el = again && $(again); if (el) el.focus(); };
+  if (d.userFilter) { st.filter = d.userFilter; st.page = 1; redraw(`[data-user-filter="${d.userFilter}"]`); }
+  else if (d.userSort) {
+    st.dir = st.sort === d.userSort ? -st.dir : USER_COLS.find(c => c[0] === d.userSort)[3];
+    st.sort = d.userSort; redraw(`[data-user-sort="${d.userSort}"]`);
+  }
+  else if (d.editUser) openUserModal(users.find(u => u.id === d.editUser));
+  else if (d.deleteUser) deleteUser(users.find(u => u.id === d.deleteUser));
+  else if ('userClear' in d) { st.q = $('#userSearch').value = ''; st.filter = 'all'; st.page = 1; redraw('#userSearch'); }
+  else if (b.id === 'userPrev') { st.page -= 1; redraw(); }
+  else if (b.id === 'userNext') { st.page += 1; redraw(); }
+});
+$('#userSearch').addEventListener('input', e => { userList.q = e.target.value; userList.page = 1; renderUsers(); });
+$('#userPageSize').addEventListener('change', e => { userList.size = Number(e.target.value); userList.page = 1; renderUsers(); });
 
 const NAV_PAGES = ['overview', 'vms', 'awsLogs', 'k8sLogs', 's3', 'urls', 'users', 'alerts', 'settings'];
 function showView(name) {
@@ -9181,6 +9434,9 @@ async function loadAllUrlMonitors() {
     allMonitors = [];
   }
   renderAllUrlMonitors();
+  ovSitesReady = true;
+  ovKpis();
+  ovWebsites();
 }
 
 function renderAllUrlMonitors() {
@@ -10513,76 +10769,243 @@ function wireResourceHistory(vmId) {
   renderResourceHistory(vmId, '1h');
 }
 
-function renderOverviewExtras() {
-  // Needs attention: anything not plainly healthy — down VMs first, then
-  // whatever is carrying an unsnoozed alert. Snoozed alerts are deliberately
-  // muted; excluding them here is the entire point of snoozing.
-  const attention = [];
-  vms.forEach(vm => {
-    const health = vmHealth(vm);
-    if (health === 'offline') {
-      attention.push({
-        vm, severity: 'crit', reason: 'No heartbeat for ' + shortAgo(vm.last_heartbeat),
-        time: vm.last_heartbeat,
-      });
-      return;
-    }
-    activeAlerts(vm.id).forEach(a => {
-      attention.push({
-        vm, severity: a.severity === 'critical' ? 'crit' : 'warn',
-        reason: a.message, time: a.last_seen,
-      });
-    });
-  });
-  const rank = { crit: 0, warn: 1 };
-  attention.sort((a, b) => (rank[a.severity] - rank[b.severity]) || (new Date(b.time || 0) - new Date(a.time || 0)));
+/* ---- Overview dashboard ----
+   Redrawn whole on every loadVms(), so what the reader has picked (tab,
+   measure, highlighted state) lives here rather than in the markup. */
+const ovPick = { att: 'vm', top: 'cpu', state: null };
+let ovSitesReady = false;   // website checks arrive after the first paint
+const OV_STATES = [['ok', 'Healthy', ''], ['warn', 'Warnings', '-'], ['crit', 'Critical', '!'], ['off', 'Not reporting', '\u00d7']];
+const OV_TYPES = { container: 'Containers', service: 'Services', url: 'Websites', vm: 'VMs', disk: 'Disks', pm2: 'PM2 apps' };
+const OV_MEASURE = { cpu: 'cpu_percent', mem: 'mem_percent', disk: 'disk_percent' };
+const OV_SEV_ICON = {
+  crit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 2.5h8L21.5 8v8L16 21.5H8L2.5 16V8Z"/><path d="M12 7.5v5M12 16.3v.1"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 22 20.5H2Z"/><path d="M12 10v4.5M12 17.5v.1"/></svg>',
+};
+const OV_KPI_ICON = {
+  bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 20a2 2 0 0 0 3.4 0"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9S9 6 12 3Z"/>',
+  disk: '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+};
 
-  $('#needsAttentionBody').innerHTML = attention.length === 0
-    ? '<div class="empty-state">Nothing needs attention right now.</div>'
-    : attention.slice(0, 6).map(a => `
-      <div class="attn-row">
-        <span class="status-dot ${a.severity === 'crit' ? 'offline' : 'warn'}" aria-hidden="true"></span>
-        <span class="visually-hidden">${a.severity === 'crit' ? 'Critical' : 'Warning'}</span>
-        <div class="attn-main">
-          <div class="attn-name">${escapeHtml(a.vm.name)}</div>
-          <div class="attn-reason">${escapeHtml(a.reason)}</div>
-        </div>
-        <div class="attn-figs">
-          <span>${a.vm.cpu_percent != null ? Math.round(a.vm.cpu_percent) + '%' : '—'}</span>
-          <span>${a.vm.mem_percent != null ? Math.round(a.vm.mem_percent) + '%' : '—'}</span>
-        </div>
-        <div class="attn-time">${a.time ? shortAgo(a.time) + ' ago' : '—'}</div>
-      </div>`).join('');
-
-  // Recent alerts: newest unsnoozed active alerts across the whole fleet.
-  const recent = [];
-  vms.forEach(vm => activeAlerts(vm.id).forEach(a => recent.push({ ...a, vmName: vm.name })));
-  recent.sort((a, b) => new Date(b.last_seen) - new Date(a.last_seen));
-  $('#recentAlertsBody').innerHTML = recent.length === 0
-    ? '<div class="empty-state">No active alerts.</div>'
-    : recent.slice(0, 7).map(a => `
-      <div class="alert-row">
-        <span class="pill ${a.severity === 'critical' ? 'crit' : 'warn'}">${a.severity === 'critical' ? 'crit' : 'warn'}</span>
-        <div class="alert-main">
-          <div class="alert-msg"><b>${escapeHtml(a.vmName)}</b> — ${escapeHtml(a.message)}</div>
-          <div class="alert-meta">${escapeHtml(a.resource_type)} · ${escapeHtml(a.resource_name)}</div>
-        </div>
-        <div class="alert-age">${shortAgo(a.last_seen)}</div>
-      </div>`).join('');
-
-  // Fleet by environment, widest bar = biggest slice of the fleet.
-  const counts = {};
-  vms.forEach(vm => { counts[vm.environment.name] = (counts[vm.environment.name] || 0) + 1; });
-  const names = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
-  const peak = Math.max(1, ...names.map(n => counts[n]));
-  $('#envPanel').style.display = names.length === 0 ? 'none' : 'block';
-  $('#envBars').innerHTML = names.map(name => `
-    <div class="env-bar-row env-${escapeHtml(name)}">
-      <span class="k">${escapeHtml(name)}</span>
-      <span class="env-bar-track"><span class="env-bar-fill" style="width:${(counts[name] / peak * 100).toFixed(1)}%"></span></span>
-      <span class="n">${counts[name]}</span>
-    </div>`).join('');
+const ovMins = iso => iso ? Math.max(0, (Date.now() - utcDate(iso).getTime()) / 60000) : Infinity;
+const ovAgo = m => !isFinite(m) ? '\u2014' : m < 1 ? 'now' : m < 60 ? Math.floor(m) + ' min'
+  : m < 1440 ? Math.floor(m / 60) + ' h' : Math.floor(m / 1440) + ' d';
+const ovOn = vm => vmHealth(vm) === 'online';
+const ovCrit = a => a.severity === 'critical';
+const ovPct = (vm, k) => vm[OV_MEASURE[k]] == null ? null : Math.round(vm[OV_MEASURE[k]]);
+const ovProd = vm => /^prod/i.test(vm.environment.name);
+const ovAlerts = () => vms.flatMap(vm => activeAlerts(vm.id));
+const ovIsDisk = a => a.rule === 'vm_disk_high';
+const ovSevIcon = s => `<span class="ovx-sev ${s}" role="img" aria-label="${s === 'crit' ? 'Critical' : 'Warning'}">${OV_SEV_ICON[s]}</span>`;
+function ovState(vm) {
+  if (!ovOn(vm)) return 'off';
+  const list = activeAlerts(vm.id);
+  return list.some(ovCrit) ? 'crit' : list.length ? 'warn' : 'ok';
 }
+
+function renderOverviewExtras() {
+  $('#ovTip').hidden = true;
+  ovHero();
+  ovKpis();
+  ovAttention();
+  ovBusiest();
+  ovAlertSummary();
+  ovWebsites();
+}
+
+function ovHero() {
+  const count = { ok: 0, warn: 0, crit: 0, off: 0 };
+  const state = {};
+  vms.forEach(vm => { state[vm.id] = ovState(vm); count[state[vm.id]]++; });
+  const quiet = vms.filter(vm => !ovOn(vm));
+  const silent = quiet.map(vm => ovMins(vm.last_heartbeat)).filter(isFinite);
+  $('#ovBig').innerHTML = `<b>${vms.length - quiet.length}</b><span>of ${vms.length}</span>`;
+  $('#ovSay').textContent = !vms.length ? 'No VMs registered yet.'
+    : !quiet.length ? 'Every VM is checking in.'
+    : `${quiet.length} ${quiet.length === 1 ? 'is' : 'are'} not reporting. `
+      + (silent.length ? `The longest has been silent for ${ovAgo(Math.max(...silent)).replace(/^1 d$/, '1 day').replace(/ d$/, ' days')}.` : 'Waiting for a first check-in.');
+  $('#ovSplit').innerHTML = OV_STATES.map(([k]) => count[k] ? `<i style="flex:${count[k]};background:var(--s-${k})"></i>` : '').join('');
+  $('#ovKey').innerHTML = OV_STATES.map(([k, label, glyph]) =>
+    `<button type="button" data-ov-state="${k}"><i class="ovx-mark ${k}" aria-hidden="true">${glyph}</i>${label}<b>${count[k]}</b></button>`).join('');
+
+  const groups = {};
+  vms.forEach(vm => (groups[vm.environment.name] = groups[vm.environment.name] || []).push(vm));
+  const order = ['crit', 'warn', 'ok', 'off'];
+  $('#ovEnvs').innerHTML = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length || a.localeCompare(b)).map(env => {
+    const list = groups[env].sort((a, b) => order.indexOf(state[a.id]) - order.indexOf(state[b.id]) || a.name.localeCompare(b.name));
+    const title = env.length < 4 ? env.toUpperCase() : env.charAt(0).toUpperCase() + env.slice(1);
+    return `<div class="ovx-env"><h3>${escapeHtml(title)}<b>${list.length}</b></h3><div class="ovx-cells">${list.map(vm => {
+      const [k, label, glyph] = OV_STATES.find(s => s[0] === state[vm.id]);
+      return `<button type="button" class="ovx-vm ${k}" data-ov-vm="${escapeHtml(vm.id)}" aria-label="${escapeHtml(vm.name)}, ${label}">${glyph}</button>`;
+    }).join('')}</div></div>`;
+  }).join('');
+  ovHighlight();
+}
+
+function ovHighlight() {
+  document.querySelectorAll('[data-ov-state]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ovState === ovPick.state)));
+  $('#ovEnvs').classList.toggle('pick', !!ovPick.state);
+  document.querySelectorAll('#ovEnvs .ovx-vm').forEach(c => c.classList.toggle('hit', c.classList.contains(ovPick.state)));
+}
+
+function ovKpis() {
+  const alerts = ovAlerts();
+  const crit = alerts.filter(ovCrit).length;
+  const fresh = alerts.filter(a => ovMins(a.first_seen) <= 1440).length;
+  const full = vms.filter(vm => ovOn(vm) && ovPct(vm, 'disk') >= 90);
+  const sites = allMonitors.filter(m => m.enabled);
+  const down = sites.filter(m => m.last_status === 'down').length;
+  const slow = sites.filter(m => m.last_status === 'slow').length;
+  const cards = [
+    ['Open alerts', alerts.length, '', alerts.length ? `${crit} critical, ${plural(alerts.length - crit, 'warning')}` : 'Nothing firing', 'bell', crit ? 'crit' : alerts.length ? 'warn' : ''],
+    ['Started in the last 24 hours', fresh, '', !alerts.length ? 'No open alerts' : fresh === alerts.length ? 'All open alerts are new' : 'The rest are older', 'clock', ''],
+    ovSitesReady
+      ? ['Websites down', down, sites.length ? `of ${sites.length}` : '', !sites.length ? 'No checks set up' : slow ? `${slow} more ${slow === 1 ? 'is' : 'are'} slow` : 'None are slow', 'globe', down ? 'crit' : '']
+      : ['Websites down', '\u2014', '', 'Loading checks\u2026', 'globe', ''],
+    ['Disks almost full', full.length, full.length === 1 ? 'VM' : 'VMs', full.length ? joinAlertNames(full.map(vm => vm.name), 3) : vms.some(vm => ovOn(vm) && ovPct(vm, 'disk') != null) ? 'All below 90%' : 'No readings yet', 'disk', full.length ? 'warn' : ''],
+  ];
+  $('#ovKpis').innerHTML = cards.map(([k, v, unit, note, icon, tone]) => `
+    <div class="ovx-kpi"><span class="k">${k}</span><span class="v">${v}${unit ? `<small>${unit}</small>` : ''}</span>
+      <span class="ovx-ic ${tone}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${OV_KPI_ICON[icon]}</svg></span>
+      <span class="s">${escapeHtml(note)}</span></div>`).join('');
+}
+
+function ovMeter(label, v) {
+  return `<span class="ovx-meter"><span>${label}<u>${v == null ? '\u2014' : v + '%'}</u></span><i class="ovx-bar ${v >= 90 ? 'hot' : ''}"><i style="width:${Math.min(100, v || 0)}%"></i></i></span>`;
+}
+
+function ovAttention() {
+  document.querySelectorAll('[data-ov-att]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ovAtt === ovPick.att)));
+  const live = vms.filter(ovOn);
+  const quiet = vms.filter(vm => !ovOn(vm));
+  let html;
+  if (ovPick.att === 'vm') {
+    const rows = live.map(vm => {
+      const list = [...activeAlerts(vm.id)].sort((a, b) => ovCrit(b) - ovCrit(a) || ovIsDisk(b) - ovIsDisk(a) || ovMins(a.first_seen) - ovMins(b.first_seen));
+      return { vm, list, crit: list.filter(ovCrit).length, full: ovPct(vm, 'disk') >= 90 };
+    }).filter(r => r.list.length)
+      .sort((a, b) => ovProd(b.vm) - ovProd(a.vm) || b.full - a.full || b.crit - a.crit || b.list.length - a.list.length);
+    $('#ovAttSub').textContent = rows.length ? `${plural(rows.length, 'reporting VM')} with open alerts, production first` : 'No open alerts on reporting VMs';
+    html = rows.slice(0, 7).map(({ vm, list, crit }) => `
+      <button type="button" class="ovx-att" data-ov-vm="${escapeHtml(vm.id)}">${ovSevIcon(crit ? 'crit' : 'warn')}
+        <span class="ovx-who"><b>${escapeHtml(vm.name)}</b><em>${escapeHtml(vm.environment.name)}</em><span class="why"><strong>${escapeHtml(list[0].message)}</strong>${list.length > 1 ? `, and ${list.length - 1} more` : ''}</span></span>
+        <span class="ovx-mm">${ovMeter('CPU', ovPct(vm, 'cpu'))}${ovMeter('Mem', ovPct(vm, 'mem'))}${ovMeter('Disk', ovPct(vm, 'disk'))}</span>
+        <span class="t">${ovAgo(ovMins(list[0].first_seen))}</span></button>`).join('')
+      || `<div class="empty-state">${!live.length && quiet.length ? 'No VM is reporting right now.' : quiet.length ? 'Reporting VMs are all clear.' : 'Nothing needs attention right now.'}</div>`;
+    if (quiet.length) {
+      const prod = quiet.filter(ovProd).length;
+      html += `<div class="ovx-quiet"><span><b>${plural(quiet.length, 'VM')} ${quiet.length === 1 ? 'is' : 'are'} not reporting.</b>${prod ? ` ${prod} in production.` : ''}</span><button type="button" class="btn small" data-ov-go="quiet">See them</button></div>`;
+    }
+  } else {
+    const list = live.flatMap(vm => activeAlerts(vm.id).map(a => ({ a, vm })))
+      .sort((x, y) => ovMins(x.a.first_seen) - ovMins(y.a.first_seen)).slice(0, 8);
+    $('#ovAttSub').textContent = 'Newest first, across all reporting VMs';
+    html = list.map(({ a, vm }) => `
+      <button type="button" class="ovx-att ovx-lat" data-ov-vm="${escapeHtml(vm.id)}">${ovSevIcon(ovCrit(a) ? 'crit' : 'warn')}
+        <span class="ovx-who"><b>${escapeHtml(a.message)}</b><span class="why">${escapeHtml(vm.name)}${a.resource_name && a.resource_name !== vm.name ? ', ' + escapeHtml(a.resource_name) : ''}</span></span>
+        <span class="t">${ovAgo(ovMins(a.first_seen))}</span></button>`).join('') || '<div class="empty-state">No open alerts.</div>';
+  }
+  $('#ovAtt').innerHTML = html;
+}
+
+function ovBusiest() {
+  const k = ovPick.top;
+  document.querySelectorAll('[data-ov-top]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ovTop === k)));
+  const list = vms.filter(vm => ovOn(vm) && ovPct(vm, k) != null).sort((a, b) => b[OV_MEASURE[k]] - a[OV_MEASURE[k]]).slice(0, 7);
+  $('#ovTop').innerHTML = list.map(vm => { const v = ovPct(vm, k); return `
+    <div class="ovx-top" data-ov-tipvm="${escapeHtml(vm.id)}"><span class="nm">${escapeHtml(vm.name)}</span><i class="ovx-bar ${v >= 90 ? 'hot' : ''}"><i style="width:${Math.min(100, v)}%"></i></i><span class="n">${v}%</span></div>`; }).join('')
+    || '<div class="empty-state">No readings yet.</div>';
+}
+
+function ovAlertSummary() {
+  const alerts = ovAlerts();
+  if (!alerts.length) { $('#ovAlerts').innerHTML = '<div class="empty-state">No open alerts.</div>'; return; }
+  const tip = (title, ...rows) => escapeHtml(JSON.stringify([title, ...rows]));
+  const by = {};
+  alerts.forEach(a => {
+    const k = ovIsDisk(a) ? 'disk' : a.resource_type;
+    const t = by[k] = by[k] || { label: OV_TYPES[k] || k, crit: 0, warn: 0, n: 0 };
+    t[ovCrit(a) ? 'crit' : 'warn']++; t.n++;
+  });
+  const types = Object.values(by).sort((a, b) => b.n - a.n);
+  const ages = [['Under 1 h', 0, 60], ['1 to 24 h', 60, 1440], ['1 to 7 days', 1440, 10080], ['7 to 30 days', 10080, 43200], ['Over 30 days', 43200, Infinity]]
+    .map(([label, from, to]) => [label, alerts.filter(a => { const m = ovMins(a.first_seen); return m >= from && (m < to || to === Infinity); }).length]);
+  const peak = Math.max(...ages.map(a => a[1]));
+  $('#ovAlerts').innerHTML = types.map(t => `
+    <div class="ovx-hb" data-ov-tip="${tip(t.label, ['Critical', t.crit], ['Warning', t.warn])}"><span>${escapeHtml(t.label)}</span><span class="trk" style="width:${t.n / types[0].n * 100}%">${t.crit ? `<i class="ovx-fcrit" style="flex:${t.crit}"></i>` : ''}${t.warn ? `<i class="ovx-fwarn" style="flex:${t.warn}"></i>` : ''}</span><span class="n">${t.n}</span></div>`).join('')
+    + `<div class="ovx-sub">How long they have been open</div><div class="ovx-ages">${ages.map(([label, n]) => `
+      <div data-ov-tip="${tip(label, ['Open alerts', n], ['Share', Math.round(n / alerts.length * 100) + '%'])}"><div class="p"><b>${n}</b><i style="height:${n / peak * 68}px"></i></div>${label}</div>`).join('')}</div>`;
+}
+
+function ovWebsites() {
+  if (!ovSitesReady) { $('#ovWeb').innerHTML = '<div class="empty-state">Loading checks\u2026</div>'; return; }
+  const sites = allMonitors.filter(m => m.enabled);
+  if (!sites.length) { $('#ovWeb').innerHTML = '<div class="empty-state">No website checks set up yet.</div>'; return; }
+  const n = s => sites.filter(m => m.last_status === s).length;
+  const parts = [['up', 'ok', 'up'], ['slow', 'warn', 'slow'], ['down', 'crit', 'down']].map(([s, tone, label]) => [n(s), tone, label]);
+  const waiting = sites.length - parts.reduce((sum, p) => sum + p[0], 0);
+  if (waiting) parts.push([waiting, 'neutral', 'not checked yet']);
+  // The alert knows when it went down; the monitor only knows it is down now.
+  const since = m => Math.min(...(alertsByVm[m.vm_id] || [])
+    .filter(a => a.resource_type === 'url' && a.resource_name === m.name).map(a => ovMins(a.first_seen)));
+  const down = sites.filter(m => m.last_status === 'down').map(m => ({ m, t: since(m) }))
+    .sort((a, b) => a.t === b.t ? 0 : a.t - b.t);
+  $('#ovWeb').innerHTML = `<div class="ovx-sites"><div class="trk" aria-hidden="true">${parts.map(([c, tone]) => c ? `<i style="flex:${c};background:var(--${tone})"></i>` : '').join('')}</div>
+    <div class="ovx-lg">${parts.map(([c, tone, label]) => `<span><i style="background:var(--${tone})"></i>${c} ${label}</span>`).join('')}</div></div>`
+    + down.slice(0, 4).map(({ m, t }) => `<div class="ovx-site"><div><b>${escapeHtml(m.name)}</b><span>${m.last_code ? `Answered with error ${escapeHtml(m.last_code)}` : 'No answer'}</span></div><span class="t">down${isFinite(t) ? ' ' + ovAgo(t) : ''}</span></div>`).join('')
+    + `<div class="ovx-more"><button type="button" class="btn small" data-ov-go="${down.length ? 'down' : 'sites'}">${down.length > 1 ? `See all ${down.length} that are down` : down.length ? 'See the one that is down' : 'Open websites'}</button></div>`;
+}
+
+(function wireOverview() {
+  const page = $('#viewOverview'), tip = $('#ovTip');
+  const HOT = '.ovx-vm,[data-ov-tip],[data-ov-tipvm]';
+  const rows = list => list.map(([k, v]) => `<div class="r"><span>${escapeHtml(k)}</span><u>${escapeHtml(v)}</u></div>`).join('');
+  function show(el, x, y) {
+    if (el.dataset.ovTip) {
+      const [title, ...r] = JSON.parse(el.dataset.ovTip);
+      tip.innerHTML = `<b>${escapeHtml(title)}</b>${rows(r)}`;
+    } else {
+      const vm = vms.find(v => v.id === (el.dataset.ovVm || el.dataset.ovTipvm));
+      if (!vm) return;
+      const list = activeAlerts(vm.id), pct = k => ovPct(vm, k) == null ? '\u2014' : ovPct(vm, k) + '%';
+      tip.innerHTML = `<b>${escapeHtml(vm.name)}</b><p>${escapeHtml(vm.environment.name)}, ${OV_STATES.find(s => s[0] === ovState(vm))[1].toLowerCase()}</p>`
+        + rows(ovOn(vm)
+          ? [['CPU', pct('cpu')], ['Memory', pct('mem')], ['Disk', pct('disk')], ['Open alerts', list.length ? `${list.length} (${list.filter(ovCrit).length} critical)` : 'None']]
+          : [['Last heard from', vm.last_heartbeat ? ovAgo(ovMins(vm.last_heartbeat)) + ' ago' : 'Never']]);
+    }
+    tip.hidden = false;
+    const b = tip.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(innerWidth - b.width - 8, x + 14)) + 'px';
+    tip.style.top = (y + 18 + b.height > innerHeight ? y - b.height - 12 : y + 18) + 'px';
+  }
+  page.addEventListener('pointermove', e => { const el = e.target.closest(HOT); if (el) show(el, e.clientX, e.clientY); else tip.hidden = true; });
+  page.addEventListener('pointerleave', () => { tip.hidden = true; });
+  page.addEventListener('focusin', e => {
+    if (!e.target.matches('.ovx-vm:focus-visible')) { tip.hidden = true; return; }
+    const r = e.target.getBoundingClientRect();
+    show(e.target, r.left, r.bottom - 12);
+  });
+  page.addEventListener('focusout', () => { tip.hidden = true; });
+  page.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const d = b.dataset;
+    if (d.ovState) { ovPick.state = ovPick.state === d.ovState ? null : d.ovState; ovHighlight(); }
+    else if (d.ovAtt) { ovPick.att = d.ovAtt; ovAttention(); }
+    else if (d.ovTop) { ovPick.top = d.ovTop; ovBusiest(); }
+    else if (d.ovVm) { tip.hidden = true; selectVm(d.ovVm); showView('vms'); }
+    else if (d.ovGo === 'quiet') {
+      // A VM that has never checked in is not "down", so only All lists it.
+      vmStatusFilter = vms.some(vm => vmHealth(vm) === 'pending') ? 'all' : 'down';
+      showView('vms');
+      setVmPicker(true);
+    } else if (d.ovGo) {
+      document.querySelector(`#urlScopeFilter [data-url-scope="${d.ovGo === 'down' ? 'problem' : 'all'}"]`).click();
+      showView('urls');
+    }
+  });
+})();
 
 let editingUserId = null;
 
@@ -10597,8 +11020,10 @@ function openUserModal(user) {
   $('#awsAccessList').innerHTML = awsAccounts.map(a => `
     <label class="checkbox-row"><input type="checkbox" value="${a.id}" ${user && (user.aws_account_ids || []).includes(a.id) ? 'checked' : ''} /><span>${escapeHtml(a.name)} <span class="cell-sub">(${escapeHtml(a.region)})</span></span></label>
   `).join('') || '<div class="cell-sub">No AWS accounts configured yet.</div>';
+  $('#userForm').elements.userRole.value = user ? user.role : 'readonly';
+  syncUserAccess();
 
-  $('#userModalTitle').textContent = user ? 'Edit user' : 'Add a user';
+  $('#userModalTitle').textContent = user ? 'Edit ' + user.name : 'Add a user';
   $('#userSubmitBtn').textContent = user ? 'Save changes' : 'Create user';
   $('#userPassword').required = !user;
   $('#userPassword').placeholder = user ? 'Leave blank to keep current password' : 'At least 12 characters';
@@ -10607,12 +11032,36 @@ function openUserModal(user) {
   if (user) {
     $('#userNameInput').value = user.name;
     $('#userEmailInput').value = user.email;
-    $('#userRole').value = user.role;
   }
 
   $('#addUserOverlay').style.display = 'flex';
 }
 
+// Counts, the select-all labels, and which lists the chosen role needs. The
+// lists stay in the form while hidden, so trying Admin and going back does not
+// lose the ticks.
+function syncUserAccess() {
+  const admin = $('#userForm').elements.userRole.value === 'admin';
+  $('#userAdminNote').hidden = !admin;
+  for (const kind of ['vmAccess', 'awsAccess']) {
+    const boxes = [...document.querySelectorAll(`#${kind}List input`)];
+    const on = boxes.filter(b => b.checked).length;
+    $(`#${kind}Field`).style.display = admin ? 'none' : '';
+    $(`#${kind}Count`).textContent = boxes.length ? `${on} of ${boxes.length} selected` : '';
+    const all = $(`[data-pick-all="${kind}List"]`);
+    all.hidden = !boxes.length;
+    all.textContent = on === boxes.length ? 'Clear all' : 'Select all';
+  }
+}
+$('#userForm').addEventListener('change', syncUserAccess);
+$('#userForm').addEventListener('click', e => {
+  const all = e.target.closest('[data-pick-all]');
+  if (!all) return;
+  const boxes = [...document.querySelectorAll(`#${all.dataset.pickAll} input`)];
+  const tick = boxes.some(b => !b.checked);
+  boxes.forEach(b => { b.checked = tick; });
+  syncUserAccess();
+});
 $('#addUserBtn').addEventListener('click', () => openUserModal(null));
 $('#userModalClose').addEventListener('click', () => $('#addUserOverlay').style.display = 'none');
 $('#userCancelBtn').addEventListener('click', () => $('#addUserOverlay').style.display = 'none');
@@ -10641,7 +11090,7 @@ $('#userForm').addEventListener('submit', async e => {
     const awsIds = [...document.querySelectorAll('#awsAccessList input:checked')].map(i => i.value);
     if (editingUserId) {
       const body = {
-        name: $('#userNameInput').value.trim(), role: $('#userRole').value,
+        name: $('#userNameInput').value.trim(), role: $('#userForm').elements.userRole.value,
         vm_ids: vmIds, aws_account_ids: awsIds,
       };
       if ($('#userPassword').value) body.password = $('#userPassword').value;
@@ -10658,7 +11107,7 @@ $('#userForm').addEventListener('submit', async e => {
           name: $('#userNameInput').value.trim(),
           email: $('#userEmailInput').value.trim(),
           password: $('#userPassword').value,
-          role: $('#userRole').value,
+          role: $('#userForm').elements.userRole.value,
           vm_ids: vmIds,
           aws_account_ids: awsIds,
         }),

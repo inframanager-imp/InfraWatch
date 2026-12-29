@@ -804,6 +804,16 @@
   .cell-name{ font-family:var(--mono); font-size:12.5px; font-weight:500; }
   .cell-sub{ font-family:var(--mono); font-size:11px; color:var(--muted); }
   tr.row-dimmed{ opacity:.5; }
+  /* Logs sits right beside the name, and lines up down the table. */
+  .log-btn{ display:inline-flex; align-items:center; gap:5px; height:26px; padding:0 9px; border:1px solid var(--border); border-radius:var(--r-md);
+    background:var(--surface); color:var(--accent-ink); font-size:11.5px; font-weight:600; white-space:nowrap; cursor:pointer; }
+  .log-btn svg{ width:13px; height:13px; }
+  .log-btn:hover:not(:disabled){ background:var(--accent-soft); border-color:var(--accent); }
+  .log-btn:disabled{ color:var(--muted); opacity:.55; cursor:not-allowed; }
+  th[data-sort-key="name"]:has(+ .col-logs), .col-logs{ width:1%; }
+  td.cell-logs{ padding:6px 22px 6px 4px; }
+  @media (min-width:900px){ td.cell-name:has(+ .cell-logs){ white-space:nowrap; } }
+  @media (max-width:640px){ td.cell-logs{ padding-right:10px; } td.cell-name:has(+ .cell-logs){ min-width:160px; } }
 
   /* ============================================================ STATUS */
   /* Never colour alone: a pill carries its own uppercase word, and a dot is
@@ -1911,30 +1921,96 @@
   @media (min-width:1600px){ .vmx-wide{ display:inline; } }
   @media (max-width:1180px){ .vmx-facts{ order:3; width:100%; } }
 
-  /* ---- tabs: one row, each with its own colour ---- */
-  #viewVms .tabs{ display:flex; flex-wrap:wrap; gap:0; padding:0 8px; overflow:visible; border-bottom:1px solid var(--divider); }
-  #viewVms .tab{ height:36px; padding:0 7px; gap:5px; font-size:13px; font-weight:500; color:var(--muted); }
+  /* ---- tabs: one row, coloured line icons, one style for the active tab ---- */
+  #viewVms .tabs{ display:flex; flex-wrap:nowrap; gap:0; padding:0 8px; overflow-x:auto; overflow-y:hidden; border-bottom:1px solid var(--vt-line); scrollbar-width:thin; }
+  #viewVms .tab{ flex:none; height:44px; margin:0; padding:0 11px; gap:8px; font-size:14px; font-weight:500; color:var(--muted); border-bottom:3px solid transparent; }
   #viewVms .tab:hover{ color:var(--text); }
-  #viewVms .tab.active{ color:var(--tc); border-bottom-color:var(--tc); font-weight:600; }
-  #viewVms .tab-icon{
-    width:23px; height:23px; border-radius:6px; color:var(--tc);
-    background:color-mix(in srgb, var(--tc) 15%, transparent);
-  }
-  #viewVms .tab.active .tab-icon{ background:var(--tc); color:var(--surface); }
-  .tab[data-tab="overview"]{ --tc:#1259b8; }   .tab[data-tab="docker"]{ --tc:#0a6f9c; }
-  .tab[data-tab="logpaths"]{ --tc:#7a3fc4; }   .tab[data-tab="systemd"]{ --tc:#965a00; }
-  .tab[data-tab="pods"]{ --tc:#3a55c4; }       .tab[data-tab="processes"]{ --tc:#0b7468; }
-  .tab[data-tab="metrics"]{ --tc:#1a7a3f; }    .tab[data-tab="urls"]{ --tc:#5a48c0; }
-  .tab[data-tab="logs"]{ --tc:#00756b; }       .tab[data-tab="alerts"]{ --tc:#c02b2b; }
-  :root[data-theme="dark"] .tab[data-tab="overview"]{ --tc:#7db2f7; }  :root[data-theme="dark"] .tab[data-tab="docker"]{ --tc:#5cc4ee; }
+  #viewVms .tab.active{ color:var(--vt-act-ink); border-bottom-color:var(--vt-act); font-weight:600; }
+  #viewVms .tab:focus-visible{ outline:2px solid var(--vt-focus); outline-offset:-3px; border-radius:6px; }
+  #viewVms .tab-icon, #viewVms .tab.active .tab-icon, #viewVms .tab:hover .tab-icon{ width:18px; height:18px; border-radius:0; background:none; color:var(--tc); }
+  #viewVms .tab-icon svg{ width:18px; height:18px; }
+  #viewVms .tab-count:not(:empty){ min-width:20px; height:18px; padding:0 6px; background:var(--vt-count); font-family:var(--sans); font-size:11px; }
+  .tab[data-tab="overview"]{ --tc:#2f6fde; }   .tab[data-tab="docker"]{ --tc:#0b6bad; }
+  .tab[data-tab="logpaths"]{ --tc:#7a4bd6; }   .tab[data-tab="systemd"]{ --tc:#a65b00; }
+  .tab[data-tab="pods"]{ --tc:#3563cf; }       .tab[data-tab="processes"]{ --tc:#0c7a6f; }
+  .tab[data-tab="metrics"]{ --tc:#1b7f4b; }    .tab[data-tab="urls"]{ --tc:#5a45c9; }
+  .tab[data-tab="logs"]{ --tc:#0c7a6f; }       .tab[data-tab="alerts"]{ --tc:#c62828; }
+  :root[data-theme="dark"] .tab[data-tab="overview"]{ --tc:#7db2f7; }  :root[data-theme="dark"] .tab[data-tab="docker"]{ --tc:#5cb6ee; }
   :root[data-theme="dark"] .tab[data-tab="logpaths"]{ --tc:#c09af5; }  :root[data-theme="dark"] .tab[data-tab="systemd"]{ --tc:#f0b44a; }
   :root[data-theme="dark"] .tab[data-tab="pods"]{ --tc:#9db0fb; }      :root[data-theme="dark"] .tab[data-tab="processes"]{ --tc:#52cfbf; }
   :root[data-theme="dark"] .tab[data-tab="metrics"]{ --tc:#6bd394; }   :root[data-theme="dark"] .tab[data-tab="urls"]{ --tc:#aea2f8; }
-  :root[data-theme="dark"] .tab[data-tab="logs"]{ --tc:#3fd3c3; }      :root[data-theme="dark"] .tab[data-tab="alerts"]{ --tc:#f59090; }
-  @media (max-width:1040px){
-    #viewVms .tab-icon{ display:none; }
-    #viewVms .tab, #viewVms .tab:hover{ color:var(--tc); }
-    #viewVms .tab.active{ background:color-mix(in srgb, var(--tc) 13%, transparent); }
+  :root[data-theme="dark"] .tab[data-tab="logs"]{ --tc:#52cfbf; }      :root[data-theme="dark"] .tab[data-tab="alerts"]{ --tc:#f59090; }
+
+  /* ---- shared parts of the VM tabs: action button, status badge, type icon,
+     data table, banner, and the empty / loading / error states ---- */
+  :root{
+    --vt-bg:#f3f5f9; --vt-line:#dfe5ec; --vt-head:#f8fafc; --vt-hover:#f7fafd;
+    --vt-act:#0b6bad; --vt-act-ink:#0b5c94; --vt-act-soft:#eef6fc; --vt-act-line:#bfd9ee; --vt-on-act:#fff; --vt-focus:#1577bd; --vt-count:#c62828;
+    --vt-good-bg:#e0f4e8; --vt-good:#14663a; --vt-good-dot:#1f9d57;
+    --vt-warn-bg:#fff1dc; --vt-warn:#8a4b00; --vt-warn-dot:#d98200;
+    --vt-bad-bg:#fdeaea;  --vt-bad:#a61b1b;  --vt-bad-dot:#c62828;
+    --vt-none-bg:#e9edf2; --vt-none:#45536a; --vt-none-dot:#7b889b;
+  }
+  :root[data-theme="dark"]{
+    --vt-bg:var(--page); --vt-line:var(--border); --vt-head:var(--raised); --vt-hover:#1d2632;
+    --vt-act:#4ba3e3; --vt-act-ink:#8cc8f5; --vt-act-soft:#15293a; --vt-act-line:#2b4d68; --vt-on-act:#0a1a27; --vt-focus:#6bb8f0; --vt-count:#c62828;
+    --vt-good-bg:#143524; --vt-good:#86dfab; --vt-good-dot:#3fc47c;
+    --vt-warn-bg:#3b2a10; --vt-warn:#f5c069; --vt-warn-dot:#e9a02c;
+    --vt-bad-bg:#421d1f;  --vt-bad:#ffa3a3;  --vt-bad-dot:#f06a6a;
+    --vt-none-bg:#2a323d; --vt-none:#b9c4d3; --vt-none-dot:#8896aa;
+  }
+  .action-btn{ display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 14px 0 6px; border:1px solid var(--vt-act-line); border-radius:9px; background:var(--vt-act-soft); color:var(--vt-act-ink); font-size:13px; font-weight:600; white-space:nowrap; cursor:pointer; transition:background .15s,color .15s,border-color .15s; }
+  .action-btn .ic{ display:flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:6px; background:var(--vt-act); color:var(--vt-on-act); }
+  .action-btn:hover:not(:disabled){ background:var(--vt-act); border-color:var(--vt-act); color:var(--vt-on-act); }
+  .action-btn:hover:not(:disabled) .ic{ background:var(--vt-on-act); color:var(--vt-act); }
+  .action-btn:focus-visible{ outline:2px solid var(--vt-focus); outline-offset:2px; }
+  .action-btn:disabled{ background:none; border-color:var(--vt-line); color:var(--muted); cursor:not-allowed; }
+  .action-btn:disabled .ic{ background:var(--vt-none-bg); color:var(--vt-none); }
+  @media (prefers-reduced-motion:reduce){ .action-btn{ transition:none; } }
+
+  .st-badge{ display:inline-flex; align-items:center; gap:7px; height:25px; padding:0 10px; border-radius:7px; font-size:12.5px; font-weight:600; white-space:nowrap; background:var(--vt-none-bg); color:var(--vt-none); }
+  .st-badge::before{ content:""; width:7px; height:7px; border-radius:50%; background:var(--vt-none-dot); }
+  .st-badge.good{ background:var(--vt-good-bg); color:var(--vt-good); } .st-badge.good::before{ background:var(--vt-good-dot); }
+  .st-badge.warn{ background:var(--vt-warn-bg); color:var(--vt-warn); } .st-badge.warn::before{ background:var(--vt-warn-dot); }
+  .st-badge.bad{ background:var(--vt-bad-bg); color:var(--vt-bad); }    .st-badge.bad::before{ background:var(--vt-bad-dot); }
+  .st-when{ margin-left:9px; font-size:12.5px; color:var(--muted); white-space:nowrap; }
+
+  .type-ico{ --ti:#45536a; display:inline-flex; align-items:center; justify-content:center; flex:none; width:34px; height:34px; border-radius:9px; color:var(--ti); background:color-mix(in srgb, var(--ti) 13%, var(--surface)); }
+  .type-ico svg{ width:19px; height:19px; }
+  .type-ico.t-amber{ --ti:#a65b00; } .type-ico.t-blue{ --ti:#0b6bad; } .type-ico.t-green{ --ti:#1b7f4b; } .type-ico.t-teal{ --ti:#0c7a6f; }
+  .type-ico.t-violet{ --ti:#7a3fc4; } .type-ico.t-indigo{ --ti:#4148c9; } .type-ico.t-red{ --ti:#c0322b; }
+  :root[data-theme="dark"] .type-ico{ --ti:#b9c4d3; background:color-mix(in srgb, var(--ti) 18%, var(--surface)); }
+  :root[data-theme="dark"] .type-ico.t-amber{ --ti:#f0b44a; } :root[data-theme="dark"] .type-ico.t-blue{ --ti:#5cb6ee; } :root[data-theme="dark"] .type-ico.t-green{ --ti:#6bd394; }
+  :root[data-theme="dark"] .type-ico.t-teal{ --ti:#52cfbf; } :root[data-theme="dark"] .type-ico.t-violet{ --ti:#c09af5; } :root[data-theme="dark"] .type-ico.t-indigo{ --ti:#a5abfb; }
+  :root[data-theme="dark"] .type-ico.t-red{ --ti:#f59090; }
+
+  #viewVms #detailContent > .tab-panel.vt{ background:var(--vt-bg); }
+  .data-card{ position:relative; background:var(--surface); border:1px solid var(--vt-line); border-radius:12px; overflow-x:auto; }
+  .data-card table{ font-size:13px; }
+  .data-card thead th{ height:40px; padding:0 16px; background:var(--vt-head); border-bottom:1px solid var(--vt-line); font-family:var(--sans); font-size:12.5px; font-weight:600; letter-spacing:0; text-transform:none; }
+  .data-card tbody td{ height:52px; padding:7px 16px; border-top:1px solid var(--vt-line); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .data-card tbody tr:hover{ background:var(--vt-hover); }
+  .data-card .mono, .data-card .cell-sub{ font-family:var(--sans); font-size:13px; }
+  .data-card .cell-sub{ font-size:12.5px; }
+  .data-card .t-name{ display:flex; align-items:center; gap:12px; }
+  .data-card .t-name .name-link{ font-family:var(--mono); font-size:13px; font-weight:500; text-align:left; }
+  .data-card .name-link:focus-visible{ outline:2px solid var(--vt-focus); outline-offset:3px; border-radius:3px; }
+  /* Switched off, but still something to read: dim the picture, not the text. */
+  .data-card tr.row-dimmed{ opacity:1; } .data-card tr.row-dimmed .name-link{ color:var(--muted); } .data-card tr.row-dimmed .type-ico{ opacity:.55; }
+  .data-card .vt-state{ height:auto; padding:44px 20px; text-align:center; color:var(--muted); white-space:normal; }
+  .data-card tr:has(> .vt-state):hover{ background:none; }
+  .vt-state b{ display:block; margin-bottom:3px; font-size:14px; font-weight:600; color:var(--text); }
+  .vt-state.bad b{ color:var(--vt-bad); }
+  .vt-state .spin{ display:inline-block; width:20px; height:20px; margin-bottom:8px; border:2px solid var(--vt-line); border-top-color:var(--vt-act); border-radius:50%; animation:vt-spin .8s linear infinite; }
+  @keyframes vt-spin{ to{ transform:rotate(360deg); } }
+  @media (prefers-reduced-motion:reduce){ .vt-state .spin{ animation:none; } }
+  .vm-banner{ flex:none; display:flex; align-items:center; gap:9px; padding:10px 18px; background:var(--vt-bad-bg); color:var(--vt-bad); font-size:13px; font-weight:500; }
+  .vm-banner[hidden]{ display:none; }
+  .vm-banner svg{ flex:none; width:17px; height:17px; }
+  @media (max-width:640px){
+    .data-card thead th, .data-card tbody td{ padding-left:12px; padding-right:12px; }
+    .data-card .t-name .name-link{ white-space:normal; overflow-wrap:anywhere; min-width:112px; }
+    .vm-banner{ padding:10px 14px; }
   }
 
   /* ---- live logs: the panel takes the rest of the page ---- */
@@ -2673,21 +2749,26 @@
               <button class="tab" data-tab="processes" id="tabProcesses" style="display:none"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="1.8"/><rect x="10" y="10" width="4" height="4" rx=".6"/><path d="M9.5 3v3.5M14.5 3v3.5M9.5 17.5V21M14.5 17.5V21M3 9.5h3.5M3 14.5h3.5M17.5 9.5H21M17.5 14.5H21"/></svg></span> Processes <span class="tab-count" id="tabProcCount"></span></button>
               <button class="tab" data-tab="metrics"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 13h4l2.5-7 4 14 2.5-7h6"/></svg></span> Metrics</button>
               <button class="tab" data-tab="urls"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5a14.5 14.5 0 0 1 0 19 14.5 14.5 0 0 1 0-19z"/></svg></span> URLs <span class="tab-count" id="tabUrlCount"></span></button>
-              <button class="tab" data-tab="logs"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="m6.5 9.5 3 2.5-3 2.5"/><path d="M11.5 15h5"/><circle cx="18" cy="7.5" r="1.4" fill="#22c55e" stroke="none"/></svg></span> Live logs</button>
+              <button class="tab" data-tab="logs"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="m6.5 9.5 3 2.5-3 2.5"/><path d="M11.5 15h5"/></svg></span> Live logs</button>
               <button class="tab" data-tab="alerts"><span class="tab-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M19.5 2.5a6 6 0 0 1 2 4" /><path d="M4.5 2.5a6 6 0 0 0-2 4"/></svg></span> Alerts <span class="tab-count" id="tabAlertCount"></span></button>
+            </div>
+
+            <div class="vm-banner" id="vmDownBanner" role="status" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 22 20.5H2Z"/><path d="M12 10v4.5M12 17.5v.1"/></svg>
+              <span id="vmDownText"></span>
             </div>
 
             <div class="tab-panel active" data-panel="overview" id="panelOverview"></div>
 
-            <div class="tab-panel" data-panel="docker">
-              <div class="table-scroll">
+            <div class="tab-panel vt" data-panel="docker">
+              <div class="data-card">
                 <table><thead><tr>
-                  <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th>
+                  <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th>Logs</th>
                   <th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th>
                   <th class="sortable-th" data-sort-key="cpu_percent" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th>
                   <th class="sortable-th" data-sort-key="mem_usage" data-sort-first="desc" tabindex="0">Memory<span class="sort-arrow" aria-hidden="true"></span></th>
                   <th class="sortable-th" data-sort-key="started_at" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th>
-                  <th>Monitor</th><th>Logs</th><th></th>
+                  <th>Monitor</th><th>Collect logs</th>
                 </tr></thead>
                 <tbody id="dockerBody"></tbody></table>
               </div>
@@ -2708,12 +2789,12 @@
               </div>
               <div class="table-scroll">
                 <table><thead><tr>
-                  <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th>
+                  <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="col-logs"><span class="visually-hidden">Open logs</span></th>
                   <th class="sortable-th" data-sort-key="status" tabindex="0">Active<span class="sort-arrow" aria-hidden="true"></span></th>
                   <th class="sortable-th" data-sort-key="sub_state" tabindex="0">Sub-state<span class="sort-arrow" aria-hidden="true"></span></th>
                   <th class="sortable-th" data-sort-key="mem_bytes" data-sort-first="desc" tabindex="0">Memory<span class="sort-arrow" aria-hidden="true"></span></th>
                   <th class="sortable-th" data-sort-key="started_at" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th>
-                  <th>Monitor</th><th>Logs</th><th></th>
+                  <th>Monitor</th><th>Collect logs</th>
                 </tr></thead>
                 <tbody id="systemdBody"></tbody></table>
               </div>
@@ -2727,7 +2808,7 @@
                 </div>
                 <div class="table-scroll">
                   <table><thead><tr>
-                    <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="user" tabindex="0">User<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cpu" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="mem" data-sort-first="desc" tabindex="0">Memory<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="restarts" data-sort-first="desc" tabindex="0">Restarts<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="started_at" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th><th></th>
+                    <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="col-logs"><span class="visually-hidden">Open logs</span></th><th class="sortable-th" data-sort-key="user" tabindex="0">User<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cpu" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="mem" data-sort-first="desc" tabindex="0">Memory<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="restarts" data-sort-first="desc" tabindex="0">Restarts<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="started_at" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th>
                   </tr></thead>
                   <tbody id="pm2Body"></tbody></table>
                 </div>
@@ -2762,7 +2843,7 @@
               </div>
               <div class="table-scroll">
                 <table><thead><tr>
-                  <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="namespace" tabindex="0">Namespace<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="ready" tabindex="0">Ready<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="restarts" data-sort-first="desc" tabindex="0">Restarts<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="age" tabindex="0">Age<span class="sort-arrow" aria-hidden="true"></span></th><th></th>
+                  <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="col-logs"><span class="visually-hidden">Open logs</span></th><th class="sortable-th" data-sort-key="namespace" tabindex="0">Namespace<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="ready" tabindex="0">Ready<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="restarts" data-sort-first="desc" tabindex="0">Restarts<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="age" tabindex="0">Age<span class="sort-arrow" aria-hidden="true"></span></th>
                 </tr></thead>
                 <tbody id="podsBody"></tbody></table>
               </div>
@@ -4452,8 +4533,9 @@ async function openVmDetail(id) {
     vmDetails[id] = { containers: [], services: [], logSources: [], alerts: [], loading: true };
     if (selectedVmId === id) renderDetail(id);
   }
+  const failed = {};   // so a tab can tell "could not load" from "none"
   const [containers, services, logSources, alerts, pods, pm2, processes] = await Promise.all([
-    api('/vms/' + id + '/containers').catch(() => []),
+    api('/vms/' + id + '/containers').catch(() => { failed.containers = true; return []; }),
     api('/vms/' + id + '/services').catch(() => []),
     api('/vms/' + id + '/log-sources').catch(() => []),
     api('/vms/' + id + '/alerts').catch(() => []),
@@ -4462,7 +4544,7 @@ async function openVmDetail(id) {
     api('/vms/' + id + '/pm2').catch(() => []),
     api('/vms/' + id + '/processes').catch(() => []),
   ]);
-  vmDetails[id] = { containers, services, logSources, alerts, pods, pm2, processes };
+  vmDetails[id] = { containers, services, logSources, alerts, pods, pm2, processes, failed };
   // Guard against a slow fetch landing after the operator moved on.
   if (selectedVmId === id) renderDetail(id);
 }
@@ -4902,6 +4984,10 @@ function renderDetail(id) {
   $('#dtHb').textContent = vm.last_heartbeat ? shortAgo(vm.last_heartbeat) + ' ago' : '—';
   $('#dtCreated').textContent = parseServerDate(vm.created_at).toLocaleDateString();
   $('#tabAlertCount').textContent = activeAlerts(vm.id).length || '';
+  $('#vmDownBanner').hidden = health !== 'offline';
+  $('#vmDownText').textContent = 'This VM is down. ' + (vm.last_heartbeat
+    ? `Showing data from ${parseServerDate(vm.last_heartbeat).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} (${shortAgo(vm.last_heartbeat)} ago).`
+    : 'It has never sent any data.');
 
   $('#dtActions').innerHTML = me.role === 'admin'
     ? `<button class="btn small vm-action" id="vmEditBtn" title="Edit VM" aria-label="Edit VM">
@@ -4952,15 +5038,6 @@ function renderDetail(id) {
 
   unitRows = sortList(units, unitSort, unitAccessors);
 
-  // Said once, above the table. Twenty grey pills do not explain themselves;
-  // one sentence does, and it is the sentence the reader needs before they
-  // read anything else in it.
-  const staleNote = (!reporting && vm.last_heartbeat && units.length)
-    ? `<div class="note">${escapeHtml(vm.name)} stopped reporting `
-      + `${shortAgo(vm.last_heartbeat)} ago. These are the last readings its `
-      + `agent sent \u2014 not what is running now.</div>`
-    : '';
-
   $('#panelOverview').innerHTML = `
     <div class="section-head">
       <h4>Resource history</h4>
@@ -4976,24 +5053,23 @@ function renderDetail(id) {
       <h4>Monitored units</h4>
       <span class="glyph-legend"><span class="unit-icon service sm">${UNIT_ICONS.service}</span> systemd unit · <span class="unit-icon container sm">${UNIT_ICONS.container}</span> Docker container</span>
     </div>
-    ${staleNote}
     ${units.length === 0
       ? `<div class="note">${(data.containers.length || data.services.length)
           ? 'Nothing on this VM is being monitored yet — switch Monitor on for a container or unit.'
           : data.loading ? 'Loading…'
           : 'No agent connected yet — run the install command on this VM (see “+ Add VM”) to start seeing Docker and systemd data here.'}</div>`
       : `<div class="table-scroll"><table>
-          <thead><tr><th><span class="visually-hidden">Kind</span></th><th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="state" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cpu" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="started" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th><th><span class="visually-hidden">Logs</span></th></tr></thead>
+          <thead><tr><th><span class="visually-hidden">Kind</span></th><th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="col-logs"><span class="visually-hidden">Open logs</span></th><th class="sortable-th" data-sort-key="state" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cpu" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="started" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th></tr></thead>
           <tbody>${unitRows.map((u, i) => `
             <tr data-row="${i}">
               <td class="unit-glyph"><span class="unit-icon ${u.type}">${
                 UNIT_ICONS[u.type]}</span><span class="visually-hidden">${u.kind}</span></td>
-              <td class="cell-name">${escapeHtml(u.name)}</td>
+              <td class="cell-name"><button class="name-link" title="${u.logs ? 'Open live logs' : ''}" data-unit-logs="${u.type}" data-unit-name="${escapeHtml(u.name)}" ${u.logs ? '' : 'disabled'}>${escapeHtml(u.name)}</button></td>
+          <td class="cell-logs">${logsButton(`data-unit-logs="${u.type}" data-unit-name="${escapeHtml(u.name)}"`, u.logs)}</td>
               <td><span class="pill ${u.pill}">${escapeHtml(u.state)}</span>${
                 u.was ? `<div class="cell-sub">was ${escapeHtml(u.was)}</div>` : ''}</td>
               <td class="mono">${u.cpu != null ? u.cpu + '%' : '—'}</td>
               <td>${upSince(u.started)}</td>
-              <td><button class="link" data-unit-logs="${u.type}" data-unit-name="${escapeHtml(u.name)}" ${u.logs ? '' : 'disabled'}>Logs</button></td>
             </tr>`).join('')}</tbody>
         </table></div>`}`;
 
@@ -5134,20 +5210,23 @@ function renderDetail(id) {
   // A container with no limit of its own reports the VM's whole memory as
   // its limit, so the largest limit on the box is the VM, not a setting.
   const hostMemLimit = Math.max(0, ...data.containers.map(c => dockerMem(c.mem_usage).limit || 0));
-  $('#dockerBody').innerHTML = sortedContainers.length === 0
-    ? `<tr><td colspan="8" class="empty-state">No containers reported yet.</td></tr>`
+  $('#dockerBody').innerHTML = data.loading ? tableState(8, 'loading', 'Loading containers\u2026')
+    : data.failed && data.failed.containers ? tableState(8, 'error', 'Could not load the containers', 'Press Reload to try again.')
+    : sortedContainers.length === 0 ? tableState(8, 'empty', 'No containers reported', 'Docker containers on this VM show up here once the agent sees them.')
     : sortedContainers.map(c => {
         const up = /up/i.test(c.status || '');
+        const st = containerStatus(c.status);
+        const open = `data-live-container="${escapeHtml(c.name)}"`;
         return `
         <tr class="${c.monitor_enabled ? '' : 'row-dimmed'}">
-          <td class="cell-name"><button class="name-link" title="${c.logs_enabled ? 'Open live logs' : ''}" data-live-container="${escapeHtml(c.name)}" ${c.logs_enabled ? '' : 'disabled'}>${escapeHtml(c.name)}</button></td>
-          <td><span class="pill ${up ? 'ok' : 'neutral'}">${escapeHtml(up ? 'running' : (c.status || 'stopped'))}</span></td>
-          <td class="mono">${c.cpu_percent != null ? c.cpu_percent + '%' : '—'}</td>
+          <td><div class="t-name">${typeIcon(containerKind(c))}<button class="name-link" title="${c.logs_enabled ? 'Open live logs' : ''}" ${open} ${c.logs_enabled ? '' : 'disabled'}>${escapeHtml(c.name)}</button></div></td>
+          <td>${viewLogsButton(c.name, open, c.logs_enabled)}</td>
+          <td>${statusBadge(st.tone, st.label, { when: st.when, stale: health === 'offline' })}</td>
+          <td class="mono">${c.cpu_percent != null ? c.cpu_percent + '%' : '\u2014'}</td>
           <td class="mono">${dockerMemHtml(c.mem_usage, hostMemLimit)}</td>
-          <td>${up ? upSince(c.started_at) : '<span class="cell-sub">—</span>'}</td>
+          <td>${up ? upSince(c.started_at) : '<span class="cell-sub">\u2014</span>'}</td>
           <td>${toggleHtml('container', c.name, 'monitor_enabled', c.monitor_enabled)}</td>
           <td>${toggleHtml('container', c.name, 'logs_enabled', c.logs_enabled)}</td>
-          <td><button class="link" data-live-container="${escapeHtml(c.name)}" ${c.logs_enabled ? '' : 'disabled'}>Logs</button></td>
         </tr>`; }).join('');
   $('#dockerBody').querySelectorAll('[data-live-container]').forEach(btn => {
     btn.addEventListener('click', () => jumpToLiveLogs('container', btn.dataset.liveContainer));
@@ -5167,13 +5246,13 @@ function renderDetail(id) {
     : sortedServices.map(s => `
         <tr class="${s.monitor_enabled ? '' : 'row-dimmed'}">
           <td class="cell-name"><button class="name-link" title="${s.logs_enabled ? 'Open live logs' : ''}" data-live-service="${escapeHtml(s.name)}" ${s.logs_enabled ? '' : 'disabled'}>${escapeHtml(s.name)}</button></td>
+          <td class="cell-logs">${logsButton(`data-live-service="${escapeHtml(s.name)}"`, s.logs_enabled)}</td>
           <td><span class="pill ${s.status === 'active' ? 'ok' : s.status === 'failed' ? 'crit' : 'neutral'}">${escapeHtml(s.status)}</span></td>
           <td class="cell-sub">${escapeHtml(s.sub_state || '—')}</td>
           <td class="mono">${s.mem_bytes != null ? fmtBytes(s.mem_bytes) : '<span class="cell-sub">—</span>'}</td>
           <td>${s.status === 'active' ? upSince(s.started_at) : '<span class="cell-sub">—</span>'}</td>
           <td>${toggleHtml('service', s.name, 'monitor_enabled', s.monitor_enabled)}</td>
           <td>${toggleHtml('service', s.name, 'logs_enabled', s.logs_enabled)}</td>
-          <td><button class="link" data-live-service="${escapeHtml(s.name)}" ${s.logs_enabled ? '' : 'disabled'}>Logs</button></td>
         </tr>`).join('');
   $('#systemdBody').querySelectorAll('[data-live-service]').forEach(btn => {
     btn.addEventListener('click', () => jumpToLiveLogs('service', btn.dataset.liveService));
@@ -5254,13 +5333,13 @@ function renderProcesses(pm2, processes) {
   $('#pm2Body').innerHTML = sortList(pm2, pm2Sort, pm2Accessors).map(a => `
         <tr>
           <td class="cell-name"><button class="name-link" title="Open live logs" data-live-pm2="${escapeHtml(a.user + '/' + a.name)}">${escapeHtml(a.name)}</button>${a.pm_id != null ? ` <span class="cell-sub">#${a.pm_id}</span>` : ''}</td>
+          <td class="cell-logs">${logsButton(`data-live-pm2="${escapeHtml(a.user + '/' + a.name)}"`, true)}</td>
           <td class="cell-sub">${escapeHtml(a.user)}</td>
           <td><span class="pill ${pm2Tone(a.status)}">${escapeHtml(a.status)}</span></td>
           <td class="mono">${a.cpu_percent != null ? a.cpu_percent + '%' : '—'}</td>
           <td class="mono">${fmtBytes(a.mem_bytes)}</td>
           <td class="mono">${a.restarts != null ? a.restarts : '—'}</td>
           <td>${a.started_at ? upSince(a.started_at) : '<span class="cell-sub">—</span>'}</td>
-          <td><button class="link" data-live-pm2="${escapeHtml(a.user + '/' + a.name)}">Logs</button></td>
         </tr>`).join('');
   $('#pm2Body').querySelectorAll('[data-live-pm2]').forEach(btn => {
     btn.addEventListener('click', () => jumpToLiveLogs('pm2', btn.dataset.livePm2));
@@ -5342,12 +5421,12 @@ function renderPods(pods) {
     : shown.map(p => `
         <tr>
           <td class="cell-name"><button class="name-link" title="Open live logs" data-live-pod="${escapeHtml(p.namespace + '/' + p.name)}">${escapeHtml(p.name)}</button></td>
+          <td class="cell-logs">${logsButton(`data-live-pod="${escapeHtml(p.namespace + '/' + p.name)}"`, true)}</td>
           <td class="cell-sub">${escapeHtml(p.namespace)}</td>
           <td class="mono">${escapeHtml(p.ready || '—')}</td>
           <td><span class="pill ${podTone(p.status)}">${escapeHtml(p.status)}</span></td>
           <td class="mono">${p.restarts != null ? p.restarts : '—'}</td>
           <td>${p.started_at ? upSince(p.started_at) : '<span class="cell-sub">—</span>'}</td>
-          <td><button class="link" data-live-pod="${escapeHtml(p.namespace + '/' + p.name)}">Logs</button></td>
         </tr>`).join('');
   $('#podsBody').querySelectorAll('[data-live-pod]').forEach(btn => {
     btn.addEventListener('click', () => jumpToLiveLogs('pod', btn.dataset.livePod));
@@ -5397,6 +5476,83 @@ document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', (
 // wall of text, without pretending we can parse a column we can't.
 /* The two unit kinds, from the same pack the tabs use. Inline because the
    table is built as a string, and the colour comes from .unit-icon. */
+/* ---- Shared parts of the VM tabs ---- */
+const LOGS_ICON = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM7.5 9.5l2.5 2.5-2.5 2.5M13 15h3.5"/></svg>';
+// `attrs` is ready-escaped markup; `name` is plain text.
+function viewLogsButton(name, attrs, on = true) {
+  return `<button type="button" class="action-btn" ${attrs} aria-label="View logs for ${escapeHtml(name)}" title="${on ? 'Open live logs' : 'Collect logs is off for this one'}" ${on ? '' : 'disabled'}><span class="ic">${LOGS_ICON}</span>View logs</button>`;
+}
+/* tone: good | warn | bad | none. Once a VM stops reporting, "Running" is
+   only the last thing anyone heard, so green gives way to grey. */
+function statusBadge(tone, label, { when = '', stale = false } = {}) {
+  if (stale && tone === 'good') { tone = 'none'; label = 'Last known: ' + label; }
+  return `<span class="st-badge ${tone}">${escapeHtml(label)}</span>${when ? `<span class="st-when">${escapeHtml(when)}</span>` : ''}`;
+}
+const TYPE_ICONS = {
+  box: ['', '<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>'],
+  database: ['t-green', '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-13M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>'],
+  cache: ['t-red', '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6Z"/>'],
+  web: ['t-teal', '<rect x="3.5" y="4" width="17" height="7" rx="1.5"/><rect x="3.5" y="13" width="17" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>'],
+  storage: ['t-green', '<path d="M4.5 5h15l-1.8 14.5a1.5 1.5 0 0 1-1.5 1.3H7.8a1.5 1.5 0 0 1-1.5-1.3Z"/><path d="M5.2 10h13.6"/>'],
+  scheduler: ['t-violet', '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/>'],
+  worker: ['t-violet', '<circle cx="12" cy="12" r="3.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2"/>'],
+  frontend: ['t-blue', '<rect x="3.5" y="4.5" width="17" height="15" rx="1.8"/><path d="M3.5 9.2h17M6.5 6.9h.01M9 6.9h.01"/>'],
+  api: ['t-indigo', '<path d="m8 7.5-5 4.5 5 4.5M16 7.5l5 4.5-5 4.5M13.5 5l-3 14"/>'],
+  migrate: ['', '<path d="M4 8.5h15M15.5 5 19 8.5 15.5 12M20 16H5M8.5 12.5 5 16l3.5 3.5"/>'],
+  scraper: ['t-amber', '<path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3M7 12h10"/>'],
+  analytics: ['t-amber', '<path d="M4 4v16h16M8.5 16v-3.5M12.5 16V8.5M16.5 16v-5.5"/>'],
+  cloud: ['t-blue', '<path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.46A3.8 3.8 0 0 1 17.5 18.5Z"/>'],
+};
+function typeIcon(kind) {
+  const [tone, path] = TYPE_ICONS[kind];
+  return `<span class="type-ico ${tone}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</svg></span>`;
+}
+/* What a container is, from its name and then its image. The job is asked
+   before the product, so "postgres-backup-worker" reads as a worker. */
+const CONTAINER_KINDS = [
+  ['migrate', /\b(migrat\w*|migrations?)\b/], ['scheduler', /\b(scheduler|cron\w*|beat)\b/],
+  ['worker', /\b(workers?|celery|consumer|queue|jobs?)\b/], ['scraper', /\b(scraper|crawler|spider)\b/],
+  ['frontend', /\b(frontend|ui|webapp|dashboard|client)\b/], ['api', /\b(api|backend|server|gateway)\b/],
+  ['cache', /\b(redis|memcached?|valkey|cache)\b/],
+  ['database', /\b(db|database|postgres\w*|pgvector|timescaledb|mysql|mariadb|mongo\w*|mssql|sqlserver|oracle|clickhouse|cassandra|elasticsearch|opensearch|influxdb)\b/],
+  ['storage', /\b(s3|minio|storage|nfs|registry)\b/], ['web', /\b(nginx|httpd|apache|caddy|traefik|haproxy|proxy)\b/],
+  ['analytics', /\b(analy\w*|grafana|prometheus|metrics)\b/], ['cloud', /\bcloud\b/],
+];
+function containerKind(c) {
+  const words = t => String(t || '').toLowerCase().replace(/_/g, '-');
+  // Only the image's own name: registry hosts and tags say nothing about it.
+  const image = words(c.image).split('/').pop().split(/[:@]/)[0];
+  for (const text of [words(c.name), image]) {
+    const hit = CONTAINER_KINDS.find(([, re]) => re.test(text));
+    if (hit) return hit[0];
+  }
+  return 'box';
+}
+/* Docker's own sentence, "Exited (255) 2 days ago", as tone, word and time. */
+function containerStatus(raw) {
+  const t = String(raw || '').trim();
+  let m;
+  if (/^up\b/i.test(t)) {
+    if (/\(unhealthy\)/i.test(t)) return { tone: 'bad', label: 'Unhealthy' };
+    if (/\(paused\)/i.test(t)) return { tone: 'warn', label: 'Paused' };
+    if (/\(health: starting\)/i.test(t)) return { tone: 'warn', label: 'Starting' };
+    return { tone: 'good', label: 'Running' };
+  }
+  if ((m = /^exited \((\d+)\)\s*(.*)$/i.exec(t))) return { tone: m[1] === '0' ? 'none' : 'bad', label: `Exited (${m[1]})`, when: m[2] };
+  if ((m = /^restarting(?: \((\d+)\))?\s*(.*)$/i.exec(t))) return { tone: 'warn', label: m[1] ? `Restarting (${m[1]})` : 'Restarting', when: m[2] };
+  if (/^dead\b/i.test(t)) return { tone: 'bad', label: 'Dead' };
+  return { tone: 'none', label: t || 'Stopped' };
+}
+// kind: loading | empty | error
+function tableState(cols, kind, title, text = '') {
+  return `<tr><td colspan="${cols}" class="vt-state ${kind === 'error' ? 'bad' : ''}">${kind === 'loading' ? '<span class="spin" aria-hidden="true"></span>' : ''}<b>${escapeHtml(title)}</b>${escapeHtml(text)}</td></tr>`;
+}
+
+// The Logs button that sits beside a name. `attrs` is ready-escaped markup.
+function logsButton(attrs, on) {
+  return `<button type="button" class="log-btn" ${attrs} title="${on ? 'Open live logs' : 'Collect logs is off for this one'}" ${on ? '' : 'disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h9"/></svg>Logs</button>`;
+}
+
 const UNIT_ICONS = {
   container: '<svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7.5 12 2.5 3 7.5v9l9 5 9-5z"/><path d="M3 7.5l9 5 9-5"/><path d="M12 12.5v9"/><path d="M7.5 5l9 5"/></svg>',
   service: '<svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -5985,7 +6141,7 @@ document.querySelectorAll('#systemdGroupFilter [data-group-filter]').forEach(btn
 
 function toggleHtml(resourceType, name, field, checked) {
   const disabled = me.role === 'admin' ? '' : 'disabled';
-  return `<label class="toggle-switch"><input type="checkbox" ${checked ? 'checked' : ''} ${disabled}
+  return `<label class="toggle-switch"><input type="checkbox" ${checked ? 'checked' : ''} ${disabled} aria-label="${field === 'logs_enabled' ? 'Collect logs' : 'Monitor'}: ${escapeHtml(name)}"
     data-resource-type="${resourceType}" data-resource-name="${escapeHtml(name)}" data-field="${field}"><span class="toggle-slider"></span></label>`;
 }
 

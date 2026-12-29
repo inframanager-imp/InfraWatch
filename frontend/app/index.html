@@ -786,11 +786,18 @@
     text-transform:uppercase; letter-spacing:.07em; color:var(--muted);
     padding:11px 14px; border-bottom:1px solid var(--divider); white-space:nowrap;
   }
-  th.sortable-th{ cursor:pointer; user-select:none; }
-  th.sortable-th:hover{ color:var(--text); }
-  th.sortable-th .sort-arrow{ margin-left:5px; font-size:9px; opacity:.45; }
-  th.sortable-th.active{ color:var(--accent-ink); }
-  th.sortable-th.active .sort-arrow{ opacity:1; }
+  /* One sort button for every table: both arrows until picked, then one. */
+  th.sortable-th, th.sortable{ cursor:pointer; user-select:none; }
+  th.sortable-th:hover, th.sortable:hover, th.sortable-th.active, th.sortable.active{ color:var(--text); }
+  th.sortable-th:focus-visible, th.sortable:focus-visible{ outline:2px solid var(--accent); outline-offset:-3px; border-radius:4px; }
+  .sort-arrow{ position:relative; display:inline-block; width:10px; height:14px; margin-left:6px; vertical-align:-3px; }
+  .sort-arrow::before, .sort-arrow::after{ content:""; position:absolute; left:0; border:5px solid transparent; opacity:.6; }
+  .sort-arrow::before{ top:-4px; border-bottom-color:currentColor; }
+  .sort-arrow::after{ top:8px; border-top-color:currentColor; }
+  th:hover > .sort-arrow::before, th:hover > .sort-arrow::after{ opacity:.9; }
+  th[aria-sort] .sort-arrow{ color:var(--accent); }
+  th[aria-sort="ascending"] .sort-arrow::before, th[aria-sort="descending"] .sort-arrow::after{ opacity:1; }
+  th[aria-sort="ascending"] .sort-arrow::after, th[aria-sort="descending"] .sort-arrow::before{ opacity:.22; }
   tbody td{ padding:12px 14px; border-top:1px solid var(--divider); vertical-align:middle; }
   tbody tr:first-child td{ border-top:0; }
   tbody tr:hover{ background:var(--raised); }
@@ -1278,12 +1285,6 @@
     70%{ box-shadow:0 0 0 6px color-mix(in oklab, var(--ok) 0%, transparent); }
     100%{ box-shadow:0 0 0 0 color-mix(in oklab, var(--ok) 0%, transparent); } }
   @media (prefers-reduced-motion: reduce){ .svc-updated.live::before{ animation:none; } }
-  .svc-table th.sortable{ cursor:pointer; user-select:none; }
-  .svc-table th.sortable:hover{ color:var(--text); }
-  .svc-table th .sort-arrow{ margin-left:5px; font-size:11px; opacity:.35; }
-  .svc-table th.sortable:hover .sort-arrow{ opacity:.7; }
-  .svc-table th.active{ color:var(--text); }
-  .svc-table th.active .sort-arrow{ opacity:1; color:var(--accent); }
   .group-list{ position:relative; max-height:calc(100vh - 300px); max-height:calc(100dvh - 300px); overflow-y:auto; }
   .lg-row{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:10px 14px;
     border:0; border-top:1px solid var(--divider); background:none; color:inherit; cursor:pointer; }
@@ -2091,11 +2092,9 @@
   .usr-tabs button[aria-pressed="true"]{ background:var(--accent-soft); color:var(--accent-ink); }
   .usr-tabs .n{ margin-left:5px; font-weight:500; font-variant-numeric:tabular-nums; }
 
-  .usr-table th button{ all:unset; cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
+  .usr-table th button{ all:unset; cursor:pointer; }
   .usr-table th button:hover, .usr-table th[aria-sort] button{ color:var(--text); }
   .usr-table th button:focus-visible{ outline:2px solid var(--accent); outline-offset:3px; border-radius:2px; }
-  .usr-table th .ar{ width:9px; opacity:.35; }
-  .usr-table th[aria-sort] .ar{ opacity:1; color:var(--accent-ink); }
   .usr-table th:first-child, .usr-table td:first-child{ padding-left:16px; }
   .usr-table th:last-child, .usr-table td:last-child{ padding-right:16px; text-align:right; }
   .usr-table td{ padding-top:10px; padding-bottom:10px; }
@@ -2683,11 +2682,11 @@
             <div class="tab-panel" data-panel="docker">
               <div class="table-scroll">
                 <table><thead><tr>
-                  <th class="sortable-th" data-sort-key="name">Name<span class="sort-arrow">&#8645;</span></th>
-                  <th class="sortable-th" data-sort-key="status">Status<span class="sort-arrow">&#8645;</span></th>
-                  <th class="sortable-th" data-sort-key="cpu_percent">CPU<span class="sort-arrow">&#8645;</span></th>
-                  <th class="sortable-th" data-sort-key="mem_usage">Memory<span class="sort-arrow">&#8645;</span></th>
-                  <th class="sortable-th" data-sort-key="started_at">Up since<span class="sort-arrow">&#8645;</span></th>
+                  <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th>
+                  <th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th>
+                  <th class="sortable-th" data-sort-key="cpu_percent" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th>
+                  <th class="sortable-th" data-sort-key="mem_usage" data-sort-first="desc" tabindex="0">Memory<span class="sort-arrow" aria-hidden="true"></span></th>
+                  <th class="sortable-th" data-sort-key="started_at" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th>
                   <th>Monitor</th><th>Logs</th><th></th>
                 </tr></thead>
                 <tbody id="dockerBody"></tbody></table>
@@ -2709,11 +2708,11 @@
               </div>
               <div class="table-scroll">
                 <table><thead><tr>
-                  <th class="sortable-th" data-sort-key="name">Name<span class="sort-arrow">&#8645;</span></th>
-                  <th class="sortable-th" data-sort-key="status">Active<span class="sort-arrow">&#8645;</span></th>
-                  <th class="sortable-th" data-sort-key="sub_state">Sub-state<span class="sort-arrow">&#8645;</span></th>
-                  <th class="sortable-th" data-sort-key="mem_bytes">Memory<span class="sort-arrow">&#8645;</span></th>
-                  <th class="sortable-th" data-sort-key="started_at">Up since<span class="sort-arrow">&#8645;</span></th>
+                  <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th>
+                  <th class="sortable-th" data-sort-key="status" tabindex="0">Active<span class="sort-arrow" aria-hidden="true"></span></th>
+                  <th class="sortable-th" data-sort-key="sub_state" tabindex="0">Sub-state<span class="sort-arrow" aria-hidden="true"></span></th>
+                  <th class="sortable-th" data-sort-key="mem_bytes" data-sort-first="desc" tabindex="0">Memory<span class="sort-arrow" aria-hidden="true"></span></th>
+                  <th class="sortable-th" data-sort-key="started_at" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th>
                   <th>Monitor</th><th>Logs</th><th></th>
                 </tr></thead>
                 <tbody id="systemdBody"></tbody></table>
@@ -2728,7 +2727,7 @@
                 </div>
                 <div class="table-scroll">
                   <table><thead><tr>
-                    <th>Name</th><th>User</th><th>Status</th><th>CPU</th><th>Memory</th><th>Restarts</th><th>Up since</th><th></th>
+                    <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="user" tabindex="0">User<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cpu" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="mem" data-sort-first="desc" tabindex="0">Memory<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="restarts" data-sort-first="desc" tabindex="0">Restarts<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="started_at" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th><th></th>
                   </tr></thead>
                   <tbody id="pm2Body"></tbody></table>
                 </div>
@@ -2745,8 +2744,8 @@
                 <span class="cell-sub" id="procNote"></span>
               </div>
               <div class="table-scroll">
-                <table><thead><tr>
-                  <th>Process</th><th>PID</th><th>User</th><th>CPU</th><th>Memory</th><th>Up since</th><th>Command</th>
+                <table id="procTable"><thead><tr>
+                  <th class="sortable-th" data-sort-key="name" tabindex="0">Process<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="pid" tabindex="0">PID<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="user" tabindex="0">User<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cpu" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="mem" data-sort-first="desc" tabindex="0">Memory<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="started_at" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cmdline" tabindex="0">Command<span class="sort-arrow" aria-hidden="true"></span></th>
                 </tr></thead>
                 <tbody id="procBody"></tbody></table>
               </div>
@@ -2763,7 +2762,7 @@
               </div>
               <div class="table-scroll">
                 <table><thead><tr>
-                  <th>Name</th><th>Namespace</th><th>Ready</th><th>Status</th><th>Restarts</th><th>Age</th><th></th>
+                  <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="namespace" tabindex="0">Namespace<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="ready" tabindex="0">Ready<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="restarts" data-sort-first="desc" tabindex="0">Restarts<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="age" tabindex="0">Age<span class="sort-arrow" aria-hidden="true"></span></th><th></th>
                 </tr></thead>
                 <tbody id="podsBody"></tbody></table>
               </div>
@@ -2841,7 +2840,7 @@
             <div class="tab-panel" data-panel="alerts">
               <div id="alertsEmpty" class="empty-state" style="display:none">No alerts for this VM.</div>
               <div class="table-scroll" id="alertsTableWrap">
-                <table><thead><tr><th>Severity</th><th>Resource</th><th>Message</th><th>First seen</th><th>Last seen</th><th>Status</th><th>Action</th></tr></thead>
+                <table><thead><tr><th class="sortable-th" data-sort-key="severity" tabindex="0">Severity<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="resource" tabindex="0">Resource<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="message" tabindex="0">Message<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="first" data-sort-first="desc" tabindex="0">First seen<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="last" data-sort-first="desc" tabindex="0">Last seen<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th>Action</th></tr></thead>
                 <tbody id="alertsBody"></tbody></table>
               </div>
             </div>
@@ -3735,6 +3734,13 @@ let vmDetails = {}; // vmId -> { containers, services }
 let selectedVmId = null;
 let dockerSort = { key: null, dir: 'asc' };
 let systemdSort = { key: null, dir: 'asc' };
+const pm2Sort = { key: null, dir: 'asc' };
+const procSort = { key: 'cpu', dir: 'desc' };
+const podSort = { key: null, dir: 'asc' };
+const vmAlertSort = { key: null, dir: 'asc' };
+const unitSort = { key: null, dir: 'asc' };
+const vmUrlSort = { key: null, dir: 'asc' };
+let unitRows = [], vmUrlRows = [];   // as drawn, for resortRows
 // Application units are what an operator is actually looking for; a VM's
 // system units run to the hundreds and are almost all uninteresting. Start
 // on 'app' -- switching to All or System still holds for the session.
@@ -4667,13 +4673,14 @@ function renderUrlMonitors(vmId) {
   const down = urlMonitors.filter(m => m.enabled && m.last_status === 'down').length;
   $('#tabUrlCount').textContent = down || '';
 
-  const rows = urlMonitors.map(mon => {
+  vmUrlRows = sortList(urlMonitors, vmUrlSort, monAccessors);
+  const rows = vmUrlRows.map((mon, i) => {
     const status = mon.enabled ? (mon.last_status || 'unknown') : 'paused';
     const pill = mon.enabled
       ? `<span class="pill ${MON_STATUS[mon.last_status] || 'neutral'}">${escapeHtml(mon.last_status || 'pending')}</span>`
       : '<span class="pill neutral">paused</span>';
     return `
-      <tr class="${mon.enabled ? '' : 'row-dimmed'}">
+      <tr data-row="${i}" class="${mon.enabled ? '' : 'row-dimmed'}">
         <td>
           <div class="cell-name">${escapeHtml(mon.name)}</div>
           <div class="mon-url">${escapeHtml(mon.url)}</div>
@@ -4705,12 +4712,12 @@ function renderUrlMonitors(vmId) {
       ? '<div class="help">No URL monitors yet — add one to watch an endpoint this VM serves, including addresses only reachable from the VM itself.</div>'
       : `<div class="table-scroll"><table>
           <thead><tr>
-            <th>Name · URL</th><th>From</th><th>Status</th><th>Code</th><th>Response</th>
-            <th>Certificate</th><th>7-day uptime</th><th>Last check</th><th></th>
+            <th class="sortable-th" data-sort-key="name" tabindex="0">Name · URL<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="from" tabindex="0">From<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="code" tabindex="0">Code<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="response" tabindex="0">Response<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cert" tabindex="0">Certificate<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="uptime" tabindex="0">7-day uptime<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="checked" tabindex="0">Last check<span class="sort-arrow" aria-hidden="true"></span></th><th></th>
           </tr></thead>
           <tbody>${rows}</tbody>
         </table></div>`}`;
 
+  updateSortIndicators('#panelUrls', vmUrlSort);
   wireUrlMonitorActions(vmId);
 }
 
@@ -4943,6 +4950,8 @@ function renderDetail(id) {
     }, reporting)),
   ];
 
+  unitRows = sortList(units, unitSort, unitAccessors);
+
   // Said once, above the table. Twenty grey pills do not explain themselves;
   // one sentence does, and it is the sentence the reader needs before they
   // read anything else in it.
@@ -4974,9 +4983,9 @@ function renderDetail(id) {
           : data.loading ? 'Loading…'
           : 'No agent connected yet — run the install command on this VM (see “+ Add VM”) to start seeing Docker and systemd data here.'}</div>`
       : `<div class="table-scroll"><table>
-          <thead><tr><th><span class="visually-hidden">Kind</span></th><th>Name</th><th>Status</th><th>CPU</th><th>Up since</th><th><span class="visually-hidden">Logs</span></th></tr></thead>
-          <tbody>${units.map(u => `
-            <tr>
+          <thead><tr><th><span class="visually-hidden">Kind</span></th><th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="state" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="cpu" data-sort-first="desc" tabindex="0">CPU<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="started" tabindex="0">Up since<span class="sort-arrow" aria-hidden="true"></span></th><th><span class="visually-hidden">Logs</span></th></tr></thead>
+          <tbody>${unitRows.map((u, i) => `
+            <tr data-row="${i}">
               <td class="unit-glyph"><span class="unit-icon ${u.type}">${
                 UNIT_ICONS[u.type]}</span><span class="visually-hidden">${u.kind}</span></td>
               <td class="cell-name">${escapeHtml(u.name)}</td>
@@ -4987,6 +4996,8 @@ function renderDetail(id) {
               <td><button class="link" data-unit-logs="${u.type}" data-unit-name="${escapeHtml(u.name)}" ${u.logs ? '' : 'disabled'}>Logs</button></td>
             </tr>`).join('')}</tbody>
         </table></div>`}`;
+
+  updateSortIndicators('#panelOverview', unitSort);
 
   // Custom log paths get their own tab: they are a log source like a container
   // or a unit, not part of the VM's resource summary.
@@ -5173,7 +5184,8 @@ function renderDetail(id) {
   renderPods(data.pods || []);
   renderProcesses(data.pm2 || [], data.processes || []);
 
-  const alertsList = data.alerts || [];
+  const alertsList = sortList(data.alerts || [], vmAlertSort, vmAlertAccessors);
+  updateSortIndicators('#alertsTableWrap table', vmAlertSort);
   $('#alertsEmpty').style.display = alertsList.length === 0 ? 'block' : 'none';
   $('#alertsTableWrap').style.display = alertsList.length === 0 ? 'none' : 'block';
   $('#alertsBody').innerHTML = alertsList.map(a => `
@@ -5192,7 +5204,6 @@ function renderDetail(id) {
 /* PM2 apps and the heaviest processes: what runs on the box outside Docker
    and systemd. The tab appears once an agent new enough to report either
    has checked in. */
-let procSort = 'cpu';
 let procSearch = '';
 
 function fmtBytes(n) {
@@ -5240,7 +5251,7 @@ function renderProcesses(pm2, processes) {
   $('#pm2Section').hidden = pm2.length === 0;
   $('#pm2Note').textContent = pm2.length
     ? `${pm2.filter(a => a.status === 'online').length} of ${pm2.length} online` : '';
-  $('#pm2Body').innerHTML = pm2.map(a => `
+  $('#pm2Body').innerHTML = sortList(pm2, pm2Sort, pm2Accessors).map(a => `
         <tr>
           <td class="cell-name"><button class="name-link" title="Open live logs" data-live-pm2="${escapeHtml(a.user + '/' + a.name)}">${escapeHtml(a.name)}</button>${a.pm_id != null ? ` <span class="cell-sub">#${a.pm_id}</span>` : ''}</td>
           <td class="cell-sub">${escapeHtml(a.user)}</td>
@@ -5256,14 +5267,16 @@ function renderProcesses(pm2, processes) {
   });
 
   document.querySelectorAll('#procSortSeg [data-proc-sort]').forEach(btn => {
-    btn.setAttribute('aria-pressed', String(btn.dataset.procSort === procSort));
+    btn.setAttribute('aria-pressed', String(btn.dataset.procSort === procSort.key && procSort.dir === 'desc'));
   });
   const q = procSearch.trim().toLowerCase();
-  const shown = processes
+  // Memory settles ties, so a column of 0% CPU still reads heaviest first.
+  const matched = processes
     .filter(r => !q || `${r.name} ${r.user || ''} ${r.pid} ${r.cmdline || ''}`.toLowerCase().includes(q))
-    .sort((a, b) => procSort === 'mem'
-      ? (b.rss_bytes || 0) - (a.rss_bytes || 0)
-      : (b.cpu_percent || 0) - (a.cpu_percent || 0) || (b.rss_bytes || 0) - (a.rss_bytes || 0));
+    .sort((a, b) => (b.rss_bytes || 0) - (a.rss_bytes || 0));
+  const shown = sortList(matched, procSort, procAccessors);
+  updateSortIndicators('#pm2Section table', pm2Sort);
+  updateSortIndicators('#procTable', procSort);
   $('#procNote').textContent = processes.length ? `heaviest ${processes.length} on this VM` : '';
   $('#procBody').innerHTML = shown.length === 0
     ? `<tr><td colspan="7" class="empty-state">${processes.length ? 'No processes match.' : 'No processes reported yet.'}</td></tr>`
@@ -5284,7 +5297,8 @@ function rerenderProcesses() {
   if (selectedVmId) renderProcesses(d.pm2 || [], d.processes || []);
 }
 document.querySelectorAll('#procSortSeg [data-proc-sort]').forEach(btn => btn.addEventListener('click', () => {
-  procSort = btn.dataset.procSort;
+  procSort.key = btn.dataset.procSort;
+  procSort.dir = 'desc';
   rerenderProcesses();
 }));
 $('#procSearch').addEventListener('input', e => { procSearch = e.target.value; rerenderProcesses(); });
@@ -5319,8 +5333,9 @@ function renderPods(pods) {
   }
 
   const q = podSearch.trim().toLowerCase();
-  const shown = pods.filter(p => (podNsFilter === 'all' || p.namespace === podNsFilter)
-    && (!q || `${p.name} ${p.namespace} ${p.status}`.toLowerCase().includes(q)));
+  const shown = sortList(pods.filter(p => (podNsFilter === 'all' || p.namespace === podNsFilter)
+    && (!q || `${p.name} ${p.namespace} ${p.status}`.toLowerCase().includes(q))), podSort, podAccessors);
+  updateSortIndicators('[data-panel="pods"] table', podSort);
   $('#podsNote').textContent = pods.length ? `${shown.length} of ${pods.length} pods` : '';
   $('#podsBody').innerHTML = shown.length === 0
     ? `<tr><td colspan="7" class="empty-state">${pods.length ? 'No pods match.' : 'No pods reported yet.'}</td></tr>`
@@ -5833,7 +5848,8 @@ const dockerAccessors = {
   status: c => c.status,
   cpu_percent: c => c.cpu_percent,
   mem_usage: c => dockerMem(c.mem_usage).used,
-  started_at: c => startedEpoch(c.started_at),
+  // Only what is running has an uptime on screen; the rest sort last.
+  started_at: c => /up/i.test(c.status || '') ? epochOrNull(c.started_at) : null,
 };
 
 const systemdAccessors = {
@@ -5841,7 +5857,7 @@ const systemdAccessors = {
   status: s => s.status,
   sub_state: s => s.sub_state,
   mem_bytes: s => s.mem_bytes,
-  started_at: s => startedEpoch(s.started_at),
+  started_at: s => s.status === 'active' ? epochOrNull(s.started_at) : null,
 };
 
 function compareValues(a, b) {
@@ -5870,30 +5886,92 @@ function sortList(list, sortState, accessors) {
 
 function updateSortIndicators(tableSelector, sortState) {
   document.querySelectorAll(tableSelector + ' [data-sort-key]').forEach(th => {
-    const arrow = th.querySelector('.sort-arrow');
-    if (th.dataset.sortKey === sortState.key) {
-      arrow.textContent = sortState.dir === 'asc' ? '▲' : '▼';
-      th.classList.add('active');
-    } else {
-      arrow.textContent = '⇅';
-      th.classList.remove('active');
-    }
+    const on = th.dataset.sortKey === sortState.key;
+    th.classList.toggle('active', on);
+    if (on) th.setAttribute('aria-sort', sortState.dir === 'asc' ? 'ascending' : 'descending');
+    else th.removeAttribute('aria-sort');
   });
+}
+
+// The first click on a figure (CPU, memory, size) puts the biggest on top,
+// which is what anyone clicking it is after. Clicking again turns it round.
+function toggleSort(sortState, th) {
+  if (sortState.key === th.dataset.sortKey) {
+    sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
+  } else {
+    sortState.key = th.dataset.sortKey;
+    sortState.dir = th.dataset.sortFirst || 'asc';
+  }
 }
 
 function setupSortableHeaders(tableSelector, sortState, onSort) {
   document.querySelectorAll(tableSelector + ' [data-sort-key]').forEach(th => {
-    th.addEventListener('click', () => {
-      if (sortState.key === th.dataset.sortKey) {
-        sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
-      } else {
-        sortState.key = th.dataset.sortKey;
-        sortState.dir = 'asc';
-      }
-      onSort();
-    });
+    th.addEventListener('click', () => { toggleSort(sortState, th); onSort(); });
   });
 }
+
+/* For a table inside a panel that is costly to redraw (charts, a half-filled
+   form): moves the rows already there. Each row's data-row is its place in
+   `list`, the order it was drawn in. */
+function resortRows(panel, list, sortState, accessors) {
+  const body = $(panel + ' tr[data-row]').parentNode;
+  const rows = [...body.children];
+  const at = new Map(rows.map(r => [+r.dataset.row, r]));
+  const index = new Map(list.map((item, i) => [item, i]));
+  body.append(...sortList(list, sortState, accessors).map(item => at.get(index.get(item))));
+  updateSortIndicators(panel, sortState);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  if (!(e.target instanceof Element) || !e.target.matches('th.sortable-th, th.sortable')) return;
+  e.preventDefault();
+  e.target.click();
+});
+
+const TONE_RANK = { crit: 0, warn: 1, neutral: 2, ok: 3 };   // worst first
+const epochOrNull = iso => iso ? startedEpoch(iso) : null;
+const pm2Accessors = {
+  name: a => a.name, user: a => a.user, status: a => TONE_RANK[pm2Tone(a.status)],
+  cpu: a => a.cpu_percent, mem: a => a.mem_bytes, restarts: a => a.restarts,
+  started_at: a => epochOrNull(a.started_at),
+};
+const procAccessors = {
+  name: r => r.name, pid: r => r.pid, user: r => r.user, cpu: r => r.cpu_percent,
+  mem: r => r.rss_bytes, started_at: r => epochOrNull(r.started_at), cmdline: r => r.cmdline,
+};
+const podAccessors = {
+  name: p => p.name, namespace: p => p.namespace,
+  // "1/2" is half ready; the least ready pod is the one worth finding.
+  ready: p => { const [n, of] = String(p.ready || '').split('/').map(Number); return of ? n / of : null; },
+  status: p => TONE_RANK[podTone(p.status)], restarts: p => p.restarts,
+  // Age, not start time: a small age is a late start.
+  age: p => p.started_at ? Date.now() - startedEpoch(p.started_at) : null,
+};
+const vmAlertAccessors = {
+  severity: a => a.severity === 'critical' ? 0 : 1, resource: a => a.resource_name, message: a => a.message,
+  first: a => epochOrNull(a.first_seen), last: a => epochOrNull(a.last_seen), status: a => a.status,
+};
+const unitAccessors = {
+  name: u => u.name, state: u => TONE_RANK[u.pill], cpu: u => u.cpu, started: u => epochOrNull(u.started),
+};
+const s3FileAccessors = {
+  name: o => o.name, size: o => o.size, modified: o => epochOrNull(o.modified), storage: o => o.storage_class,
+};
+const cfInvAccessors = { id: v => v.id, status: v => v.status, created: v => epochOrNull(v.created) };
+
+setupSortableHeaders('#pm2Section table', pm2Sort, () => rerenderProcesses());
+setupSortableHeaders('#procTable', procSort, () => rerenderProcesses());
+setupSortableHeaders('[data-panel="pods"] table', podSort, () => renderPods((vmDetails[selectedVmId] || {}).pods || []));
+setupSortableHeaders('#alertsTableWrap table', vmAlertSort, () => renderDetail(selectedVmId));
+$('#panelOverview').addEventListener('click', e => {
+  const th = e.target.closest('[data-sort-key]');
+  if (th) { toggleSort(unitSort, th); resortRows('#panelOverview', unitRows, unitSort, unitAccessors); }
+});
+$('#panelUrls').addEventListener('click', e => {
+  const th = e.target.closest('[data-sort-key]');
+  if (th) { toggleSort(vmUrlSort, th); resortRows('#panelUrls', vmUrlRows, vmUrlSort, monAccessors); }
+});
 setupSortableHeaders('[data-panel="docker"] table', dockerSort, () => renderDetail(selectedVmId));
 setupSortableHeaders('[data-panel="systemd"] table', systemdSort, () => renderDetail(selectedVmId));
 
@@ -6907,8 +6985,7 @@ function renderUsers() {
 
   $('#userHead').innerHTML = USER_COLS.map(([k, label]) => {
     const on = st.sort === k;
-    const arrow = !on ? '<path d="M5 0l3.5 5h-7zM5 12L1.500 7h7z"/>' : st.dir > 0 ? '<path d="M5 2l4 6H1z"/>' : '<path d="M5 10L1 4h8z"/>';
-    return `<th${on ? ` aria-sort="${st.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button data-user-sort="${k}">${label}<svg class="ar" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true">${arrow}</svg></button></th>`;
+    return `<th${on ? ` aria-sort="${st.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button data-user-sort="${k}">${label}<span class="sort-arrow" aria-hidden="true"></span></button></th>`;
   }).join('') + '<th><span class="visually-hidden">Actions</span></th>';
 
   const value = USER_COLS.find(c => c[0] === st.sort)[2];
@@ -7262,6 +7339,7 @@ let s3Loading = false;
    "Public access" is a question about risk, not about the alphabet, so the
    ranks below put what needs attention at the top where it was asked for. */
 let s3Sort = { key: null, dir: 'asc' };
+const s3FileSort = { key: null, dir: 'asc' };   // inside a bucket
 let s3Data = { buckets: [], total_bytes: 0, total_objects: 0, flagged: 0 };
 
 const ACCESS_RANK = b => b.policy_public ? 0
@@ -7287,13 +7365,17 @@ const s3Accessors = {
 $('#s3Body').addEventListener('click', e => {
   const th = e.target.closest('[data-sort-key]');
   if (!th) return;
-  if (s3Sort.key === th.dataset.sortKey) {
-    s3Sort.dir = s3Sort.dir === 'asc' ? 'desc' : 'asc';
-  } else {
-    s3Sort.key = th.dataset.sortKey;
-    s3Sort.dir = 'asc';
+  if (!s3Browse) { toggleSort(s3Sort, th); renderS3(s3Data); return; }
+  toggleSort(s3FileSort, th);
+  if (s3Search && s3Search.matches.length) {
+    // Keep the reader on the match they were looking at.
+    const here = s3Search.matches[s3Search.current];
+    s3Search.matches = sortList(s3Search.matches, s3FileSort, s3FileAccessors);
+    s3Search.current = Math.max(0, s3Search.matches.indexOf(here));
   }
-  renderS3(s3Data);
+  const typed = $('#s3SearchInput').value;
+  renderS3Browse();
+  $('#s3SearchInput').value = typed;
 });
 
 
@@ -7411,13 +7493,13 @@ function renderS3(data) {
 
   $('#s3Body').innerHTML = `<div class="table-scroll"><table>
     <thead><tr>
-      <th class="sortable-th" data-sort-key="name">Name<span class="sort-arrow">&#8645;</span></th>
-      <th class="sortable-th" data-sort-key="region">Region<span class="sort-arrow">&#8645;</span></th>
-      <th class="sortable-th" data-sort-key="size_bytes">Size<span class="sort-arrow">&#8645;</span></th>
-      <th class="sortable-th" data-sort-key="object_count">Objects<span class="sort-arrow">&#8645;</span></th>
-      <th class="sortable-th" data-sort-key="access">Public access<span class="sort-arrow">&#8645;</span></th>
-      <th class="sortable-th" data-sort-key="encryption">Encryption<span class="sort-arrow">&#8645;</span></th>
-      <th class="sortable-th" data-sort-key="versioning">Versioning<span class="sort-arrow">&#8645;</span></th>
+      <th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th>
+      <th class="sortable-th" data-sort-key="region" tabindex="0">Region<span class="sort-arrow" aria-hidden="true"></span></th>
+      <th class="sortable-th" data-sort-key="size_bytes" data-sort-first="desc" tabindex="0">Size<span class="sort-arrow" aria-hidden="true"></span></th>
+      <th class="sortable-th" data-sort-key="object_count" data-sort-first="desc" tabindex="0">Objects<span class="sort-arrow" aria-hidden="true"></span></th>
+      <th class="sortable-th" data-sort-key="access" tabindex="0">Public access<span class="sort-arrow" aria-hidden="true"></span></th>
+      <th class="sortable-th" data-sort-key="encryption" tabindex="0">Encryption<span class="sort-arrow" aria-hidden="true"></span></th>
+      <th class="sortable-th" data-sort-key="versioning" tabindex="0">Versioning<span class="sort-arrow" aria-hidden="true"></span></th>
     </tr></thead>
     <tbody>${buckets.map(b => `
       <tr>
@@ -7528,21 +7610,20 @@ function renderS3Browse() {
       ? `<div class="note">No key here matches \u201c${escapeHtml(s.query)}\u201d (searched ${s.scanned.toLocaleString()} object${s.scanned === 1 ? '' : 's'}).</div>`
       : `<div class="table-scroll" id="s3SearchScroll"><table>
           <thead><tr>
-            <th><span class="visually-hidden">Kind</span></th><th>Name</th>
-            <th>Size</th><th>Modified</th><th>Storage class</th>
+            <th><span class="visually-hidden">Kind</span></th><th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="size" data-sort-first="desc" tabindex="0">Size<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="modified" data-sort-first="desc" tabindex="0">Modified<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="storage" tabindex="0">Storage class<span class="sort-arrow" aria-hidden="true"></span></th>
           </tr></thead>
           <tbody>${rows.join('')}</tbody>
         </table></div>`;
     $('#s3Sub').textContent = `${b.bucket} \u00b7 ${b.region} \u00b7 ${s.matches.length} match${s.matches.length === 1 ? '' : 'es'} for \u201c${s.query}\u201d`;
   } else {
     const rows = [
-      ...b.folders.map(f => `
+      ...(s3FileSort.key === 'name' ? sortList(b.folders, s3FileSort, s3FileAccessors) : b.folders).map(f => `
         <tr>
           <td class="obj-icon">\u25B8</td>
           <td class="cell-name"><button class="link" data-s3-prefix="${escapeHtml(f.prefix)}">${escapeHtml(f.name)}/</button></td>
           <td class="cell-sub">&mdash;</td><td class="cell-sub">&mdash;</td><td class="cell-sub">&mdash;</td>
         </tr>`),
-      ...b.objects.map(o => `
+      ...sortList(b.objects, s3FileSort, s3FileAccessors).map(o => `
         <tr>
           <td class="obj-icon">\u25AB</td>
           <td class="cell-name mono">${escapeHtml(o.name)}</td>
@@ -7562,8 +7643,7 @@ function renderS3Browse() {
       ? '<div class="note">Nothing here.</div>'
       : `<div class="table-scroll"><table>
           <thead><tr>
-            <th><span class="visually-hidden">Kind</span></th><th>Name</th>
-            <th>Size</th><th>Modified</th><th>Storage class</th>
+            <th><span class="visually-hidden">Kind</span></th><th class="sortable-th" data-sort-key="name" tabindex="0">Name<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="size" data-sort-first="desc" tabindex="0">Size<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="modified" data-sort-first="desc" tabindex="0">Modified<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="storage" tabindex="0">Storage class<span class="sort-arrow" aria-hidden="true"></span></th>
           </tr></thead>
           <tbody>${rows.join('')}</tbody>
         </table></div>`)
@@ -7573,6 +7653,7 @@ function renderS3Browse() {
   }
 
   $('#s3Body').innerHTML = s3BrowseCrumbs() + s3SearchBarHtml() + content;
+  updateSortIndicators('#s3Body table', s3FileSort);
   const si = $('#s3SearchInput');
   if (si && s3Search) si.value = s3Search.query;
 
@@ -7593,7 +7674,7 @@ async function runS3Search(query) {
     const r = await api(`/s3/accounts/${s3SelectedAccount}/buckets/${encodeURIComponent(b.bucket)}/objects/search?${params}`);
     s3Search = {
       query, current: 0, loading: false,
-      matches: r.matches || [], scanned: r.scanned || 0,
+      matches: sortList(r.matches || [], s3FileSort, s3FileAccessors), scanned: r.scanned || 0,
       truncated: !!r.truncated, match_capped: !!r.match_capped,
     };
     renderS3Browse();
@@ -8147,8 +8228,8 @@ function renderAllTasks() {
 
   const head = cols.map(c => {
     const active = c.key === awsSort.key;
-    const arrow = active ? (awsSort.dir === 1 ? '&uarr;' : '&darr;') : '&updownarrow;';
-    return `<th class="sortable${active ? ' active' : ''}" data-sort="${c.key}" title="Sort by ${c.label}">${c.label}<span class="sort-arrow">${arrow}</span></th>`;
+    const aria = active ? ` aria-sort="${awsSort.dir === 1 ? 'ascending' : 'descending'}"` : '';
+    return `<th class="sortable${active ? ' active' : ''}" data-sort="${c.key}" tabindex="0"${aria} title="Sort by ${c.label}">${c.label}<span class="sort-arrow" aria-hidden="true"></span></th>`;
   }).join('');
   const body = list.map(t => `<tr>${cols.map(c => c.cell(t)).join('')}</tr>`).join('');
   wrap.innerHTML = `<div class="svc-table-scroll"><table class="svc-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
@@ -8291,8 +8372,8 @@ function renderCloudfront() {
 
   const head = CF_COLS.map(c => {
     const active = c.key === awsCfSort.key;
-    const arrow = active ? (awsCfSort.dir === 1 ? '&uarr;' : '&darr;') : '&updownarrow;';
-    return `<th class="sortable${active ? ' active' : ''}" data-cf-sort="${c.key}" title="Sort by ${c.label}">${c.label}<span class="sort-arrow">${arrow}</span></th>`;
+    const aria = active ? ` aria-sort="${awsCfSort.dir === 1 ? 'ascending' : 'descending'}"` : '';
+    return `<th class="sortable${active ? ' active' : ''}" data-cf-sort="${c.key}" tabindex="0"${aria} title="Sort by ${c.label}">${c.label}<span class="sort-arrow" aria-hidden="true"></span></th>`;
   }).join('');
   const body = list.map(d => `<tr class="cf-row" data-dist-id="${escapeHtml(d.id || '')}" data-dist-name="${escapeHtml(cfName(d))}" title="View invalidations">${CF_COLS.map(c => c.cell(d)).join('')}</tr>`).join('');
   wrap.innerHTML = `<div class="svc-table-scroll"><table class="svc-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
@@ -8340,19 +8421,23 @@ async function openCfInvalidations(distId, distName, fresh) {
   }
 }
 
+const cfInvSort = { key: null, dir: 'asc' };
+let cfInvList = [];
 function renderCfInvalidations(list) {
+  cfInvList = list;
   const head = cfDrillHead(awsCfInvName);
   if (!list.length) {
     $('#awsCfWrap').innerHTML = head + '<div class="help" style="padding:8px 2px">No invalidations for this distribution.</div>';
     return;
   }
-  const rows = list.map(iv => `<tr>
+  const rows = sortList(list, cfInvSort, cfInvAccessors).map(iv => `<tr>
     <td class="mono" title="${escapeHtml(iv.id || '')}">${iv.id ? escapeHtml(iv.id) : '&mdash;'}</td>
     <td>${cfInvStatusPill(iv.status)}</td>
     <td title="${escapeHtml(iv.created || '')}">${cfInvDate(iv.created)}</td>
   </tr>`).join('');
   $('#awsCfWrap').innerHTML = head
-    + `<div class="svc-table-scroll"><table class="svc-table"><thead><tr><th>Invalidation ID</th><th>Status</th><th>Date created</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    + `<div class="svc-table-scroll"><table class="svc-table"><thead><tr><th class="sortable-th" data-sort-key="id" tabindex="0">Invalidation ID<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th><th class="sortable-th" data-sort-key="created" data-sort-first="desc" tabindex="0">Date created<span class="sort-arrow" aria-hidden="true"></span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  updateSortIndicators('#awsCfWrap table', cfInvSort);
 }
 
 function backToCfList() {
@@ -8367,6 +8452,8 @@ document.addEventListener('input', e => {
 document.addEventListener('click', e => {
   if (!e.target.closest) return;
   if (e.target.closest('#awsCfBackBtn')) { backToCfList(); return; }
+  const inv = e.target.closest('#awsCfWrap [data-sort-key]');
+  if (inv) { toggleSort(cfInvSort, inv); renderCfInvalidations(cfInvList); return; }
   const th = e.target.closest('#awsCfWrap th.sortable');
   if (th) {
     const key = th.dataset.cfSort;
@@ -9418,12 +9505,7 @@ const monAccessors = {
 $('#allUrlsBody').addEventListener('click', e => {
   const th = e.target.closest('[data-sort-key]');
   if (!th) return;
-  if (urlSort.key === th.dataset.sortKey) {
-    urlSort.dir = urlSort.dir === 'asc' ? 'desc' : 'asc';
-  } else {
-    urlSort.key = th.dataset.sortKey;
-    urlSort.dir = 'asc';
-  }
+  toggleSort(urlSort, th);
   renderAllUrlMonitors();
 });
 
@@ -9460,15 +9542,15 @@ function renderAllUrlMonitors() {
   $('#allUrlsBody').innerHTML = `
     <div class="table-scroll"><table>
       <thead><tr>
-        <th class="sortable-th" data-sort-key="name">Name · URL<span class="sort-arrow">&#8645;</span></th>
-        <th class="sortable-th" data-sort-key="vm">VM<span class="sort-arrow">&#8645;</span></th>
-        <th class="sortable-th" data-sort-key="from">From<span class="sort-arrow">&#8645;</span></th>
-        <th class="sortable-th" data-sort-key="status">Status<span class="sort-arrow">&#8645;</span></th>
-        <th class="sortable-th" data-sort-key="code">Code<span class="sort-arrow">&#8645;</span></th>
-        <th class="sortable-th" data-sort-key="response">Response<span class="sort-arrow">&#8645;</span></th>
-        <th class="sortable-th" data-sort-key="cert">Certificate<span class="sort-arrow">&#8645;</span></th>
-        <th class="sortable-th" data-sort-key="uptime">7-day uptime<span class="sort-arrow">&#8645;</span></th>
-        <th class="sortable-th" data-sort-key="checked">Last check<span class="sort-arrow">&#8645;</span></th>
+        <th class="sortable-th" data-sort-key="name" tabindex="0">Name · URL<span class="sort-arrow" aria-hidden="true"></span></th>
+        <th class="sortable-th" data-sort-key="vm" tabindex="0">VM<span class="sort-arrow" aria-hidden="true"></span></th>
+        <th class="sortable-th" data-sort-key="from" tabindex="0">From<span class="sort-arrow" aria-hidden="true"></span></th>
+        <th class="sortable-th" data-sort-key="status" tabindex="0">Status<span class="sort-arrow" aria-hidden="true"></span></th>
+        <th class="sortable-th" data-sort-key="code" tabindex="0">Code<span class="sort-arrow" aria-hidden="true"></span></th>
+        <th class="sortable-th" data-sort-key="response" tabindex="0">Response<span class="sort-arrow" aria-hidden="true"></span></th>
+        <th class="sortable-th" data-sort-key="cert" tabindex="0">Certificate<span class="sort-arrow" aria-hidden="true"></span></th>
+        <th class="sortable-th" data-sort-key="uptime" tabindex="0">7-day uptime<span class="sort-arrow" aria-hidden="true"></span></th>
+        <th class="sortable-th" data-sort-key="checked" tabindex="0">Last check<span class="sort-arrow" aria-hidden="true"></span></th>
         <th><span class="visually-hidden">Actions</span></th>
       </tr></thead>
       <tbody>${list.map(mon => `

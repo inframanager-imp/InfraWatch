@@ -1,7 +1,7 @@
 from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import case, func, or_
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session, joinedload
 
 from .. import schemas
@@ -160,7 +160,9 @@ def list_all_monitors(db: Session = Depends(get_db), user: User = Depends(get_cu
              .options(joinedload(UrlMonitor.vm)))
     if user.role != "admin":
         allowed = {a.vm_id for a in user.vm_access}
-        query = query.filter(or_(UrlMonitor.vm_id.in_(allowed), UrlMonitor.vm_id.is_(None)))
+        # A standalone monitor has no VM, so no grant covers it: admins only.
+        # Its URL can belong to a client this user has nothing to do with.
+        query = query.filter(UrlMonitor.vm_id.in_(allowed))
     monitors = query.order_by(VM.name, UrlMonitor.name).all()
 
     # One count covering every monitor on the page, not one per row.

@@ -9770,7 +9770,9 @@ function renderAllUrlMonitors() {
   const list = sortList(filtered, urlSort, monAccessors);
   if (list.length === 0) {
     $('#allUrlsBody').innerHTML = `<div class="empty-state">${allMonitors.length === 0
-      ? 'No URL monitors yet — add one here, or from a VM\'s URLs tab.'
+      ? (me.role === 'admin'
+        ? 'No URL monitors yet — add one here, or from a VM\'s URLs tab.'
+        : 'No URLs are monitored on the VMs you can access.')
       : 'Nothing needs attention.'}</div>`;
     return;
   }

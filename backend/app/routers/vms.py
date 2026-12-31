@@ -65,6 +65,18 @@ def _get_accessible_vm(db: Session, user: User, vm_id: str) -> VM:
     return vm
 
 
+def _pod_namespaces(user: User, vm_id: str) -> set[str] | None:
+    """The namespaces this user may read on a VM; None means all of them.
+
+    The VM's own kubectl may see the whole cluster, so access to the VM is
+    not on its own access to every pod it reports.
+    """
+    if user.role == "admin":
+        return None
+    return {n for a in user.vm_access if a.vm_id == vm_id
+            for n in a.pod_namespaces.split(",") if n}
+
+
 @router.get("", response_model=list[schemas.VMOut])
 def list_vms(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     # selectinload because _serialize_vm reads vm.alert_groups: without it
@@ -209,10 +221,23 @@ def list_processes(vm_id: str, db: Session = Depends(get_db), user: User = Depen
         Process.cpu_percent.desc().nullslast(), Process.rss_bytes.desc().nullslast()).all()
 
 
+@router.get("/pod-namespaces", response_model=dict[str, list[str]])
+def list_pod_namespaces(db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """What each VM is reporting, for choosing what a user may read."""
+    out: dict[str, list[str]] = {}
+    for vm_id, namespace in db.query(Pod.vm_id, Pod.namespace).distinct().order_by(Pod.namespace):
+        out.setdefault(vm_id, []).append(namespace)
+    return out
+
+
 @router.get("/{vm_id}/pods", response_model=list[schemas.PodOut])
 def list_pods(vm_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     vm = _get_accessible_vm(db, user, vm_id)
-    return db.query(Pod).filter(Pod.vm_id == vm.id).order_by(Pod.namespace, Pod.name).all()
+    query = db.query(Pod).filter(Pod.vm_id == vm.id)
+    allowed = _pod_namespaces(user, vm.id)
+    if allowed is not None:
+        query = query.filter(Pod.namespace.in_(allowed))
+    return query.order_by(Pod.namespace, Pod.name).all()
 
 
 @router.put("/{vm_id}/resource-settings", response_model=schemas.ResourceSettingOut)
@@ -375,7 +400,7 @@ def delete_log_source(vm_id: str, source_id: str, db: Session = Depends(get_db),
     log_action(db, admin.email, "log_source.delete", target=f"{vm_id}:{source.path}")
 
 
-def _resolve_log_target(db: Session, vm: VM, target_type: str, name: str,
+def _resolve_log_target(db: Session, user: User, vm: VM, target_type: str, name: str,
                         container: str | None) -> tuple[str, str | None]:
     """What the agent should be asked for, from the row rather than the caller.
 
@@ -406,7 +431,10 @@ def _resolve_log_target(db: Session, vm: VM, target_type: str, name: str,
         namespace, _, pod_name = name.partition("/")
         pod = db.query(Pod).filter(Pod.vm_id == vm.id, Pod.namespace == namespace,
                                    Pod.name == pod_name).first()
-        if pod is None:
+        # Refused in the same words as a pod that is not there, so the answer
+        # does not confirm what runs in a namespace they were not given.
+        allowed = _pod_namespaces(user, vm.id)
+        if pod is None or (allowed is not None and pod.namespace not in allowed):
             raise HTTPException(
                 status_code=404,
                 detail=f"This VM is not reporting a pod called {name!r}",
@@ -492,7 +520,7 @@ async def export_logs(
     vm = _get_accessible_vm(db, user, vm_id)
     # Resolved before the agent is even looked for: an unregistered path is
     # refused whether or not anything is listening.
-    name, container = _resolve_log_target(db, vm, type, name, container)
+    name, container = _resolve_log_target(db, user, vm, type, name, container)
     agent_ws = agent_sockets.get(vm.name)
     if agent_ws is None:
         raise HTTPException(status_code=409, detail="The agent on this VM is not connected")
@@ -585,7 +613,7 @@ async def logs_ws(websocket: WebSocket, vm_id: str, type: str, name: str,
         # so the reason is sent as a line before it closes -- the viewer
         # prints it like any other.
         try:
-            name, container = _resolve_log_target(db, vm, type, name, container)
+            name, container = _resolve_log_target(db, user, vm, type, name, container)
         except HTTPException as refusal:
             await websocket.send_text("[infrawatch] " + str(refusal.detail))
             await websocket.close(code=4403)

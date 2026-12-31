@@ -405,6 +405,9 @@ class UserVMAccess(Base):
     id = Column(UUID(as_uuid=False), primary_key=True, default=gen_uuid)
     user_id = Column(UUID(as_uuid=False), ForeignKey("users.id"), nullable=False)
     vm_id = Column(UUID(as_uuid=False), ForeignKey("vms.id"), nullable=False)
+    # Comma-separated; a namespace name cannot contain one. Kept on the grant
+    # so that taking the VM away takes these with it. Empty means no pods.
+    pod_namespaces = Column(Text, nullable=False, default="", server_default="")
 
     user = relationship("User", back_populates="vm_access")
     vm = relationship("VM", back_populates="access")

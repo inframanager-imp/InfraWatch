@@ -10,16 +10,25 @@ from ..security import check_new_password, hash_password, require_admin
 router = APIRouter(prefix="/users", tags=["users"])
 
 
+def _user_out(user: User) -> schemas.UserOut:
+    out = schemas.UserOut.model_validate(user)
+    out.vm_ids = [a.vm_id for a in user.vm_access]
+    out.vm_namespaces = {a.vm_id: a.pod_namespaces.split(",") for a in user.vm_access if a.pod_namespaces}
+    out.aws_account_ids = [a.account_id for a in user.aws_log_access]
+    return out
+
+
+def _grant_vms(db: Session, user: User, vm_ids: list[str], namespaces: dict[str, list[str]]) -> None:
+    for vm_id in dict.fromkeys(vm_ids):
+        if db.query(VM.id).filter(VM.id == vm_id).first():
+            db.add(UserVMAccess(user_id=user.id, vm_id=vm_id,
+                                pod_namespaces=",".join(sorted(set(namespaces.get(vm_id, []))))))
+
+
 @router.get("", response_model=list[schemas.UserOut])
 def list_users(db: Session = Depends(get_db), _: User = Depends(require_admin)):
     users = db.query(User).order_by(User.email).all()
-    out = []
-    for u in users:
-        item = schemas.UserOut.model_validate(u)
-        item.vm_ids = [a.vm_id for a in u.vm_access]
-        item.aws_account_ids = [a.account_id for a in u.aws_log_access]
-        out.append(item)
-    return out
+    return [_user_out(u) for u in users]
 
 
 @router.post("", response_model=schemas.UserOut)
@@ -43,18 +52,12 @@ def create_user(payload: schemas.UserCreate, db: Session = Depends(get_db), admi
     for account_id in payload.aws_account_ids:
         if db.query(AwsLogAccount).filter(AwsLogAccount.id == account_id).first():
             db.add(UserAwsLogAccess(user_id=user.id, account_id=account_id))
-    for vm_id in payload.vm_ids:
-        vm = db.query(VM).filter(VM.id == vm_id).first()
-        if vm:
-            db.add(UserVMAccess(user_id=user.id, vm_id=vm.id))
+    _grant_vms(db, user, payload.vm_ids, payload.vm_namespaces)
 
     db.commit()
     db.refresh(user)
     log_action(db, admin.email, "user.create", target=user.email)
-    out = schemas.UserOut.model_validate(user)
-    out.vm_ids = [a.vm_id for a in user.vm_access]
-    out.aws_account_ids = [a.account_id for a in user.aws_log_access]
-    return out
+    return _user_out(user)
 
 
 @router.patch("/{user_id}", response_model=schemas.UserOut)
@@ -85,20 +88,19 @@ def update_user(user_id: str, payload: schemas.UserUpdate, db: Session = Depends
         for account_id in payload.aws_account_ids:
             if db.query(AwsLogAccount).filter(AwsLogAccount.id == account_id).first():
                 db.add(UserAwsLogAccess(user_id=user.id, account_id=account_id))
-    if payload.vm_ids is not None:
+    if payload.vm_ids is not None or payload.vm_namespaces is not None:
+        # Read before the rows go: a caller that says nothing about a VM's
+        # namespaces is not asking for them to be cleared.
+        namespaces = {a.vm_id: a.pod_namespaces.split(",") for a in user.vm_access if a.pod_namespaces}
+        namespaces.update(payload.vm_namespaces or {})
+        vm_ids = payload.vm_ids if payload.vm_ids is not None else [a.vm_id for a in user.vm_access]
         db.query(UserVMAccess).filter(UserVMAccess.user_id == user.id).delete()
-        for vm_id in payload.vm_ids:
-            vm = db.query(VM).filter(VM.id == vm_id).first()
-            if vm:
-                db.add(UserVMAccess(user_id=user.id, vm_id=vm.id))
+        _grant_vms(db, user, vm_ids, namespaces)
 
     db.commit()
     db.refresh(user)
     log_action(db, admin.email, "user.update", target=user.email)
-    out = schemas.UserOut.model_validate(user)
-    out.vm_ids = [a.vm_id for a in user.vm_access]
-    out.aws_account_ids = [a.account_id for a in user.aws_log_access]
-    return out
+    return _user_out(user)
 
 
 @router.delete("/{user_id}", status_code=204)

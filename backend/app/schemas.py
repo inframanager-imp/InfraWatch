@@ -1,7 +1,15 @@
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Annotated, Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
+
+
+# Kubernetes itself only allows lowercase letters, digits, "-" and "." in
+# these. Anything else did not come from a cluster, and the names end up in
+# the page and in a kubectl command line, so it is refused at the door.
+K8S_NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
+Namespace = Annotated[str, Field(max_length=253, pattern=K8S_NAME)]
+Namespaces = Annotated[list[Namespace], Field(max_length=500)]
 
 
 class Token(BaseModel):
@@ -17,6 +25,7 @@ class UserOut(BaseModel):
     created_at: datetime
     last_login_at: Optional[datetime] = None
     vm_ids: list[str] = []
+    vm_namespaces: dict[str, list[str]] = {}  # vm id -> pod namespaces they may read
     aws_account_ids: list[str] = []
 
     class Config:
@@ -29,6 +38,7 @@ class UserCreate(BaseModel):
     password: str
     role: str = "readonly"
     vm_ids: list[str] = []
+    vm_namespaces: dict[str, Namespaces] = {}
     aws_account_ids: list[str] = []
 
 
@@ -37,6 +47,8 @@ class UserUpdate(BaseModel):
     role: Optional[str] = None
     password: Optional[str] = None
     vm_ids: Optional[list[str]] = None  # omitted/None leaves access untouched; [] clears it
+    # A VM left out of this keeps the namespaces it has; [] clears them.
+    vm_namespaces: Optional[dict[str, Namespaces]] = None
     aws_account_ids: Optional[list[str]] = None
 
 
@@ -378,12 +390,6 @@ class DiskIn(BaseModel):
         # A negative rate means the counter went backwards, which the agent
         # is supposed to suppress; drop it rather than chart a dip.
         return None if value is None or value < 0 else float(value)
-
-
-# Kubernetes itself only allows lowercase letters, digits, "-" and "." in
-# these. Anything else did not come from a cluster, and the names end up in
-# the page and in a kubectl command line, so it is refused at the door.
-K8S_NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
 
 
 class PodIn(BaseModel):

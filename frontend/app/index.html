@@ -2246,6 +2246,15 @@
   .usr-pick-head button[hidden]{ display:none; }
   .usr-pick-head button:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
   #userForm .vm-access-list{ max-height:142px; }
+  #userForm #vmAccessList{ max-height:220px; }
+  .usr-ns{ margin:0 0 8px 6px; padding:2px 0 4px 14px; border-left:2px solid var(--border); }
+  .usr-ns[hidden]{ display:none; }
+  .usr-ns-head{ font-size:12px; font-weight:600; margin-bottom:4px; }
+  .usr-ns-head span{ font-weight:500; color:var(--muted); }
+  .usr-ns-head span.warn{ color:var(--warn-ink); }
+  .usr-ns-list{ display:flex; flex-wrap:wrap; gap:4px 16px; }
+  .usr-ns-list label{ display:inline-flex; align-items:center; gap:8px; min-height:24px; font-size:12.5px; cursor:pointer; overflow-wrap:anywhere; }
+  .usr-ns-list input{ flex:none; margin:0; accent-color:var(--accent); }
   .usr-note{ font-size:12.5px; color:var(--muted); padding:11px 12px; border-radius:var(--r-md); background:var(--raised); margin-bottom:14px; }
   @media (max-width:760px){
     .usr-search{ flex:1 1 100%; }
@@ -7160,6 +7169,14 @@ $('#vmForm').addEventListener('submit', async e => {
 });
 
 /* users */
+let podNamespaces = {};   // vm id -> namespaces it reports; admins only
+async function loadPodNamespaces() {
+  // Failing leaves the last answer: the form then offers what it knows, and
+  // namespaces already granted are always in it.
+  try { podNamespaces = await api('/vms/pod-namespaces'); } catch { /* keep */ }
+}
+const userNamespaces = (u, vmId) => (u && (u.vm_namespaces || {})[vmId]) || [];
+
 async function loadUsers() {
   users = await api('/users');
   renderUsers();
@@ -7197,7 +7214,7 @@ function userAccessText(u) {
 function userAccessTitle(u) {
   if (u.role === 'admin') return '';
   return [...vms.filter(v => (u.vm_ids || []).includes(v.id)), ...awsAccounts.filter(a => (u.aws_account_ids || []).includes(a.id))]
-    .map(x => x.name).join(', ');
+    .map(x => x.name + (userNamespaces(u, x.id).length ? ` (pods: ${userNamespaces(u, x.id).join(', ')})` : '')).join(', ');
 }
 function userInitials(name) {
   const words = name.trim().split(/\s+/);
@@ -11329,12 +11346,14 @@ function ovWebsites() {
 
 let editingUserId = null;
 
-function openUserModal(user) {
+async function openUserModal(user) {
+  await loadPodNamespaces();
   editingUserId = user ? user.id : null;
   $('#userForm').reset();
   $('#userError').classList.remove('show');
   $('#vmAccessList').innerHTML = vms.map(v => `
     <label class="checkbox-row"><input type="checkbox" value="${v.id}" ${user && user.vm_ids.includes(v.id) ? 'checked' : ''} /><span>${escapeHtml(v.name)} <span class="cell-sub">(${escapeHtml(v.environment.name)})</span></span></label>
+    ${userNsPicker(user, v)}
   `).join('') || '<div class="cell-sub">No VMs registered yet.</div>';
 
   $('#awsAccessList').innerHTML = awsAccounts.map(a => `
@@ -11357,14 +11376,38 @@ function openUserModal(user) {
   $('#addUserOverlay').style.display = 'flex';
 }
 
+// Which pods a user may read on a VM, under that VM. What they already have is
+// listed even when the VM is not reporting it, so that saving the form while a
+// cluster is unreachable does not quietly take it away.
+function userNsPicker(user, vm) {
+  const granted = userNamespaces(user, vm.id);
+  const names = [...new Set([...(podNamespaces[vm.id] || []), ...granted])].sort();
+  if (!names.length) return '';
+  return `<div class="usr-ns" data-ns-vm="${vm.id}" role="group" aria-label="Pod namespaces on ${escapeHtml(vm.name)}" hidden>
+    <div class="usr-ns-head">Pod namespaces <span></span></div>
+    <div class="usr-ns-list">${names.map(n => `<label><input type="checkbox" data-ns="${escapeHtml(n)}" ${granted.includes(n) ? 'checked' : ''} />${escapeHtml(n)}</label>`).join('')}</div>
+  </div>`;
+}
+function userNsChosen() {
+  return Object.fromEntries([...document.querySelectorAll('#vmAccessList .usr-ns:not([hidden])')].map(box =>
+    [box.dataset.nsVm, [...box.querySelectorAll('input:checked')].map(i => i.dataset.ns)]));
+}
+
 // Counts, the select-all labels, and which lists the chosen role needs. The
 // lists stay in the form while hidden, so trying Admin and going back does not
 // lose the ticks.
 function syncUserAccess() {
   const admin = $('#userForm').elements.userRole.value === 'admin';
   $('#userAdminNote').hidden = !admin;
+  document.querySelectorAll('#vmAccessList .usr-ns').forEach(box => {
+    box.hidden = !$(`#vmAccessList input[value="${box.dataset.nsVm}"]`).checked;
+    const n = box.querySelectorAll('input:checked').length;
+    const note = box.querySelector('.usr-ns-head span');
+    note.textContent = n ? `${n} of ${box.querySelectorAll('input').length} selected` : 'None ticked, so they won\u2019t see any pods';
+    note.classList.toggle('warn', !n);
+  });
   for (const kind of ['vmAccess', 'awsAccess']) {
-    const boxes = [...document.querySelectorAll(`#${kind}List input`)];
+    const boxes = [...document.querySelectorAll(`#${kind}List input:not([data-ns])`)];
     const on = boxes.filter(b => b.checked).length;
     $(`#${kind}Field`).style.display = admin ? 'none' : '';
     $(`#${kind}Count`).textContent = boxes.length ? `${on} of ${boxes.length} selected` : '';
@@ -11377,7 +11420,7 @@ $('#userForm').addEventListener('change', syncUserAccess);
 $('#userForm').addEventListener('click', e => {
   const all = e.target.closest('[data-pick-all]');
   if (!all) return;
-  const boxes = [...document.querySelectorAll(`#${all.dataset.pickAll} input`)];
+  const boxes = [...document.querySelectorAll(`#${all.dataset.pickAll} input:not([data-ns])`)];
   const tick = boxes.some(b => !b.checked);
   boxes.forEach(b => { b.checked = tick; });
   syncUserAccess();
@@ -11406,12 +11449,12 @@ $('#userForm').addEventListener('submit', async e => {
   const errBox = $('#userError');
   errBox.classList.remove('show');
   try {
-    const vmIds = [...document.querySelectorAll('#vmAccessList input:checked')].map(i => i.value);
+    const vmIds = [...document.querySelectorAll('#vmAccessList input:checked:not([data-ns])')].map(i => i.value);
     const awsIds = [...document.querySelectorAll('#awsAccessList input:checked')].map(i => i.value);
     if (editingUserId) {
       const body = {
         name: $('#userNameInput').value.trim(), role: $('#userForm').elements.userRole.value,
-        vm_ids: vmIds, aws_account_ids: awsIds,
+        vm_ids: vmIds, vm_namespaces: userNsChosen(), aws_account_ids: awsIds,
       };
       if ($('#userPassword').value) body.password = $('#userPassword').value;
       await api('/users/' + editingUserId, {
@@ -11429,6 +11472,7 @@ $('#userForm').addEventListener('submit', async e => {
           password: $('#userPassword').value,
           role: $('#userForm').elements.userRole.value,
           vm_ids: vmIds,
+          vm_namespaces: userNsChosen(),
           aws_account_ids: awsIds,
         }),
       });
